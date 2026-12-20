@@ -59,7 +59,7 @@ To square the sum, write `v3 = mul.i32 v2 v2`. There is no move or duplicate ins
 | `v65536` | `v65535 + v65536` | 12 | 10 | 4 |
 | `v65536` | `v0 + v1` | 12 | 4 | 10 |
 
-**Short** writes the IDs printed on the cards. **Nearby** counts back from the newest card. If `v999` is the newest, `v998` is one step back and `v999` is zero steps back. That fits in two bytes even though writing 998 and 999 takes four. The last row shows the cost when both inputs are old.
+**Short** writes the two input IDs. **Nearby** counts back from the newest value. If `v999` is the newest, `v998` is one step back and `v999` is zero steps back. That fits in two bytes even though writing 998 and 999 takes four. Now try adding `v0` and `v1` when the latest value is `v65536`. The IDs are small, but the distances are large. Short wins by six bytes.
 
 For the first pair the current add is 12 bytes. Short writes `0c 82 00 01`. Nearby writes `0c 82 01 00`. Both headers say to read two single-byte inputs. Squaring the sum takes another four bytes in either experiment, for eight in total before block padding.
 

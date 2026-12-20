@@ -174,6 +174,13 @@ const url = pathToFileURL(
         const packing = page.locator('.zx-packing');
         const input = packing.locator('select');
         const strips = packing.locator('.zx-blocks');
+        assert(await input.evaluate(select => {
+          const context = document.createElement('canvas').getContext('2d');
+          const style = getComputedStyle(select);
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20;
+          return Array.from(select.options).every(option => context.measureText(option.text).width <= room);
+        }), 'Every input pair and its latest value must be readable');
         for (const [index, lengths] of [[0, [12, 4, 4]], [1, [12, 6, 4]],
                                          [2, [12, 10, 4]], [3, [12, 4, 10]]]) {
           await input.selectOption({index});

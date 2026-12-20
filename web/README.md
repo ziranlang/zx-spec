@@ -1,7 +1,7 @@
 # ZX01 web reader
 
 The shared print dependency for this reader is
-[ziran/print at 6098d14cbe550c1f84b0c1151d328c9b73caf9c3](https://git.waozi.xyz/ziran/print/src/commit/6098d14cbe550c1f84b0c1151d328c9b73caf9c3).
+[ziran/print at 016e4289702b7ca77e78268922d8a3fec875961a](https://git.waozi.xyz/ziran/print/src/commit/016e4289702b7ca77e78268922d8a3fec875961a).
 Supply that checkout with `--print-module`. The build binds generated PDFs and
 previews to the exact bytes of its booklet.ts planner and tools/booklet.py CLI.
 
@@ -31,5 +31,12 @@ The browser check uses headless Chromium at 1280, 375 and 320 pixels in light
 and dark modes. It checks local assets/anchors, page overflow, byte stepping,
 opcode filtering, keyboard navigation, dialog focus and all three PDF previews.
 The standalone preview contains no SDK appendix or SDK compiler output.
+
+Choose **A5 booklet on A4** for the complete booklet or three separate PDFs.
+**Cover** contains both sides of the outer sheet, so you can use different paper.
+**Fronts** and **Backs** contain the inside sheets in matching order. Pair page 1
+of each file, then page 2, and continue toward the centre. Test the first pair
+on one sheet before feeding a stack through your printer. Turn the sheet on
+the short edge and print at actual size.
 
 The reader builds ordinary A4 and A5 pages and asks the shared print module to impose the A5 PDF on landscape A4. The preview shows each actual PDF side rasterized by Poppler. The browser print action requires a PDF viewer with print support. Save PDF works independently. `--check` rebuilds the page in memory and checks every generated asset and the recorded digests of print inputs, PDFs and previews. It tolerates site asset version query strings.

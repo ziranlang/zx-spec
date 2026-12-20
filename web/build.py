@@ -111,17 +111,20 @@ svg { max-width: 100%; height: auto; }
 
 
 FORMATS = ('specification', 'a5', 'booklet')
+PARTS = ('booklet-cover', 'booklet-fronts', 'booklet-backs')
 
 
 def render(directory, module):
     subprocess.run(['node', WEB / 'pdf.cjs', directory], check=True)
     subprocess.run([sys.executable, module / 'tools/booklet.py', directory / 'zx01-a5.pdf',
-                    directory / 'zx01-booklet.pdf', '--map', directory / 'map.json'], check=True)
+                    directory / 'zx01-booklet.pdf', '--parts', '--map', directory / 'map.json'], check=True)
     mapping = json.loads((directory / 'map.json').read_text())
     artifacts = {'assets/zx-spec/sheets.json': (directory / 'map.json').read_bytes()}
-    for name in FORMATS:
+    for name in FORMATS + PARTS:
         pdf = directory / f'zx01-{name}.pdf'
         artifacts[pdf.name] = pdf.read_bytes()
+        if name in PARTS:
+            continue  # The booklet preview already includes every side of these files.
         subprocess.run(['pdftoppm', '-scale-to', '680', '-jpeg', '-jpegopt', 'quality=82',
                         pdf, directory / name], check=True)
         for image in directory.glob(f'{name}-*.jpg'):
@@ -185,7 +188,8 @@ def publish(output, module, head='', header='', appendix=None):
                     + (args.print_module / 'tools/booklet.py').read_bytes()
                     + (args.print_module / 'booklet.ts').read_bytes())
     if args.check:
-        artifacts = {f'zx01-{name}.pdf': (output / f'zx01-{name}.pdf').read_bytes() for name in FORMATS}
+        artifacts = {f'zx01-{name}.pdf': (output / f'zx01-{name}.pdf').read_bytes()
+                     for name in FORMATS + PARTS}
         artifacts['assets/zx-spec/sheets.json'] = (output / 'assets/zx-spec/sheets.json').read_bytes()
         for image in (output / 'assets/zx-spec').glob('*.jpg'):
             artifacts[image.relative_to(output).as_posix()] = image.read_bytes()

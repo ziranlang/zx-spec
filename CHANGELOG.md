@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Save the booklet cover, inside fronts and matching backs as separate PDFs
+  from the print dialog. Keep the complete booklet available for duplex printing.
+
 - Reject retired builtin slots 139–141 in both ZX01 revisions. Keep every
   other ID fixed and test both boundaries in the standalone checker.
 

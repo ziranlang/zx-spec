@@ -91,10 +91,12 @@ const url = pathToFileURL(
         for (const name of ["specification", "a5", "booklet"]) {
           await dialog.locator(`input[value=${name}]`).check();
           assert(
-            (await dialog.locator("a").getAttribute("href")).endsWith(
+            (await dialog.locator(".zx-controls a").getAttribute("href")).endsWith(
               `zx01-${name}.pdf`
             )
           );
+          assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), name === "booklet");
+          assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
           await dialog.locator(".zx-preview button").last().press("Enter");
           await dialog.locator("img").evaluate((i) => i.decode());
           assert(
@@ -102,6 +104,18 @@ const url = pathToFileURL(
           );
           await dialog.locator(".zx-preview button").first().click();
           await dialog.locator("img").evaluate((i) => i.decode());
+        }
+
+        const parts = dialog.locator("#zx-booklet-parts a[download]");
+        assert.equal(await parts.count(), 3);
+        const sheetMap = JSON.parse(await dialog.locator("input[value=booklet]").getAttribute("data-map"));
+        for (const [i, name] of ["cover", "fronts", "backs"].entries()) {
+          const link = parts.nth(i);
+          assert.equal(await link.getAttribute("href"), `zx01-booklet-${name}.pdf`);
+          assert.equal(await link.locator("small").innerText(),
+            i === 0 ? "Both sides" : `${sheetMap.sheets - 1} inside sheets`);
+          const file = fileURLToPath(await link.evaluate((a) => a.href));
+          assert.equal(fs.readFileSync(file).subarray(0, 5).toString(), "%PDF-");
         }
 
         await page.keyboard.press("Escape");

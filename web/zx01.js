@@ -270,6 +270,8 @@
         return tile;
       })
     );
+    panel.querySelector(".zx-key").textContent =
+      index === 0 ? "Hex above · letters below" : "Hex above · decimal bytes below";
     panel.querySelector("p").textContent = item.querySelector("p").textContent;
     panel
       .querySelector(".zx-digits")
@@ -324,6 +326,9 @@
   const text = links.map((link) => {
     let node = document.getElementById(link.hash.slice(1));
     let copy = node.textContent;
+    if (!/^H[1-6]$/.test(node.tagName)) {
+      return copy.toLowerCase();
+    }
     while ((node = node.nextElementSibling) && !/^H[1-6]$/.test(node.tagName)) {
       copy += " " + node.textContent;
     }
@@ -347,6 +352,7 @@
     }
     if (fields.includes(target)) {
       select(fields.indexOf(target));
+      target.querySelector("a").focus({ preventScroll: true });
       lab.scrollIntoView({ block: "center" });
     } else if (target.matches(".zx01-ops tr")) {
       query.value = "";

@@ -25,7 +25,7 @@ HEADER = '''<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="The ZX01 portable image: file layout, table references, execution model, instruction set and targets, generated from the compiler's own output.">
+  <meta name="description" content="The ZX01 portable image: file layout, table references, execution model, instruction set and targets.">
   <title>{title} · Ziran</title>{head}
   <link rel="stylesheet" href="assets/zx01.css"><script defer src="assets/zx01.js"></script>
 </head>
@@ -37,17 +37,16 @@ HEADER = '''<!doctype html>
 <main id="main" class="zx01">
   <div class="zx01-intro">
     {dialog}<h1>{title}</h1>
-    <p>How does a computer read a file? Open a tiny <code>.zx</code> program and follow
-    the numbers from its first letter to its last instruction.</p>
-    <nav class="zx-route" aria-label="Explore ZX"><a href="#walk">Read the bytes</a>
-    <a href="#guide">Picture guide</a><a href="#image">Format rules</a>
+    <p>A <code>.zx</code> file stores instructions and the data they use.
+    Follow a 132-byte library from its first four letters to its only instruction.</p>
+    <nav class="zx-route" aria-label="Explore ZX"><a href="#walk">Byte explorer</a>
+    <a href="#guide">Guide</a><a href="#image">Format rules</a>
     <a href="#reference">Reference</a>{extra_link}</nav>
-    <p class="zx01-pdf-hint">{source}</p>
   </div>
 '''
 
 FOOTER = '''</main>
-  <footer><nav aria-label="Related pages">
+  <footer><p class="zx01-pdf-hint">Source · {source}</p><nav aria-label="Related pages">
     <a href="#main">Back to top ↑</a>
   </nav></footer>
 </body>
@@ -208,8 +207,8 @@ def publish(output, module, head='', header='', appendix=None):
     for name, count in counts(artifacts).items():
         dialog = dialog.replace(f'value="{name}"', f'value="{name}" data-pages="{count}"')
     extra_link = '<a href="#layout">SDK examples</a>' if appendix else ''
-    page = (HEADER.format(title=TITLE, head=head, header=header, dialog=dialog, source=source,
-                          extra_link=extra_link) + body(False) + FOOTER)
+    page = (HEADER.format(title=TITLE, head=head, header=header, dialog=dialog,
+                          extra_link=extra_link) + body(False) + FOOTER.format(source=source))
     ids = re.findall(r' id="([^"]+)"', page)
     missing = set(re.findall(r'href="#([^"]+)"', page)) - set(ids)
     if missing or len(ids) != len(set(ids)):

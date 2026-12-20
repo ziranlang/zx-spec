@@ -144,6 +144,21 @@ const url = pathToFileURL(
         await page.goto(url + "#byte-108");
         await page.waitForSelector("#byte-108 [aria-current=step]");
         assert.match(await page.locator(".zx-step p").textContent(), /82/);
+        const path = page.locator(".zx-execution a");
+        assert.deepEqual(
+          await path.evaluateAll((links) => links.map((link) => link.hash)),
+          ["#byte-116", "#byte-60", "#byte-96", "#byte-108"]
+        );
+        for (const link of await path.all()) {
+          const href = await link.getAttribute("href");
+          await link.click();
+          await page.waitForSelector(`${href} a[aria-current=step]:focus`);
+        }
+        const instruction = await page.locator(".zx-instruction code").allTextContents();
+        assert.equal(instruction.join(" "), "52 00 00 00");
+        assert(await page.locator(".zx-figure, .zx-lab li small").evaluateAll(
+          (nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)
+        ));
         await page.locator(".zx-index summary").press("Enter");
         await page.locator(".zx-index input").fill("padding");
         await page.locator('.zx-index a[href="#image-encoding"]').click();

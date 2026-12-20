@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Trace the 132-byte library from its header to the return instruction in the
+  byte explorer. Link guide diagrams to the corresponding offsets and reflow
+  the field labels, diagrams and offset tables on phones and in print.
+
 - Save the booklet cover, inside fronts and matching backs as separate PDFs
   from the print dialog. Keep the complete booklet available for duplex printing.
 

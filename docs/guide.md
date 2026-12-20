@@ -1,15 +1,15 @@
 # Open a ZX01 file, one step at a time
 
-A `.zx` file is a box of instructions and the things they need. A reader opens
-the box, checks the pieces, and connects them. A runtime can then follow the
-instructions. Let's open a real, tiny box first.
+A `.zx` file stores instructions, data and links between them. The reader checks
+that each link points to an existing item. The runtime uses those links to find
+the first function to call. You can trace the same steps by hand.
 
 ## Your first file
 
 Download [library.zx](../examples/library.zx). It is exactly 132 bytes.
-It describes one library named **m**. Its initializer does one thing: return.
+It describes one library named **m**. An **initializer** is the function the
+runtime calls to set up a module. This one immediately returns to its caller.
 It has no program or view entry, so it prints nothing and opens no window.
-That quiet result is intentional.
 
 ![Four steps: bytes on disk, check the box, connect module m, return without a value.](figures/journey.svg)
 
@@ -67,7 +67,7 @@ It never means “skip any field you like.” See [Encoding](image.md#encoding).
 
 ## Walk through the whole box
 
-The sections always come in the same order. A **table** is a numbered list.
+Read the file in order, even when a field refers to something later in the file. A **table** is a numbered list.
 Most tables begin with a count. A reference such as “text 0” names an item
 in a particular table; it is not a byte address.
 

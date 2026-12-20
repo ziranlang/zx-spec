@@ -1,14 +1,20 @@
 # ZX portable image and instruction set
 
+Start with [the illustrated guide](guide.md), use the [opcode and algorithm reference](reference.md),
+or inspect [verification coverage](audit.md). This page is the authoritative prose
+contract; generated indexes and examples derive from it and the shared C99 headers.
+
 ZX has one evolving specification; no format releases have been published.
 Current SDK commands and runtime readers accept only the ZX01 container defined
 here, including its shared typed graph and instruction encoding. Rebuild older
 applications from source; changing their magic or revision cannot convert them.
 
-The [current implementation](https://git.waozi.xyz/ziran/ziran/src/commit/7c5b86ce5646ad1fbc3b78398fa9d0ad442c2233/plans/zx01/README.md) supports a checked subset of the
-operation space below. A reader rejects unsupported instructions and required
-features before execution. Target-specific native code and profiling state
-remain outside the portable image.
+The [current reader reference](reference.md#opcode-index) marks the supported
+subset of the operation space below. Recognition is not complete semantic
+verification. A reader rejects unsupported instructions and required features
+before execution. Target-specific native code and profiling state remain outside
+the portable image. This specification covers ZX01 only: revision 1 omits public
+descriptors; revision 2 includes them. Both use the same magic.
 
 The runtime must contain zero source-language policy. Frontends lower syntax;
 explicit compatibility modules own language conversions, object models,
@@ -22,7 +28,7 @@ explicit calls are neutral mechanisms.
 This requirement is **not yet satisfied**. The compatibility operations
 documented below record existing observable behavior and outstanding extraction
 debt; they do not freeze language policy into the neutral standard. See the
-[inventory and strict completion gate](../../tests/runtime-neutral/README.md).
+[standalone completeness audit](audit.md).
 Conformance requires semantic review and saved-image/behavioral validation,
 including the actual linked runtime. A baseline or a clean name search is
 insufficient. No format or conformance freeze is claimed here.
@@ -100,6 +106,17 @@ flags are set, in mask-then-properties order. With bit 5 clear, the function
 record has exactly its previous encoding. This metadata introduces no runtime
 operation, property lookup rule or source-language behavior.
 Descriptor text references use the text pool, excluding the bytes pool.
+
+Descriptor scalar kinds are a separate number space from instruction register
+types: `0 void, 1 number, 2 boolean, 3 string, 4 array, 5 object, 6 function,
+7 null, 8 cell, 9 userdata, 10 table, 11 promise, 12 bytes, 13 unknown dynamic
+boundary, 14 undefined, 15 top`. For example descriptor scalar 4 means array,
+whereas register type 4 means i32. Kinds 12–15 are public descriptor extensions.
+This mapping follows the runtime value-kind enum and wire.h extensions; it does
+not allow these kinds in a signature unless the register-type rules allow them.
+Function flag bit 1 (`2`) denotes packed arguments in current type metadata.
+Bit 0 is accepted legacy metadata without an additional wire tail or a specified
+neutral execution effect. Neither bit substitutes for the signature convention.
 
 - A binding is `text name, value`. Names at a location describe the visible bindings until the next location in that block. Lines and columns start at one, columns count UTF-16 units. Locations sort by unique `(function, block, instruction)`. Keep binding data when required by reflection or the debug library. Files use reproducible module-relative names.
 - Deduplicate identical text, bytes and signatures. Preserve UTF-16 units exactly. Identity, import and export names are nonempty and contain no NUL. Require unique module identities, export names within a module and import triples. String equality uses exact code units. Do not normalize names at load time.
@@ -208,7 +225,7 @@ with result `void` defines no value. All unlisted opcode numbers are reserved.
 | 62      | `debug.info`                    | `first last names…`          | First instruction in a body that carries debugger metadata. Source line range and text ids for named captures, excluding the environment                                                                            |
 | 63      | `debug.scope`                   | `line position (name cell)…` | Report the current line and source instruction position to the debug hook. Pairs bind text names to mutable local cells. Line zero denotes call entry                                                               |
 | 64      | `env.cell`                      | none                         | `cell` for the initializer's implicit environment. At most once in an initializer entry block. It aliases the implicit environment on the initializer closure and leaves the public `() → void` signature unchanged |
-| 65      | `memory`                        | `operation x y z`            | Linear memory operation from the rules below. Unused operands repeat x                                                                                                                                              |
+| 65      | `memory`                        | `operation operands…`       | Linear memory operation from the rules below. Exactly the operation's required operands follow; no unused operands                                                                                                                                              |
 
 ### Terminators
 
@@ -234,10 +251,10 @@ original error. Neither path repeats any already completed effect.
 - Float operations round once to their indicated width, nearest with ties to even, retaining subnormals and signed zeros. `frem` uses a truncated quotient as in `fmod`. Preserve IEEE infinities and NaNs. No implicit reassociation, contraction or flush to zero. Arithmetic NaNs use canonical quiet patterns `0x7fc00000` and `0x7ff8000000000000`. Constants, bitcasts, negating the sign bit, loads and stores preserve the remaining bits.
 - Compare predicates `0..1` are equal and unequal. `2..5` are signed less, less-or-equal, greater, greater-or-equal. `6..9` are their unsigned counterparts. `10..13` are the ordered float counterparts. With NaN only unequal is true. Compare references by identity. C addresses compare as unsigned `i32`.
 - Conversion modes `0..8` are truncate integer, sign-extend, zero-extend, signed integer to float, unsigned integer to float, float to signed integer, float to unsigned integer, float widen and float narrow. Require the indicated direction and widths. Float-to-integer truncates toward zero, trapping on non-finite or out-of-range truncated values. A frontend implementing modulo conversions must lower the extra semantics explicitly.
-- Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. Accesses are not checked; a frontend that wants bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation and never moves an address. Zero-length bulk operations touch no memory. Apply the [C99 data model](../c99.md) for layouts and library behavior.
+- Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. Accesses are not checked; a frontend that wants bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation and never moves an address. Zero-length bulk operations touch no memory. The portable C data model uses 32-bit int, size_t and ptrdiff_t, and 64-bit long and long long. C pointers are 32-bit offsets stored in eight-byte slots. Frontend struct layout and language library semantics are outside the wire format; they must not be inferred from a host ABI.
 - Load kinds `0..9` are u8, s8, u16, s16, i32, i64, f32, f64, pointer and dyn. Narrow integers extend to `i32`. A pointer load reads the low four bytes of an eight-byte pointer slot. Store kinds `0..7` are i8, i16, i32, i64, f32, f64, pointer and dyn. A pointer store writes the address and four zero bytes.
 - A `dyn` value stored in memory occupies four bytes holding a marker derived from its address, and the value itself lives in a side table keyed by that address. A later byte write over the marker makes the entry stale. The collector drops stale entries and traces the rest. `copy` moves live entries with their bytes. A `dyn` load of memory without a live entry yields the Number zero.
-- Memory operations `0..12`: alloc (bytes → address, zero on failure), free (address), resize (address bytes → address, C `realloc`), copy (to from bytes, overlap-safe), fill (address byte bytes), compare (left right bytes → −1, 0 or 1 by unsigned bytes), zeroed (count size → address), text (address → `dyn` text of NUL-terminated UTF-8), enter (bytes → frame address on the shadow stack), leave (bytes), length (address → bytes before NUL), data (address, `dyn` byte string: copy its units as bytes) and utf8 (`dyn` text → new NUL-terminated allocation). Operands are `i32` unless noted; free, copy, fill, leave and data return `void`.
+- Memory operations `0..14`: alloc (bytes → address, zero on failure), free (address), resize (address bytes → address, C `realloc`), copy (to from bytes, overlap-safe), fill (address byte bytes), compare (left right bytes → −1, 0 or 1 by unsigned bytes), zeroed (count size → address), text (address → `dyn` text of NUL-terminated UTF-8), enter (bytes → frame address on the shadow stack), leave (bytes), length (address → bytes before NUL), data (address, `dyn` byte string: copy its units as bytes) utf8 (`dyn` text → new NUL-terminated allocation), text-bytes (address bytes → `dyn` text decoded from exactly that many UTF-8 bytes), and array (address count → `dyn` array of that many stored values). Operands are `i32` unless noted; free, copy, fill, leave and data return `void`.
 - A module slot is `dyn` or `i32`. Only the owning module reads or writes an `i32` slot, which starts at zero.
 
 ### Effects and code motion
@@ -283,6 +300,7 @@ lists. This list describes the current semantic operation space.
 | 20, 21 | `ARRAY, OBJECT`               | `v…` or repeated `s v` pairs                                               |
 | 22, 23 | `GET, SET`                    | `v v` or `v v v` for object, key and optional stored value                 |
 | 24     | `BUILTIN`                     | `builtinID` for a defined portable runtime primitive                       |
+| 44     | `VARARGS`                    | `mode` immediate; legacy compatibility frame, result `dyn`                 |
 | 25     | `METHOD`                      | `v s v…`                                                                   |
 | 66, 67 | `TRY, AWAIT`                  | `v v v` for body, catch and finally, or `v` for awaited value              |
 | 70, 71 | `SPREAD_ARRAY, SPREAD_OBJECT` | Repeated `v v` or `v v v` groups using the base spread markers             |
@@ -340,7 +358,7 @@ and power. `6..11` are strict equal, strict unequal, less, less-or-equal,
 greater and greater-or-equal. `12..17` are bitwise and, or, xor, left shift,
 signed right shift and unsigned right shift. `18..20` are membership, loose
 equal and loose unequal. `UNARY` selectors `0..3` are logical not, minus, plus
-and bitwise complement. Preserve the [base conversion and operator behavior](https://git.waozi.xyz/ziran/ziran/src/commit/ad46fe5524a28bc1b9d9f8ddc1d057576e951293/src/zx/value.c).
+and bitwise complement. The historical [base conversion and operator behavior](https://git.waozi.xyz/ziran/ziran/src/commit/ad46fe5524a28bc1b9d9f8ddc1d057576e951293/src/zx/value.c) is implementation provenance for language compatibility, not an independent neutral operation definition. The standalone checker validates these frames without executing language coercions.
 
 Service and provider references use declared imports. Use `tail` for typed
 calls. Language semantics such as Lua indexing, metamethods and multiple
@@ -365,6 +383,44 @@ The adapter maps a void result to undefined and boxes a typed result exactly
 once. A failed argument or result check throws at the call. Invalid pack
 operands throw at extraction. A primitive capable of calling user code is an effect boundary even when its
 name appears to describe a read. Unrecognized primitives fail verification.
+
+## Current reader profile
+
+The formal operation space includes operations not currently recognized by the
+standalone consumer. The generated [opcode index](reference.md#opcode-index)
+marks each numeric ID as supported or rejected using `ZX01_OPERATIONS` in
+[wire.h](../../src/zx/wire.h). The same header defines recognized register type
+IDs through `ZX01_TYPES`. In particular i8, i16, handle and reserved type 13 are
+not accepted by this profile. Narrow memory loads extend to i32 instead.
+
+Signatures accept parameter types bool, i32, i64, f32, f64, dyn, text, fn,
+array, object and null. Result types are the same plus void. Convention 0 is
+positional. Conventions 1 and 2 require exactly `(dyn) → dyn`; convention 3
+requires dyn result. Other conventions are rejected. A packed function's first
+parameter is a private argument pack, accessible only through argument.get and
+argument.rest, with operand 0 naming that parameter. The ordinal is an immediate.
+
+For memory opcode 65, count includes the operation word and exactly the operands
+listed in the numeric and memory rules. There are no placeholder operands.
+The shared `zx01_memory_shape` supplies operand and result types. The reader
+checks address and count inputs as i32, and dynamic text/bytes inputs as dyn.
+
+Current box proof checking additionally rejects i64 sources. An unbox to bool
+or f64 is permitted as a checked conversion boundary; an unbox to another
+supported result requires an exact boxed-source or intrinsic proof. A dyn block
+parameter carries no exact-tag proof. This describes the current acceptance
+profile, without changing the broader operation semantics.
+
+Compatibility frames require dyn results except SET, which is void. ARRAY and
+OBJECT supply exact tag proofs without changing the result register from dyn.
+UNARY selector 0 proves bool and selector 2 proves f64. Object operands after
+its ID form text/value pairs. Spread-array groups have two dyn inputs;
+spread-object groups have three; call-spread has a callee then two-input groups;
+method-spread has callee and text name then two-input groups. VARARGS ID 44 has
+one immediate mode and dyn result; this reader imposes no mode range. It does
+not establish language-level meaning. BUILTIN accepts IDs below
+ZX_BUILTIN_COUNT except retired holes 23 and 24. Full numeric declarations and
+all frame predicates are included in [the exact algorithms](reference.md#exact-reader-algorithms).
 
 ## Verification and errors
 
@@ -411,7 +467,7 @@ This 132-byte library has one module `m`. Its only function is a zero-argument i
 00000000
 ```
 
-To inspect the program, run `./ziran inspect library.zx --graph`. Changing `52000000` to `5200ffff` makes the following zero resource count appear to be an extended operand count. Both readers must reject this noncanonical length.
+To check this file without the SDK, run `make -j1` and `./build/zx01-check examples/library.zx`. The checker does not execute it. Changing `52000000` to `5200ffff` makes the following zero resource count appear to be an extended operand count. Both readers must reject this noncanonical length.
 
 For a function `(i32, i32) → i32`, entry parameters are values 0 and 1. This
 complete block body includes parameter and instruction counts, defines value

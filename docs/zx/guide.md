@@ -1,0 +1,227 @@
+# Open a ZX01 file, one step at a time
+
+A `.zx` file is a box of instructions and the things they need. A reader opens
+the box, checks the pieces, and connects them. A runtime can then follow the
+instructions. Let's open a real, tiny box first.
+
+## Your first file
+
+Download [library.zx](../../examples/library.zx). It is exactly 132 bytes.
+It describes one library named **m**. Its initializer does one thing: return.
+It has no program or view entry, so it prints nothing and opens no window.
+That quiet result is intentional.
+
+![Four steps: bytes on disk, check the box, connect module m, return without a value.](figures/journey.svg)
+
+Run these commands from this repository's root:
+
+```sh
+make -j1
+./build/zx01-check examples/library.zx
+```
+
+Exit code **0** means the file passed this reader's checks. Its JSON includes
+`revision: 1`, `modules: 1`, `functions: 1`, `instructions: 1` and
+`semantic_complete: false`. The checker does not run the initializer.
+Following the documented instruction would immediately return without a value.
+
+Here are the important stops. An **offset** counts bytes from the start, beginning
+at zero. All offsets in the following table are decimal.
+
+| Offset | Bytes on disk | What to read | What it tells us |
+| --- | --- | --- | --- |
+| 0 | `5a 58 30 31` | The letters ZX01 | This is a ZX01 container |
+| 4 | `01 00 00 00` | Revision 1 | There is no descriptor table |
+| 8 | `84 00 00 00` | Size 132 | Include every byte, even the header |
+| 12 | `00 00 00 00` | Required features 0 | No extra feature bits |
+| 16 | `01 00 00 00` | Text count 1 | Read one text record next |
+| 20 | `01 00 00 00` | Unit count 1 | Read one UTF-16 unit |
+| 24 | `6d 00 00 00` | m, then two padding bytes | The name is m |
+| 108 | `52 00 00 00` | Return, void, no operands | The initializer ends |
+| 112 | `00 00 00 00` | Resource count 0 | These bytes are not instruction operands |
+| 116 | `00 00 00 00` | Root module 0 | The first module is the root |
+| 120 | `ff ff ff ff` | No program entry | No command to launch |
+| 124 | `ff ff ff ff` | No view entry | No view to launch |
+| 128 | `00 00 00 00` | Location count 0 | End of file |
+
+The [annotated layout](../../examples/library-layout.json) explains **every word**,
+including the counts, signature, module, function and block between these stops.
+The [formal vector](image.md#reference-vector) contains the complete hex listing.
+These downloads are generated from that listing and checked for exact agreement.
+
+## A word is four bytes
+
+A **byte** is a number from 0 to 255. Hexadecimal writes it with two symbols:
+`00` is zero, `0a` is ten, `ff` is 255. A **word** here is four bytes, not a
+word in a sentence. ZX01 stores the smallest part first: **little-endian**.
+
+![Bytes 84 00 00 00 become the word 132; byte positions have weights 1, 256, 65536 and 16777216.](figures/word.svg)
+
+To turn `84 00 00 00` into a number, take `0x84 × 1`, then add
+`0 × 256`, `0 × 65536` and `0 × 16777216`. The answer is 132.
+Do not read the four bytes backwards as text. The magic is literal text;
+the size is a number.
+
+The special word `ff ff ff ff` means **none** only in fields that allow it.
+It never means “skip any field you like.” See [Encoding](image.md#encoding).
+
+## Walk through the whole box
+
+The sections always come in the same order. A **table** is a numbered list.
+Most tables begin with a count. A reference such as “text 0” names an item
+in a particular table; it is not a byte address.
+
+![Header, text, bytes, signatures, optional revision 2 descriptors, imports, modules, functions, resources, entry and locations in file order.](figures/layout.svg)
+
+1. **Read the label.** Check magic, revision, total length and required features.
+2. **Read shared pieces.** Text holds UTF-16 units. Bytes holds raw bytes.
+   Signatures describe what goes into and comes out of a function.
+3. **Read type descriptions when present.** Revision 2 adds descriptors here.
+   Revision 1 has no descriptor count word at all.
+4. **Read connections.** Imports request host operations. Modules name their
+   initializer, dependencies, global slots and exports.
+5. **Read work.** Functions contain blocks; blocks contain instructions.
+6. **Read the finish.** Resources point to bytes, Entry selects the root and
+   optional launches, and Locations connects instructions to source positions.
+7. **Stop exactly at the end.** A spare word is an error, even if it is zero.
+
+In our file, text 0 is m, signature 0 is `() → void`, module 0 owns function 0,
+and function 0 has block 0. Block 0 contains just `return`. All the empty
+tables still have their count words. The exception is the revision 2 descriptor
+table: it is entirely absent in revision 1.
+
+Text counts measure **UTF-16 units**, not displayed letters or UTF-8 bytes.
+One unit uses two bytes. Our odd count needs two zero padding bytes. A raw
+byte blob counts bytes instead and pads with zeroes to the next four-byte boundary.
+See [the complete record layouts](image.md#encoding) for field order.
+
+## How an instruction fits together
+
+An **opcode** says what to do. The **result type** says what kind of value it
+makes. The **operand count** says how many word-sized inputs follow.
+
+![Instruction header: low byte opcode, next byte result type, high two bytes operand count. Return bytes 52 00 00 00 decode to opcode 82, void and zero operands.](figures/instruction.svg)
+
+At byte 108, `52 00 00 00` means opcode `0x52` (82), result type 0 (`void`),
+and operand count 0. It consumes four bytes. The next word belongs to Resources.
+
+Large operand lists use an extra count word. That is allowed only when the
+short count is `0xffff` and the extra count is at least 65535. Changing our
+return to `52 00 ff ff` would steal the resource count as an extra count.
+That count is zero, so the encoding must be rejected. It cannot mean return.
+
+The [opcode index](reference.md#opcode-index) shows both the formal operation
+space and the current reader's supported subset. Unlisted IDs are not free
+instructions. The reader must reject them.
+
+## Try a tiny calculation
+
+The second example is a **block fragment**, [add-block.bin](../../examples/add-block.bin),
+not a whole `.zx` file. It needs a containing function with signature
+`(i32, i32) → i32`. Do not pass the fragment to the image checker as a container.
+
+| Fragment offset | Word or words | Read it as |
+| --- | --- | --- |
+| 0 | `2, 4, 4` | Two parameters, both type 4 (`i32`) |
+| 12 | `2` | Two instructions |
+| 16 | `0x0002040c, 0, 1` | Add values 0 and 1; produce i32 value 2 |
+| 28 | `0x00010052, 2` | Return value 2 |
+
+Values get numbers when they are defined. The two parameters are values 0 and 1.
+The add result is value 2. The return has no result of its own.
+With inputs `0xffffffff` and `2`, the result wraps to `1`, because i32 arithmetic
+keeps 32 bits. The example check verifies the words and this arithmetic rule;
+it does not claim to execute a runtime.
+
+Change the final value ID from 2 to 3 and it points at a value that does not
+exist. Change only the add result to f64 and the return no longer matches the
+function's i32 result. Both violate the formal rules. Full validation tests
+exercise SSA definitions, signatures and control flow in complete containers.
+
+## Follow a path through blocks
+
+A **block** is a straight stretch of instructions. Its final instruction chooses
+what happens next: jump, branch, return or another terminator. A branch takes
+one path, never both. A jump can carry values into the next block's parameters.
+All the assignments on that edge happen together.
+
+A value must already be available wherever it is used. Across blocks, every
+path to the use must pass through the definition. This is **dominance**.
+Loop-carried values travel through block parameters. File order alone does
+not prove availability. See [control flow](image.md#types-storage-and-control-flow).
+
+## Names, types and host connections
+
+A **signature** is a function's input/output shape. A **descriptor** describes
+an exported public type. They are different tables, and a descriptor offset
+counts words from the first descriptor tag, not entries or bytes. Child
+descriptors must already be complete. An export may refer to any completed
+record start. Never point into the middle of a record.
+
+A **cell** shares mutable storage between closures. An SSA value itself does
+not change. A closure remembers cells; renewing a local cell leaves existing
+closures attached to their previous storage.
+
+An **import** declares a connection to a host operation, such as a service.
+Its interface, operation name, ABI version and signature must match. A valid
+declaration does not supply a provider or grant permission. The standalone
+checker checks declarations and never calls providers.
+
+## When a file is wrong
+
+Readers must reject broken sizes, nonzero padding, unknown operations, invalid
+references and invalid types or control flow before executing the input.
+An unsupported feature and an unavailable provider are different problems.
+Running out of memory is an implementation limit, not proof of malformed bytes.
+
+The [formal error rules](image.md#verification-and-errors) describe the required
+categories and context. The current standalone CLI gives a rejection cursor
+and exit code; it does not yet provide that full diagnostic interface.
+The [diagnostic index](reference.md#rejection-diagnostics) lists its helper messages.
+The [completeness audit](audit.md) states precisely which checks remain outside it.
+
+## Small glossary
+
+| Word | Meaning |
+| --- | --- |
+| ABI | Agreement between caller and provider about a call |
+| Blob | Byte count, that many bytes, then minimum zero padding |
+| Block | Parameters and instructions ending in one terminator |
+| Byte | Eight bits; a number from 0 to 255 |
+| Capture | A cell remembered by a closure |
+| Cell | Shared mutable location containing dyn |
+| Closure | Function identity together with captured cells |
+| Descriptor | Public type description used by exports |
+| Dominance | Every entry-to-use path passes the definition |
+| dyn | A dynamic ZX value; its tag determines its kind |
+| Entry | Root module and optional program and view slots |
+| Export | A named global slot offered by a module |
+| Feature bits | Header flags requiring reader support |
+| Global slot | Storage belonging to a module |
+| Host | Environment providing external operations |
+| i32 | A 32-bit integer bit vector |
+| Import | Explicit declaration of a required host operation |
+| Index | Zero-based position in a specified table |
+| Initializer | Capture-free, no-argument function returning void |
+| Little-endian | Lowest-order byte first |
+| Module | Named unit with initializer, dependencies, slots and exports |
+| Offset | Distance from a specified starting point, in specified units |
+| Opcode | Instruction's operation number |
+| Operand | Input word belonging to an instruction |
+| Padding | Required zero bytes to finish a four-byte boundary |
+| Revision | Container layout choice under the ZX01 magic |
+| Signature | Parameter types, result type and calling convention |
+| SSA | Numbered definitions; each value is assigned once |
+| Table | Counted list of records |
+| Terminator | Last instruction of a block |
+| Trap | Execution failure defined by the operation |
+| UTF-16 unit | A 16-bit text unit, not necessarily a whole character |
+| void | No value; not a value to store or pass |
+| Word | Four bytes interpreted as an unsigned little-endian integer |
+
+## Choose your next page
+
+- [Canonical specification](image.md): exact records, types, opcodes, numeric rules and errors.
+- [Reader reference](reference.md): supported opcode index, compatibility frames and exact algorithms.
+- [Completeness audit](audit.md): facts checked, implementation limits and evidence contract.
+- [Website input contract](integration.md): filenames, assets, reproduction and pin compatibility.

@@ -1,4 +1,21 @@
-# ZX01 standalone wire conformance
+# ZX01 specification and standalone reader
+
+Start with [Open a ZX01 file, one step at a time](docs/zx/guide.md): a real
+132-byte file, original accessible diagrams, annotated layout, arithmetic example
+and glossary. Continue to the [canonical specification](docs/zx/image.md),
+[opcode and exact algorithm reference](docs/zx/reference.md), or
+[completeness audit](docs/zx/audit.md). Website consumers use the self-contained
+[source/build contract](docs/zx/integration.md) and its JSON manifest.
+
+```sh
+make -j1 reader
+make -j1 check-reader
+```
+
+The reader build requires Python 3.9 or newer and its standard library. It
+regenerates indexes and binary examples from the canonical inputs; check-reader
+also builds the C99 checker and rejects stale sources, broken local navigation,
+invalid SVG structure and example disagreement. It requires no SDK or network.
 
 This package contains the evolving ZX01 specification, its canonical C99 wire
 headers and an independently buildable conformance CLI. It uses the exact files

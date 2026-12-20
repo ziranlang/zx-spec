@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 from ssa_fixtures import block, image, op
 
-ROOT = Path(__file__).resolve().parents[2]
+# Keep the invoking SDK root when this fixture is linked into its test suite.
+ROOT = Path(__file__).absolute().parents[2]
 
 
 def fixtures():

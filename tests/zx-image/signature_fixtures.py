@@ -9,7 +9,8 @@ import struct
 import tempfile
 from ssa_fixtures import block, op, words
 
-ROOT = Path(__file__).resolve().parents[2]
+# Keep the invoking SDK root when this fixture is linked into its test suite.
+ROOT = Path(__file__).absolute().parents[2]
 NONE = 0xffffffff
 
 

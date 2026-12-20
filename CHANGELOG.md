@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Check the worked addition’s prefix, instruction and total sizes against
+  the binary fragment and its complete annotated guide walk.
+
 - Specify and validate compact block counts, byte-sized parameter types and
   canonical ASCII or UTF-16 text records. Require feature mask 7 in both
   descriptor revisions. Preserve exact text units and reject malformed,

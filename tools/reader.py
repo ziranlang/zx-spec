@@ -179,7 +179,29 @@ def main():
             actual = subprocess.check_output([str(ROOT / 'build/zx01-compact'), '--add',
                                               latest, left, right], text=True).strip()
             assert actual == bytes.fromhex(shown).hex(), f'comparison differs for v{left} + v{right}'
-        assert bytes.fromhex(pairs[0][3]) == block[4:8]
+        # Cross-check the prose against the binary and the guide's complete
+        # fragment walk, whose rows must tile the actual bytes without gaps.
+        subprocess.run([str(ROOT / 'build/zx01-compact'), str(ROOT / 'examples/add-block.bin')],
+                       check=True, capture_output=True)
+        fragment = guide.split('## Try a tiny calculation', 1)[1].split('## ', 1)[0]
+        rows = [(int(offset), bytes.fromhex(raw)) for offset, raw in re.findall(
+            r'^\| (\d+) \| `([0-9a-f ]+)` \|', fragment, re.M)]
+        cursor = 0
+        for offset, raw in rows:
+            assert offset == cursor, 'guide fragment has gaps or overlaps'
+            assert block[offset:offset + len(raw)] == raw, 'guide fragment differs from binary'
+            cursor += len(raw)
+        assert cursor == len(block), 'guide fragment omits bytes'
+        add = bytes.fromhex(pairs[0][3])
+        prefix = next(offset for offset, raw in rows if raw == add[:2])
+        assert block[prefix:prefix + len(add)] == add
+        returned = next(raw for offset, raw in rows if offset == prefix + len(add))
+        claimed = re.search(r'checked block.*?spends (\d+) bytes on counts and parameter types, '
+                            r'(\d+) on the add and (\d+) on `return v2`.*?walks through all (\d+) bytes',
+                            comparison, re.S)
+        assert claimed, 'missing checked-block size explanation'
+        actual_sizes = (prefix, len(add), len(returned), len(block))
+        assert tuple(map(int, claimed.groups())) == actual_sizes, 'comparison block sizes differ from binary'
         assert (0xffffffff + 2) % (1 << 32) == 1
     (ROOT / 'build').mkdir(exist_ok=True)
     (ROOT / 'build/zx-reader.json').write_text(json.dumps({'format': 1, 'sha256': inventory}, indent=2) + '\n')

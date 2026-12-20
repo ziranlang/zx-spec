@@ -3,33 +3,10 @@
 This package contains the evolving ZX01 specification, its canonical C99 wire
 headers and an independently buildable conformance CLI. It uses the exact files
 consumed by the SDK; there is no copied opcode schema or alternate image format.
-The source mapping preserves paths for a subsequent repository/history export.
-Repository creation and the eventual SDK dependency arrangement are separate
-coordination steps.
 
-Until that migration, the source paths named in the manifest remain canonical
-in Ziran. After the coordinator creates the independent repository and exports
-history, consumers should pin an exact revision there and include those same
-wire headers through their declared dependency. The SDK must switch to that
-dependency in one coordinated change, retaining its production adapters and
-wire identity. Do not maintain regenerated SDK copies or let consumers silently
-select a different schema. The inventory identifies the exact pre-split bytes;
-it is provenance, not a substitute for pinning the independent revision.
-
-From the Ziran checkout, export to a new durable directory outside the checkout:
-
-```sh
-python3 spec/standalone/export.py --output /absolute/path/to/zx01-standalone
-```
-
-The explicit mapping in `spec/standalone/manifest.json` is the complete export
-contract. Export copies bytes without rewriting sources and creates a sorted
-`SOURCE-INVENTORY.json` recording each canonical source, destination, byte length
-and SHA256. `SOURCE-MAPPING.json` preserves the mapping itself. Export does not
-invoke Git, create repositories, build the SDK or read production artifacts.
-Keep these files for provenance when the coordinator exports repository history.
-
-In the exported directory:
+This repository owns the specification, headers, validator and fixtures. SDK
+consumers pin an exact Git revision. Run these commands from this repository's
+root with a C99 compiler, Make and Python 3 installed.
 
 ```sh
 make -j1
@@ -56,7 +33,7 @@ To check existing real encoder output without compiling or executing it:
 python3 conformance.py --reader build/zx01-check --oracle build/zx01-ssa-oracle --saved-image /absolute/path/to/application.zx
 ```
 
-The JSON report includes fixture counts, the verified source inventory digest
+The JSON report includes fixture counts, an optional export inventory digest
 and SHA256/layout of each supplied saved image. Fixtures are binary files written
 directly by the existing generators into a temporary directory. Add
 `--fixtures /absolute/path/to/new-corpus` to retain the binary files and a manifest
@@ -66,8 +43,7 @@ dominance, import declarations, memory operand types, callable signatures,
 direct calls, closures, argument packs, compatibility intrinsic frames and exact
 result proofs, plus the specification's
 reference vector and malformed containers. The graph oracle checks 15,349 small
-graphs and a 10,000-block chain. Running `make -f spec/standalone/Makefile check`
-from the SDK root uses exactly the same canonical files without exporting.
+graphs and a 10,000-block chain. Run `make -C spec/zx-spec check` from the SDK root.
 
 Callable descriptor fixtures also preserve a signature and its properties through
 flag `0x20` and an earlier object record. They check exact starts, direct object
@@ -100,3 +76,12 @@ existing attribution and order. Production adapters consume the same declaration
 
 See [the normative image specification](docs/zx/image.md). BSD 3-Clause terms and
 attribution are preserved in [LICENSE](LICENSE).
+
+## Extraction provenance
+
+[Ziran at extraction](https://git.waozi.xyz/ziran/ziran/src/commit/6796d423ca10232585ce8df62dbaafc870b80c7f)
+supplied the paths in [SOURCE-MAPPING.json](SOURCE-MAPPING.json). The
+[commit map](provenance/commit-map) pairs original and filtered Git revisions.
+The [inventory](provenance/SOURCE-INVENTORY.json) records the 21 files at
+`18262a3e739368316590f39546b4980552abb38a` before standalone maintenance.
+It remains a historical record as the specification evolves.

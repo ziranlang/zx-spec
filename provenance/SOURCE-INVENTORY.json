@@ -1,0 +1,132 @@
+{
+  "files": [
+    {
+      "bytes": 1492,
+      "path": "LICENSE",
+      "sha256": "65f6a112e0ae20e040ec94b1a578c0cffb9aadb4c4b7aad2ceb9c14f3143cab7",
+      "source": "LICENSE"
+    },
+    {
+      "bytes": 46496,
+      "path": "docs/zx/image.md",
+      "sha256": "a1a20851c36a25b32d62c9ef43e63adb79061cca1b73ebb08388c148fabb7ebf",
+      "source": "docs/zx/image.md"
+    },
+    {
+      "bytes": 879,
+      "path": "Makefile",
+      "sha256": "43ce526bbc06546e12cc451a945d1fa34c27c6d13e70037637325306721f5b90",
+      "source": "spec/standalone/Makefile"
+    },
+    {
+      "bytes": 5658,
+      "path": "README.md",
+      "sha256": "a285db3e5ade56ec971ddd33db5d858581b2b1a1ef17ec439fe9a83323be240d",
+      "source": "spec/standalone/README.md"
+    },
+    {
+      "bytes": 6027,
+      "path": "conformance.py",
+      "sha256": "769153672669b257a357167076fdc5aa7afbe8dd37201170de25ad199805f248",
+      "source": "spec/standalone/conformance.py"
+    },
+    {
+      "bytes": 1310,
+      "path": "SOURCE-MAPPING.json",
+      "sha256": "47127540cc9a2e737f4fd11f555a27cebe08e3509372447c425a28566f7d1b85",
+      "source": "spec/standalone/manifest.json"
+    },
+    {
+      "bytes": 6454,
+      "path": "src/zx/builtin_ids.h",
+      "sha256": "a4601a03b7ade2becbe9cd7ac30024cb80009d91be15f0f654b4938fba24c293",
+      "source": "src/zx/builtin_ids.h"
+    },
+    {
+      "bytes": 5479,
+      "path": "src/zx/capabilities.h",
+      "sha256": "79ddf57544a8836e97e2cbbc8ebad896a7c9805075b579814c6f06082f92f7c3",
+      "source": "src/zx/capabilities.h"
+    },
+    {
+      "bytes": 6589,
+      "path": "src/zx/descriptors.h",
+      "sha256": "95dc4e7a94c9514df26a1e7adff8246931d2b6a8d34661b1db52ac71888170c7",
+      "source": "src/zx/descriptors.h"
+    },
+    {
+      "bytes": 4962,
+      "path": "src/zx/intrinsics01.h",
+      "sha256": "c8eba409d929e158fe6e8d2386cd75b7fce15201aa16e0dc3d18bfcd638b34b2",
+      "source": "src/zx/intrinsics01.h"
+    },
+    {
+      "bytes": 2293,
+      "path": "src/zx/signatures.h",
+      "sha256": "d4271cd996dc82813325c2a70d9c8b53fa6941e27d4f098056a54ceefcdce0b6",
+      "source": "src/zx/signatures.h"
+    },
+    {
+      "bytes": 4570,
+      "path": "src/zx/ssa.h",
+      "sha256": "ba12c89d2b0c9f3dc316a4fd0190d0c9d2c69c5b314a3b9aed1caf0be937e399",
+      "source": "src/zx/ssa.h"
+    },
+    {
+      "bytes": 12268,
+      "path": "src/zx/wire.h",
+      "sha256": "bf9cfcb82fd12ef6d52e25fde6a3f1ccd60e3ec403139d35e0471e066e44d697",
+      "source": "src/zx/wire.h"
+    },
+    {
+      "bytes": 7185,
+      "path": "tests/zx-image/capability_fixtures.py",
+      "sha256": "a422be547aa3d9ab8a2e3a123ad29bd7b87b5d25f537da040c3e14a770e446e7",
+      "source": "tests/zx-image/capability_fixtures.py"
+    },
+    {
+      "bytes": 10391,
+      "path": "tests/zx-image/descriptor_fixtures.py",
+      "sha256": "9e63ccbdbcf94942acc703ffc81842cabb70ff46e579be0af5f52fd0da745f03",
+      "source": "tests/zx-image/descriptor_fixtures.py"
+    },
+    {
+      "bytes": 8497,
+      "path": "tests/zx-image/intrinsic_fixtures.py",
+      "sha256": "2a7b7c596ab6a16cd828e354012a3641bef7cfe36f874a8800d6d19c8b63f7ac",
+      "source": "tests/zx-image/intrinsic_fixtures.py"
+    },
+    {
+      "bytes": 3787,
+      "path": "tests/zx-image/memory_operand_fixtures.py",
+      "sha256": "dc6cb2c8fcfdf9b07a15e4e375cc95310def072efc54fad1e7a195f61f314c89",
+      "source": "tests/zx-image/memory_operand_fixtures.py"
+    },
+    {
+      "bytes": 8989,
+      "path": "tests/zx-image/signature_fixtures.py",
+      "sha256": "55ec760ff1c3e7998fb4a011939a48fe8cbd923b8c37d208d9027908ed1ea6c9",
+      "source": "tests/zx-image/signature_fixtures.py"
+    },
+    {
+      "bytes": 3458,
+      "path": "tests/zx-image/ssa.c",
+      "sha256": "ba3801427d2d5b19edfdf5e87e1bc8aab8ef21c218d79f4941a02f940935f457",
+      "source": "tests/zx-image/ssa.c"
+    },
+    {
+      "bytes": 5898,
+      "path": "tests/zx-image/ssa_fixtures.py",
+      "sha256": "6ab29550368afba53013978192cffee01d34fd8b213f6cfddfd78a36bccfad9d",
+      "source": "tests/zx-image/ssa_fixtures.py"
+    },
+    {
+      "bytes": 20021,
+      "path": "tests/zx-image/wire-framing.c",
+      "sha256": "fa7463c33b29d6fa4809b6f69e86f10798048c505e6558fc665aa1470b5399f8",
+      "source": "tests/zx-image/wire-framing.c"
+    }
+  ],
+  "format": 1,
+  "name": "zx01-wire-conformance"
+}

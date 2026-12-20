@@ -1,12 +1,12 @@
 # One addition, six machines
 
-**Current ZX01 uses 12 bytes to add two numbers already in place.** Four describe the addition. Eight name the inputs, `v0` and `v1`. Each name here could fit in one byte. A stack machine can leave both names out because it always takes the top two values.
+**ZX01 takes four bytes to add these two numbers.** Two bytes say what to do. The other two say where to find the numbers. If the numbers were produced a long time ago, those last two bytes can grow to four or eight. [Try changing the inputs](#how-small-could-it-be).
 
-**Could ZX01 use four bytes?** [Try a shorter encoding](#how-small-could-it-be) and see when it works. The six machines below use their current encodings.
+A stack machine can spend just one byte on the addition. It always takes the top two numbers, so the program may have to put them there first. Start with both inputs ready and count only the addition.
 
 | Machine | Add bytes | Where are the numbers? |
 | --- | --- | --- |
-| [ZX01](#inside-the-zx01-add) | 12 | Two numbered values |
+| [ZX01](#inside-the-zx01-add) | 4 | Two nearby values, one byte each |
 | [Dis](#zx01-and-dis) | 5 | Three small frame offsets, including the result |
 | [Uxn](#zx01-and-uxn) | 1 | Two bytes on the working stack |
 | [Wasm](#zx01-and-webassembly) | 1 | Two 32-bit integers on a typed stack |
@@ -17,7 +17,7 @@
 
 | Machine | Sum squared | Steps with inputs ready |
 | --- | ---: | --- |
-| ZX01 | 24 | Add, then multiply the result by itself |
+| ZX01 | 8 | Add, then multiply the result by itself |
 | Dis | 10 | Write a slot, then read that slot twice |
 | Uxn | 3 | Add, duplicate, multiply using bytes |
 | Wasm | 6 | Add, keep a copy in local 0, read it, multiply |
@@ -30,11 +30,11 @@ These are specific instruction sequences. Uxn uses narrower integers. Lua includ
 
 | Machine | Read | Add | End | Total |
 | --- | ---: | ---: | ---: | ---: |
-| [ZX01](#inside-the-zx01-add) | 0 | 12 | 8 | 20 |
+| [ZX01](#inside-the-zx01-add) | 0 | 4 | 3 | 7 |
 | [Wasm](#zx01-and-webassembly) | 4 | 1 | 1 | 6 |
 | [JVM](#zx01-and-the-jvm) | 2 | 1 | 1 | 4 |
 
-The same three bodies for the squared sum take **32, 11 and 6 bytes** respectively. Dis uses a caller-provided frame and a result location. Uxn has no single 32-bit add. Lua’s arithmetic can call user code. Their operations are useful to study without pretending the calling conventions match.
+The squared sum takes **11, 11 and 6 instruction bytes** respectively. Both ZX01 examples need one extra zero byte for block alignment. That gives 8 bytes for the sum and 12 for its square before counting the block fields. Dis uses a caller-provided frame and a result location. Uxn has no single 32-bit add. Lua’s arithmetic can call user code. Their operations are useful to study without pretending the calling conventions match.
 
 ## Inside the ZX01 add
 
@@ -42,26 +42,26 @@ Think of the numbers as cards. Card `v0` holds 2 and `v1` holds 3. The answer go
 
 | Header | First input | Second input |
 | --- | --- | --- |
-| `0c 04 02 00` | `00 00 00 00` | `01 00 00 00` |
+| `0c 82` | `01` | `00` |
 
-Read the header from the left. `0c` means add, `04` means a 32-bit integer, and `02 00` means two operands. The [checked block](../examples/add-block.bin) uses 16 bytes for counts and parameter types, 12 for the add and 8 to return `v2`. All 36 bytes are [explained in the guide](guide.md#try-a-tiny-calculation).
+Read the header as a little-endian number, `0x820c`. Its [four fields](image.md#encoding) say add, `i32`, one byte per input, two inputs. The newest value is `v1`. Go back one step for `v0` and zero steps for `v1`. The next free number is `v2`, so the answer gets that number for free.
 
-To square the sum, write `v3 = mul.i32 v2 v2`. There is no move or duplicate instruction. The price is that the file writes the four-byte number 2 twice. A loader can expand shorter numbers to the same internal representation. Changing how the numbers are stored and changing how the machine works are separate decisions.
+The [checked block](../examples/add-block.bin) spends 16 bytes on counts and parameter types, 4 on the add and 3 on `return v2`. A final zero byte aligns the next record. The [guide](guide.md#try-a-tiny-calculation) walks through all 24 bytes.
+
+To square the sum, write `v3 = mul.i32 v2 v2`. The newest value is now `v2`. Both distances are zero, so `0e 82 00 00` multiplies the sum by itself. Adding and multiplying together take eight bytes. No copying is needed.
 
 ### How small could it be?
 
-**This experiment leaves the current standard unchanged.** Keep the same two inputs and the same 32-bit sum. Give the instruction a two-byte header. Its width setting tells the reader how many bytes to read for each input.
+Both distances share one width. A distance of 255 fits in one byte. At 256 both inputs need two bytes each. When either distance exceeds 65,535 they each take four. The operation and precision stay the same.
 
-| Latest value | Inputs | Current | Short | Nearby |
-| --- | --- | ---: | ---: | ---: |
-| `v1` | `v0 + v1` | 12 | 4 | 4 |
-| `v999` | `v998 + v999` | 12 | 6 | 4 |
-| `v65536` | `v65535 + v65536` | 12 | 10 | 4 |
-| `v65536` | `v0 + v1` | 12 | 4 | 10 |
+| Latest value | Inputs | ZX01 bytes |
+| --- | --- | --- |
+| `v1` | `v0 + v1` | `0c 82 01 00` |
+| `v999` | `v998 + v999` | `0c 82 01 00` |
+| `v999` | `v0 + v999` | `0c 92 e7 03 00 00` |
+| `v65536` | `v0 + v1` | `0c a2 00 00 01 00 ff ff 00 00` |
 
-**Short** writes the two input IDs. **Nearby** counts back from the newest value. If `v999` is the newest, `v998` is one step back and `v999` is zero steps back. That fits in two bytes even though writing 998 and 999 takes four. Now try adding `v0` and `v1` when the latest value is `v65536`. The IDs are small, but the distances are large. Short wins by six bytes.
-
-For the first pair the current add is 12 bytes. Short writes `0c 82 00 01`. Nearby writes `0c 82 01 00`. Both headers say to read two single-byte inputs. Squaring the sum takes another four bytes in either experiment, for eight in total before block padding.
+A large value number can still be cheap. When `v999` is the latest value, `v998` is only one step away. Reaching all the way back to `v0` takes more room. A compiler can often keep a calculation close to the values it needs, as long as it preserves execution order and effects.
 
 [See the measurements on real apps](#real-apps) to find out how often that helps.
 
@@ -84,7 +84,7 @@ A Dis frame is a piece of memory. A caller can allocate it, fill arguments and a
 
 ### What should ZX01 borrow?
 
-Dis separates its stored instructions from the representation used to run them. Its type descriptors also identify which words hold pointers. Try narrower operands on disk while keeping direct value IDs after loading. Keep the existing typed edges. Adding arbitrary memory addressing to every arithmetic operation would also introduce aliasing, where two names can refer to the same storage.
+Dis separates its stored instructions from the representation used to run them. Its type descriptors also identify which words hold pointers. ZX01 stores narrow operands and restores direct value IDs while loading. Keep the existing typed edges. Adding arbitrary memory addressing to every arithmetic operation would also introduce aliasing, where two names can refer to the same storage.
 
 **Test it** with small and large frames. Measure file size, time to decode and peak memory when a large module calls just one function. Count the memory for both the file and expanded instructions while both are live.
 
@@ -138,7 +138,7 @@ A Wasm branch names an enclosing label by depth. The validator knows what values
 
 ### What should ZX01 borrow?
 
-Wasm separates declarations from sized bodies. A loader can locate a later body without decoding all the earlier instructions. Test a byte length per function. Also test variable-length integers against the simpler policy of one width per instruction. Each extra byte of a variable-length integer adds a continuation decision for the decoder.
+Wasm separates declarations from sized bodies. A loader can locate a later body without decoding all the earlier instructions. ZX01 now uses a byte length per function. Also test variable-length integers against the simpler policy of one width per instruction. Each extra byte of a variable-length integer adds a continuation decision for the decoder.
 
 **Test it** with the last body truncated and the first body containing an initializer. Detect the error before guest effects. Separately measure how many bytes a reader must inspect to locate the last function in a valid file.
 
@@ -200,11 +200,11 @@ Compare fixed, compact instructions with wide operands on large functions. Keep 
 
 ## Real apps
 
-**Changing only addition would save at most 4.78% here.** Across four apps, shorter headers and nearby arithmetic inputs together saved **39.97% on disk** and **15.41% after gzip**. The reader had to do more work to unpack each instruction.
+**The design study measured four apps before the change.** Shrinking addition alone could have saved at most 4.78%. Shorter headers and nearby arithmetic inputs together saved **39.97% on disk** and **15.41% after gzip**. The reader had to do more work to unpack each instruction.
 
 ### Where the bytes go
 
-Explorer, Kanban, Terminal and Workbook contain 563,667 instructions in 9,571,628 bytes. They are four saved web application images. They can share library code, and the largest app contributes the most bytes to the totals.
+The original Explorer, Kanban, Terminal and Workbook images contained 563,667 instructions in 9,571,628 bytes. These measurements use the saved inputs linked below. They can share library code, and the largest app contributes the most bytes to the totals.
 
 | Part | Bytes | What it pays for |
 | --- | ---: | --- |
@@ -212,13 +212,13 @@ Explorer, Kanban, Terminal and Workbook contain 563,667 instructions in 9,571,62
 | Headers | 2,254,668 | Operations, types and counts |
 | Everything else | 2,390,804 | Block parameters, declarations, pools, resources and other records |
 
-There are 57,171 `add.i32` instructions. Cutting each from 12 bytes to 4 would save at most 457,368 bytes. Some inputs need more room. Across **all** operations, 751,140 of 1,231,539 operand words fit in one byte and 1,214,150 fit in two. That is why the bigger opportunity is how we store all those numbers.
+The previous layout used 12 bytes for each of 57,171 `add.i32` instructions. Shrinking every one to 4 bytes would have saved at most 457,368 bytes. Some inputs need more room. Across **all** operations, 751,140 of 1,231,539 operand words fit in one byte and 1,214,150 fit in two. That is why the bigger opportunity is how we store all those numbers.
 
 ### Compare the layouts
 
-The first column of numbers measures the existing files. The other four measure experimental buffers. Each experiment adds a four-byte length per function, rounds each block’s instruction data up to four bytes and leaves the other records in place. Each block was decoded back to its original instruction bytes. The current loader accepts only the original format.
+These are measurements from the original design study. The first column is the previous layout. The final column, called **Nearby** in the study, uses the distance rule now in ZX01. The middle columns show how we chose it. The study added a length to each function and aligned each block. It checked that decoding recovered the original instructions. Only the compact layout described in the [rules](image.md#encoding) is valid today.
 
-| Stored bytes | ZX01 | Common | ULEB | Short | Nearby |
+| Stored bytes | Previous | Common | ULEB | Short | Nearby |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Four apps | 9,571,628 | 6,750,680 | 6,784,760 | 5,809,428 | 5,745,876 |
 | Explorer | 1,074,204 | 760,924 | 762,720 | 660,500 | 659,756 |
@@ -229,7 +229,7 @@ The first column of numbers measures the existing files. The other four measure 
 | Hello | 1,372 | 1,096 | 1,084 | 980 | 980 |
 | Guest | 1,828 | 1,456 | 1,452 | 1,316 | 1,316 |
 
-| Gzip bytes | ZX01 | Common | ULEB | Short | Nearby |
+| Gzip bytes | Previous | Common | ULEB | Short | Nearby |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Four apps | 2,308,984 | 2,137,204 | 2,144,167 | 2,093,450 | 1,953,064 |
 | Explorer | 256,497 | 236,791 | 237,405 | 230,691 | 227,512 |
@@ -242,9 +242,9 @@ The first column of numbers measures the existing files. The other four measure 
 
 **Common** uses one width per instruction. The largest operand sets the width of every operand to one, two or four bytes. Keep the four-byte header. Two bits choose the width. A count of 16,383 or more uses an extra word. The example add takes 6 bytes before block padding.
 
-**ULEB** keeps the current header and writes each unsigned operand in groups of seven bits. Values below 128 take one byte. A full 32-bit word can take five. The example add also takes 6 bytes. A pair such as 1 and 65,536 needs only four operand bytes here and eight under Common.
+**ULEB** kept the previous header and writes each unsigned operand in groups of seven bits. Values below 128 take one byte. A full 32-bit word can take five. The example add also takes 6 bytes. A pair such as 1 and 65,536 needs only four operand bytes here and eight under Common.
 
-**Short** also uses one width per instruction. It squeezes the header into two bytes, allowing seven bits for the operation, five for the type and two each for width and count. Counts of three or more need an extra variable-length field. The example add takes 4 bytes. An extra two bytes can carry wider operation or type numbers.
+**Short** also uses one width per instruction. It squeezes the header into two bytes, allowing seven bits for the operation, five for the type and two each for width and count. Counts of three or more need an extra variable-length field. The example add takes 4 bytes. The study also considered an escape for larger codes. ZX01 reserves width code 3 and rejects it.
 
 **Nearby** uses Short and changes the two inputs to arithmetic operations 12 through 26. Each input gives the distance back from the latest value. The number of four-byte integer adds rose from **11,239 to 38,773 out of 57,171**. The other 18,398 each took six bytes. The [distance study](https://git.waozi.xyz/ziran/ziran/src/commit/431845409b8b3f250b63bd9be0f6f79497ce0e29/tests/benchmarks/zx01/distance.py) checked that every decoded block matched the original, including values defined later in the file.
 
@@ -256,9 +256,9 @@ The storage study compressed each file separately with gzip level 9 and zlib 1.3
 
 ### Does a smaller file open faster?
 
-**Sometimes.** Nearby saved 40% of the space on disk and 15% after gzip across the four apps. Reading less data helps. Unpacking it takes time, too.
+**The original prototype had a trade-off.** Nearby saved 40% of the space on disk and 15% after gzip across the four apps. Reading less data helps. Unpacking it takes time, too.
 
-Imagine opening a book. You can read every page now, or find each chapter and read it when you need it. The Linux experiment tried both ways. The table shows how much time the compact reader added or saved when the file was already in memory.
+Imagine opening a book. You can read every page now, or find each chapter and read it when you need it. The Linux study tried both ways with a prototype reader. These timings describe that reader, not a speed guarantee for a current build. The table shows how much time the compact reader added or saved when the file was already in memory.
 
 | App | Decode everything | Find functions first | Peak memory saved when decoding everything |
 | --- | ---: | ---: | ---: |
@@ -275,7 +275,7 @@ The [Linux study](https://git.waozi.xyz/ziran/ziran/src/commit/0fc762578e5d3e5c9
 
 ## What to simplify first
 
-**Keep typed values. Test compact storage and function lengths separately. Remove work the program never uses.** A smaller file can still load more slowly or use more memory. These are proposals for experiments. The [ZX01 rules](image.md) still define the only accepted format.
+**Keep typed values. Remove work the program never uses.** A smaller file can still load more slowly or use more memory. The [ZX01 rules](image.md) define the shared encoding. The ideas below concern further improvements.
 
 ### The same branch on six machines
 
@@ -305,12 +305,12 @@ A portable program is more than an opcode list. The runtime needs one rule for t
 
 The [current audit](audit.md#remaining-implementation-gaps) lists behavior still to extract or specify. A smaller header cannot solve those disagreements.
 
-### What evidence would change the decision?
+### What should we measure next?
 
 1. **Improve the compiler first.** Compare before and after on identical sources. Count instructions, operand bytes, repeated constants and unused edge arguments. Run both outputs and compare values, errors and observable effects. These improvements can ship without changing the reader.
-2. **Compare the cost of each layout.** Measure Common and Nearby on the same hosts. Check the time spent unpacking instructions and the memory saved. Include large operands, long calls and tiny programs. Keep just one encoding for each instruction so that readers agree on which files are valid.
-3. **Separate finding code from running it.** Test a function-length index on its own. Measure how quickly the reader locates a cold function, how long full validation takes and how much memory the index occupies. Reject invalid inputs before any guest effect.
+2. **Measure the actual reader.** Use the same sources, devices and build options. Check the time spent unpacking instructions and the memory saved. Include large operands, long calls and tiny programs. Keep just one encoding for each instruction so that readers agree on which files are valid.
+3. **Separate finding code from running it.** Use the function lengths to skip cold code. Measure how quickly the reader locates a cold function, how long full validation takes and how much memory the index occupies. Reject invalid inputs before any guest effect.
 4. **Measure real startup and use.** On the same Linux and Android devices, alternate the baseline and candidate runs. Record cold and warm time to first frame, peak memory, code size, repeated execution and the slow cases. Report medians and tail latency per app. Use the same assets, features and input sequence.
 5. **Agree on the hard cases.** Check partial copies of dynamic values, text errors, conversions, allocation lifetimes and calls against independent implementations. Resolve the [open semantic decisions](audit.md#decisions-before-a-permanent-standard) before freezing the format.
 
-If a packing scheme saves disk space but increases startup time or peak memory beyond an app’s budget, keep the measured compiler improvements and leave that packing scheme experimental.
+When measurements reveal a regression, profile the shared reader and fix the costly step. Keep the writer, readers, checked examples and specification in sync.

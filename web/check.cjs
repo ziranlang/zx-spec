@@ -75,7 +75,7 @@ const url = pathToFileURL(
         assert.deepEqual(state.missing, []);
         assert.deepEqual(state.broken, []);
         for (const filename of state.local) assert(fs.existsSync(filename), filename);
-        assert.equal(state.count, 33);
+        assert.equal(state.count, 34);
         assert(state.ops > 30);
 
         await page.locator("#zx-print").press("Enter");
@@ -164,11 +164,11 @@ const url = pathToFileURL(
         const chart = page.locator(".zx-comparison a");
         await chart.first().waitFor({state: "visible"});
         assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
-          [12, 5, 1, 1, 1, 4]);
+          [4, 5, 1, 1, 1, 4]);
         const choose = page.locator("#compare .zx-choices").first().locator("button");
         await choose.last().press("Enter");
         assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
-          [24, 10, 3, 6, 3, 16]);
+          [8, 10, 3, 6, 3, 16]);
         assert.equal(await choose.last().getAttribute("aria-pressed"), "true");
         await choose.first().click();
         const packing = page.locator('.zx-packing');
@@ -181,21 +181,19 @@ const url = pathToFileURL(
           const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20;
           return Array.from(select.options).every(option => context.measureText(option.text).width <= room);
         }), 'Every input pair and its latest value must be readable');
-        for (const [index, lengths] of [[0, [12, 4, 4]], [1, [12, 6, 4]],
-                                         [2, [12, 10, 4]], [3, [12, 4, 10]]]) {
+        const encodings = ['0c820100', '0c820100', '0c92e7030000', '0ca200000100ffff0000'];
+        for (const [index, hex] of encodings.entries()) {
           await input.selectOption({index});
-          assert.deepEqual(await strips.evaluateAll(rows => rows.map(row => row.querySelectorAll('code').length)), lengths);
+          assert.equal(await strips.count(), 1);
+          assert.equal(await strips.textContent(), hex);
+          assert.equal(await strips.locator('code').count(), hex.length / 2);
           assert(await packing.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
-          if (index === 0) {
-            assert.deepEqual(await strips.evaluateAll(rows => rows.map(row => row.textContent)),
-              ['0c0402000000000001000000', '0c820001', '0c820100']);
-          }
         }
         const cost = page.locator('#compare .zx-cost');
         await cost.waitFor({state: 'visible'});
         assert.deepEqual(await cost.locator('tbody tr').evaluateAll(rows =>
           rows.map(row => Array.from(row.cells, cell => cell.textContent.trim()))), [
-          ['ZX01', '0', '12', '8', '20'], ['Wasm', '4', '1', '1', '6'], ['JVM', '2', '1', '1', '4']
+          ['ZX01', '0', '4', '3', '7'], ['Wasm', '4', '1', '1', '6'], ['JVM', '2', '1', '1', '4']
         ]);
         assert(await cost.evaluate(table => table.scrollWidth <= table.parentElement.clientWidth + 1));
         for (const row of (await chart.all()).slice(1)) {
@@ -282,8 +280,8 @@ const url = pathToFileURL(
         await page.keyboard.press("ArrowLeft");
         assert.equal(await selected.getAttribute("data-offset"), "72");
         assert(await map.locator('[href="#byte-52"]:focus').count());
-        await map.locator('[data-offset="108"]').click();
-        assert.equal(await selected.getAttribute("data-offset"), "108");
+        await map.locator('[data-offset="112"]').click();
+        assert.equal(await selected.getAttribute("data-offset"), "112");
         assert.match(await page.locator(".zx-step p").textContent(), /82/);
         assert.equal(await map.locator("[aria-current]").getAttribute("href"), "#byte-76");
         await map.locator('[href="#byte-0"]').press("Enter");
@@ -297,22 +295,22 @@ const url = pathToFileURL(
         await page.keyboard.press("End");
         assert.equal(
           await page.locator("[aria-current=step]").getAttribute("href"),
-          "#byte-128"
+          "#byte-132"
         );
-        assert.equal(await selected.getAttribute("data-offset"), "128");
+        assert.equal(await selected.getAttribute("data-offset"), "132");
         await page.keyboard.press("Home");
         await page.locator(".zx-controls button").last().click();
         assert.equal(
           await page.locator("[aria-current=step]").getAttribute("href"),
           "#byte-4"
         );
-        await page.goto(url + "#byte-108");
-        await page.waitForSelector("#byte-108 [aria-current=step]");
+        await page.goto(url + "#byte-112");
+        await page.waitForSelector("#byte-112 [aria-current=step]");
         assert.match(await page.locator(".zx-step p").textContent(), /82/);
         const path = page.locator(".zx-execution a");
         assert.deepEqual(
           await path.evaluateAll((links) => links.map((link) => link.hash)),
-          ["#byte-116", "#byte-60", "#byte-96", "#byte-108"]
+          ["#byte-120", "#byte-60", "#byte-100", "#byte-112"]
         );
         for (const link of await path.all()) {
           const href = await link.getAttribute("href");

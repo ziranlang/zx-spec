@@ -6,7 +6,7 @@ the first function to call. You can trace the same steps by hand.
 
 ## Your first file
 
-Download [library.zx](../examples/library.zx). It is exactly 132 bytes.
+Download [library.zx](../examples/library.zx). It is exactly 136 bytes.
 It describes one library named **m**. An **initializer** is the function the
 runtime calls to set up a module. This one immediately returns to its caller.
 It has no program or view entry, so it prints nothing and opens no window.
@@ -32,17 +32,18 @@ at zero. All offsets in the following table are decimal.
 | --- | --- | --- | --- |
 | 0 | `5a 58 30 31` | The letters ZX01 | This is a ZX01 container |
 | 4 | `01 00 00 00` | Revision 1 | There is no descriptor table |
-| 8 | `84 00 00 00` | Size 132 | Include every byte, even the header |
-| 12 | `00 00 00 00` | Required features 0 | No extra feature bits |
+| 8 | `88 00 00 00` | Size 136 | Include every byte, even the header |
+| 12 | `01 00 00 00` | Required features 1 | Read compact instructions |
 | 16 | `01 00 00 00` | Text count 1 | Read one text record next |
 | 20 | `01 00 00 00` | Unit count 1 | Read one UTF-16 unit |
 | 24 | `6d 00 00 00` | m, then two padding bytes | The name is m |
-| 108 | `52 00 00 00` | Return, void, no operands | The initializer ends |
-| 112 | `00 00 00 00` | Resource count 0 | These bytes are not instruction operands |
-| 116 | `00 00 00 00` | Root module 0 | The first module is the root |
-| 120 | `ff ff ff ff` | No program entry | No command to launch |
-| 124 | `ff ff ff ff` | No view entry | No view to launch |
-| 128 | `00 00 00 00` | Location count 0 | End of file |
+| 80 | `20 00 00 00` | Function length 32 | The next record starts 32 bytes after this word |
+| 112 | `52 00 00 00` | Return, then two padding bytes | The initializer ends |
+| 116 | `00 00 00 00` | Resource count 0 | These bytes are not instruction operands |
+| 120 | `00 00 00 00` | Root module 0 | The first module is the root |
+| 124 | `ff ff ff ff` | No program entry | No command to launch |
+| 128 | `ff ff ff ff` | No view entry | No view to launch |
+| 132 | `00 00 00 00` | Location count 0 | End of file |
 
 The [annotated layout](library-layout.md) explains **every word**,
 including the counts, signature, module, function and block between these stops.
@@ -55,10 +56,10 @@ A **byte** is a number from 0 to 255. Hexadecimal writes it with two symbols:
 `00` is zero, `0a` is ten, `ff` is 255. A **word** here is four bytes, not a
 word in a sentence. ZX01 stores the smallest part first: **little-endian**.
 
-![Bytes 84 00 00 00 become the word 132; byte positions have weights 1, 256, 65536 and 16777216.](figures/word.svg)
+![Bytes 88 00 00 00 become the word 136; byte positions have weights 1, 256, 65536 and 16777216.](figures/word.svg)
 
-To turn `84 00 00 00` into a number, take `0x84 × 1`, then add
-`0 × 256`, `0 × 65536` and `0 × 16777216`. The answer is 132.
+To turn `88 00 00 00` into a number, take `0x88 × 1`, then add
+`0 × 256`, `0 × 65536` and `0 × 16777216`. The answer is 136.
 Do not read the four bytes backwards as text. The magic is literal text;
 the size is a number.
 
@@ -80,7 +81,7 @@ in a particular table; it is not a byte address.
    Revision 1 has no descriptor count word at all.
 4. **Read connections.** Imports request host operations. Modules name their
    initializer, dependencies, global slots and exports.
-5. **Read work.** Functions contain blocks; blocks contain instructions.
+5. **Read work.** Each function starts with its byte length. Its blocks hold instructions.
 6. **Read the finish.** Resources point to bytes, Entry selects the root and
    optional launches, and Locations connects instructions to source positions.
 7. **Stop exactly at the end.** A spare word is an error, even if it is zero.
@@ -97,18 +98,21 @@ See [the complete record layouts](image.md#encoding) for field order.
 
 ## How an instruction fits together
 
-An **opcode** says what to do. The **result type** says what kind of value it
-makes. The **operand count** says how many word-sized inputs follow.
+Read two bytes together. They tell you **what to do**, **what the result is**,
+**how wide each input is** and **how many inputs follow**.
 
-![Instruction header: low byte opcode, next byte result type, high two bytes operand count. Return bytes 52 00 00 00 decode to opcode 82, void and zero operands.](figures/instruction.svg)
+![The two-byte return header at byte 112 is followed by two padding bytes. The next record starts at byte 116.](figures/instruction.svg)
 
-At byte 108, `52 00 00 00` means opcode `0x52` (82), result type 0 (`void`),
-and operand count 0. It consumes four bytes. The next word belongs to Resources.
+At byte 112, `52 00` says **return**. Its opcode is 82, its result type is
+`void` and it takes no inputs. The instruction is complete after two bytes.
+The next two zeroes finish the block so the following record starts on a
+four-byte boundary. The resource count begins at byte 116.
 
-Large operand lists use an extra count word. That is allowed only when the
-short count is `0xffff` and the extra count is at least 65535. Changing our
-return to `52 00 ff ff` would steal the resource count as an extra count.
-That count is zero, so the encoding must be rejected. It cannot mean return.
+The count field can say zero, one or two directly. A count code of three
+means “read the count next.” Each count byte holds seven digits in binary.
+The high bit tells you whether another byte follows. For example, `03`
+means three and `80 01` means 128. Only the shortest spelling is valid.
+The [encoding rules](image.md#encoding) show every bit and limit.
 
 The [opcode index](reference.md#opcode-index) shows both the formal operation
 space and the current reader's supported subset. Unlisted IDs are not free
@@ -120,18 +124,21 @@ The second example is a **block fragment**, [add-block.bin](../examples/add-bloc
 not a whole `.zx` file. It needs a containing function with signature
 `(i32, i32) → i32`. Do not pass the fragment to the image checker as a container.
 
-| Fragment offset | Word or words | Read it as |
+| Fragment offset | Words or hex bytes | Read it as |
 | --- | --- | --- |
 | 0 | `2, 4, 4` | Two parameters, both type 4 (`i32`) |
 | 12 | `2` | Two instructions |
-| 16 | `0x0002040c, 0, 1` | Add values 0 and 1; produce i32 value 2 |
-| 28 | `0x00010052, 2` | Return value 2 |
+| 16 | `0c 82` | Add two i32 values, one byte per input |
+| 18 | `01 00` | Take one step back from value 1, then zero steps |
+| 20 | `52 40 02` | Return value 2 |
+| 23 | `00` | Finish the block on a four-byte boundary |
 
 Values get numbers when they are defined. The two parameters are values 0 and 1.
-The add result is value 2. The return has no result of its own.
+When the add starts, value 1 is the newest. The two distances mean `1 − 1 = 0`
+and `1 − 0 = 1`. The result gets the next number, 2. The return names value 2
+directly. Only the two inputs of arithmetic operations 12 through 26 count back.
 With inputs `0xffffffff` and `2`, the result wraps to `1`, because i32 arithmetic
-keeps 32 bits. The example check verifies the words and this arithmetic rule;
-it does not claim to execute a runtime.
+keeps 32 bits. The example check verifies the bytes and this arithmetic rule.
 
 Change the final value ID from 2 to 3 and it points at a value that does not
 exist. Change only the add result to f64 and the return no longer matches the
@@ -229,7 +236,7 @@ The [completeness audit](audit.md) states precisely which checks remain outside 
 | Module | Named unit with initializer, dependencies, slots and exports |
 | Offset | Distance from a specified starting point, in specified units |
 | Opcode | Instruction's operation number |
-| Operand | Input word belonging to an instruction |
+| Operand | Input belonging to an instruction, encoded in one, two or four bytes |
 | Padding | Required zero bytes to finish a four-byte boundary |
 | Revision | Container layout choice under the ZX01 magic |
 | Signature | Parameter types, result type and calling convention |

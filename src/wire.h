@@ -3,16 +3,17 @@
 
 /* Current ZX01 wire declarations. This header is C99-only and has no
  * compiler, execution-IR, runtime, provider or instruction-body dependency.
- * docs/zx/image.md is the evolving specification; these definitions are
+ * docs/image.md is the evolving specification; these definitions are
  * shared by its current producers and consumers. */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
 #define ZX_IMAGE_MAGIC "ZX01"
+#define ZX01_FEATURES 1u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
-   their exports; rev-1 images stay exactly as before. */
+   their exports. Both descriptor revisions require compact instructions. */
 enum { ZX_IMAGE_HEADER_SIZE = 16, ZX_IMAGE_VERSION = 1, ZX_IMAGE_REV_TYPES = 2 };
 
 /* Public type descriptor tags: the low 16 bits of a tag word. Scalars name
@@ -48,12 +49,6 @@ enum {
 /* Bit 5 appends one earlier OBJECT descriptor reference after any optional
    parameter mask, preserving both the callable signature and its fields. */
 #define ZX_TYPE_FN_PROPERTIES 0x20u
-
-/* The common instruction fits in one word. Extended counts retain the full
-   operand range, with one canonical encoding for each size. */
-static inline uint32_t zx_instruction_header(uint32_t op, uint32_t type, uint32_t n) {
-  return op | (type << 8) | ((n < UINT16_MAX ? n : UINT16_MAX) << 16);
-}
 
 #define ZX01_TYPES(X)                                                                  \
   X(VOID, 0, "void")                                                                   \
@@ -232,6 +227,207 @@ static inline uint32_t zx_image_word(const unsigned char *p) {
          ((uint32_t)p[3] << 24);
 }
 
+/* Instructions are byte records. The view borrows the bounded operand span
+   from the image. Validation of the opcode, arity, types and SSA belongs to
+   the graph reader. Width is in bytes, not the two-bit code in the header. */
+typedef struct {
+  uint32_t op, type, count, width;
+  const unsigned char *data;
+} Zx01Instruction;
+
+static inline int zx01_uses_distances(uint32_t op) {
+  return op >= ZX01_ADD && op <= ZX01_ASHR;
+}
+
+/* The same subtraction maps an ID to its distance and back. Unsigned wrap
+   also represents values from dominating blocks that appear later on disk. */
+static inline uint32_t zx01_distance(uint32_t next, uint32_t value) {
+  return next - 1u - value;
+}
+
+/* A count of three or more follows the header as a minimal unsigned LEB128.
+   Stop at five bytes. Only the low four bits of the fifth byte may be set. */
+static inline size_t zx01_read_count(const unsigned char *p, size_t size,
+                                     uint32_t *count) {
+  uint32_t n = 0;
+  for (unsigned i = 0; i < 5 && i < size; i++) {
+    uint32_t b = p[i];
+    if (i == 4 && b > 15) {
+      return 0;
+    }
+    n |= (b & 127u) << (7 * i);
+    if (b < 128) {
+      if (n < 3 || (i && !b)) {
+        return 0;
+      }
+      *count = n;
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+/* Return the exact span, excluding block padding, or zero on invalid input.
+   The usual one-byte fields need no scan and no intermediate allocation. */
+static inline size_t zx01_decode_instruction(const unsigned char *bytes, size_t size,
+                                             Zx01Instruction *out) {
+  if (size < 2) {
+    return 0;
+  }
+  uint32_t h = bytes[0] | ((uint32_t)bytes[1] << 8);
+  uint32_t code = (h >> 12) & 3, n = h >> 14;
+  if (code == 3) {
+    return 0;
+  }
+  size_t prefix = 2;
+  if (n == 3) {
+    if (size < 3) {
+      return 0;
+    }
+    if (bytes[2] < 128) {
+      n = bytes[2];
+      if (n < 3) {
+        return 0;
+      }
+      prefix++;
+    } else {
+      size_t extra = zx01_read_count(bytes + 2, size - 2, &n);
+      if (!extra) {
+        return 0;
+      }
+      prefix += extra;
+    }
+  }
+  if (n > ((size - prefix) >> code)) {
+    return 0;
+  }
+  size_t span = (size_t)n << code;
+  const unsigned char *p = bytes + prefix;
+  if (code) {
+    /* At least one operand must need the high half of this width. */
+    size_t i = 0;
+    if (code == 1) {
+      while (i < span && !p[i + 1]) {
+        i += 2;
+      }
+    } else {
+      while (i < span && !(p[i + 2] | p[i + 3])) {
+        i += 4;
+      }
+    }
+    if (i == span) {
+      return 0;
+    }
+  }
+  out->op = h & 127;
+  out->type = (h >> 7) & 31;
+  out->count = n;
+  out->width = 1u << code;
+  out->data = p;
+  return prefix + span;
+}
+
+/* Callers check index against count before reading a logical operand. */
+static inline uint32_t zx01_operand(const Zx01Instruction *ins, uint32_t index,
+                                    uint32_t next) {
+  const unsigned char *p = ins->data + (size_t)index * ins->width;
+  uint32_t v = ins->width == 1   ? p[0]
+               : ins->width == 2 ? p[0] | ((uint32_t)p[1] << 8)
+                                 : zx_image_word(p);
+  return zx01_uses_distances(ins->op) ? zx01_distance(next, v) : v;
+}
+
+/* Decode directly to the consumer's count slots. Dispatch on width once. */
+static inline void zx01_operands(const Zx01Instruction *ins, uint32_t next,
+                                 uint32_t *out) {
+  const unsigned char *p = ins->data;
+  uint32_t n = ins->count;
+  if (n == 2 && zx01_uses_distances(ins->op)) {
+    out[0] = zx01_operand(ins, 0, next);
+    out[1] = zx01_operand(ins, 1, next);
+    return;
+  }
+  if (ins->width == 1) {
+    for (uint32_t i = 0; i < n; i++) {
+      out[i] = p[i];
+    }
+  } else if (ins->width == 2) {
+    for (uint32_t i = 0; i < n; i++, p += 2) {
+      out[i] = p[0] | ((uint32_t)p[1] << 8);
+    }
+  } else {
+    for (uint32_t i = 0; i < n; i++, p += 4) {
+      out[i] = zx_image_word(p);
+    }
+  }
+  if (zx01_uses_distances(ins->op)) {
+    for (uint32_t i = 0; i < n; i++) {
+      out[i] = zx01_distance(next, out[i]);
+    }
+  }
+}
+
+/* If dst is NULL, compute the length. Otherwise write the whole instruction
+   or nothing. The encoder takes ordinary operand values, including SSA IDs. */
+static inline size_t zx01_encode_instruction(unsigned char *dst, size_t capacity,
+                                             uint32_t op, uint32_t type,
+                                             const uint32_t *args, uint32_t count,
+                                             uint32_t next) {
+  int relative = zx01_uses_distances(op);
+  if (op >= 128 || type >= 32 || (relative && count != 2) || (count && !args) ||
+      count > UINT32_MAX - 2u) {
+    return 0;
+  }
+  uint32_t bits = 0;
+  if (relative) {
+    bits = zx01_distance(next, args[0]) | zx01_distance(next, args[1]);
+  } else {
+    for (uint32_t i = 0; i < count; i++) {
+      bits |= args[i];
+    }
+  }
+  uint32_t code = bits <= UINT8_MAX ? 0 : bits <= UINT16_MAX ? 1 : 2;
+  size_t prefix = 2;
+  if (count >= 3) {
+    for (uint32_t value = count; value; value >>= 7) {
+      prefix++;
+    }
+  }
+  if (count > ((UINT32_MAX - prefix) >> code)) {
+    return 0;
+  }
+  size_t length = prefix + ((size_t)count << code);
+  if (!dst) {
+    return length;
+  }
+  if (capacity < length) {
+    return 0;
+  }
+  uint32_t h = op | (type << 7) | (code << 12) | ((count < 3 ? count : 3) << 14);
+  *dst++ = (unsigned char)h;
+  *dst++ = (unsigned char)(h >> 8);
+  if (count >= 3) {
+    uint32_t n = count;
+    while (n >= 128) {
+      *dst++ = (unsigned char)((n & 127) | 128);
+      n >>= 7;
+    }
+    *dst++ = (unsigned char)n;
+  }
+  for (uint32_t i = 0; i < count; i++) {
+    uint32_t v = relative ? zx01_distance(next, args[i]) : args[i];
+    *dst++ = (unsigned char)v;
+    if (code) {
+      *dst++ = (unsigned char)(v >> 8);
+      if (code == 2) {
+        *dst++ = (unsigned char)(v >> 16);
+        *dst++ = (unsigned char)(v >> 24);
+      }
+    }
+  }
+  return length;
+}
+
 static inline int zx_image_has_magic(const void *bytes, size_t size) {
   return size >= ZX_IMAGE_HEADER_SIZE && !memcmp(bytes, ZX_IMAGE_MAGIC, 4);
 }
@@ -243,7 +439,7 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   }
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
-         zx_image_word(p + 8) == size && zx_image_word(p + 12) == 0;
+         zx_image_word(p + 8) == size && zx_image_word(p + 12) == ZX01_FEATURES;
 }
 
 #endif

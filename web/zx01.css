@@ -1501,7 +1501,7 @@
   font-size: 0.9em;
   padding-top: 0.3em;
 }
-.zx-instruction > div span:last-child {
+.zx-instruction > div span {
   grid-column: span 2;
 }
 @media screen {
@@ -1796,7 +1796,7 @@
 }
 .zx-meter {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
 }
 .zx-meter i {
@@ -2474,7 +2474,6 @@
 }
 .zx-blocks {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-column: 1 / -1;
   max-width: 30rem;
   gap: 2px;

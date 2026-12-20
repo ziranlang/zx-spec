@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import struct
 import tempfile
-from ssa_fixtures import block, op, words
+from ssa_fixtures import block, envelope, function_record, op, words
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,9 +26,9 @@ def image(revision=1, signatures=None, functions=None):
         body += words(0)
     body += words(0, 1, 0, 0, 0, 0, 0, len(functions))
     for signature, captures, blocks in functions:
-        body += words(0, 0, signature, captures, len(blocks), *(w for b in blocks for w in b))
+        body += function_record(signature, captures, blocks)
     body += words(0, 0, NONE, NONE, 0)
-    return b'ZX01' + words(revision, len(body) + 16, 0) + body
+    return envelope(revision, body)
 
 
 def fixtures():

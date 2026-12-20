@@ -86,7 +86,7 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 86 | reserved |  | Retired dynamic tail call | rejected |
 | 87 | scope.exit | `edge` | End lifetimes of block temporaries and jump. Preserve entry values, live dominating values and live cells. The entry block cannot use this terminator | supported |
 
-Every other opcode byte is rejected. IDs are never inferred from row order.
+Every other opcode is rejected. IDs are never inferred from row order.
 
 ## Compatibility frame index
 
@@ -1147,16 +1147,17 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 
 /* Current ZX01 wire declarations. This header is C99-only and has no
  * compiler, execution-IR, runtime, provider or instruction-body dependency.
- * docs/zx/image.md is the evolving specification; these definitions are
+ * docs/image.md is the evolving specification; these definitions are
  * shared by its current producers and consumers. */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
 #define ZX_IMAGE_MAGIC "ZX01"
+#define ZX01_FEATURES 1u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
-   their exports; rev-1 images stay exactly as before. */
+   their exports. Both descriptor revisions require compact instructions. */
 enum { ZX_IMAGE_HEADER_SIZE = 16, ZX_IMAGE_VERSION = 1, ZX_IMAGE_REV_TYPES = 2 };
 
 /* Public type descriptor tags: the low 16 bits of a tag word. Scalars name
@@ -1192,12 +1193,6 @@ enum {
 /* Bit 5 appends one earlier OBJECT descriptor reference after any optional
    parameter mask, preserving both the callable signature and its fields. */
 #define ZX_TYPE_FN_PROPERTIES 0x20u
-
-/* The common instruction fits in one word. Extended counts retain the full
-   operand range, with one canonical encoding for each size. */
-static inline uint32_t zx_instruction_header(uint32_t op, uint32_t type, uint32_t n) {
-  return op | (type << 8) | ((n < UINT16_MAX ? n : UINT16_MAX) << 16);
-}
 
 #define ZX01_TYPES(X)                                                                  \
   X(VOID, 0, "void")                                                                   \
@@ -1376,6 +1371,207 @@ static inline uint32_t zx_image_word(const unsigned char *p) {
          ((uint32_t)p[3] << 24);
 }
 
+/* Instructions are byte records. The view borrows the bounded operand span
+   from the image. Validation of the opcode, arity, types and SSA belongs to
+   the graph reader. Width is in bytes, not the two-bit code in the header. */
+typedef struct {
+  uint32_t op, type, count, width;
+  const unsigned char *data;
+} Zx01Instruction;
+
+static inline int zx01_uses_distances(uint32_t op) {
+  return op >= ZX01_ADD && op <= ZX01_ASHR;
+}
+
+/* The same subtraction maps an ID to its distance and back. Unsigned wrap
+   also represents values from dominating blocks that appear later on disk. */
+static inline uint32_t zx01_distance(uint32_t next, uint32_t value) {
+  return next - 1u - value;
+}
+
+/* A count of three or more follows the header as a minimal unsigned LEB128.
+   Stop at five bytes. Only the low four bits of the fifth byte may be set. */
+static inline size_t zx01_read_count(const unsigned char *p, size_t size,
+                                     uint32_t *count) {
+  uint32_t n = 0;
+  for (unsigned i = 0; i < 5 && i < size; i++) {
+    uint32_t b = p[i];
+    if (i == 4 && b > 15) {
+      return 0;
+    }
+    n |= (b & 127u) << (7 * i);
+    if (b < 128) {
+      if (n < 3 || (i && !b)) {
+        return 0;
+      }
+      *count = n;
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+/* Return the exact span, excluding block padding, or zero on invalid input.
+   The usual one-byte fields need no scan and no intermediate allocation. */
+static inline size_t zx01_decode_instruction(const unsigned char *bytes, size_t size,
+                                             Zx01Instruction *out) {
+  if (size < 2) {
+    return 0;
+  }
+  uint32_t h = bytes[0] | ((uint32_t)bytes[1] << 8);
+  uint32_t code = (h >> 12) & 3, n = h >> 14;
+  if (code == 3) {
+    return 0;
+  }
+  size_t prefix = 2;
+  if (n == 3) {
+    if (size < 3) {
+      return 0;
+    }
+    if (bytes[2] < 128) {
+      n = bytes[2];
+      if (n < 3) {
+        return 0;
+      }
+      prefix++;
+    } else {
+      size_t extra = zx01_read_count(bytes + 2, size - 2, &n);
+      if (!extra) {
+        return 0;
+      }
+      prefix += extra;
+    }
+  }
+  if (n > ((size - prefix) >> code)) {
+    return 0;
+  }
+  size_t span = (size_t)n << code;
+  const unsigned char *p = bytes + prefix;
+  if (code) {
+    /* At least one operand must need the high half of this width. */
+    size_t i = 0;
+    if (code == 1) {
+      while (i < span && !p[i + 1]) {
+        i += 2;
+      }
+    } else {
+      while (i < span && !(p[i + 2] | p[i + 3])) {
+        i += 4;
+      }
+    }
+    if (i == span) {
+      return 0;
+    }
+  }
+  out->op = h & 127;
+  out->type = (h >> 7) & 31;
+  out->count = n;
+  out->width = 1u << code;
+  out->data = p;
+  return prefix + span;
+}
+
+/* Callers check index against count before reading a logical operand. */
+static inline uint32_t zx01_operand(const Zx01Instruction *ins, uint32_t index,
+                                    uint32_t next) {
+  const unsigned char *p = ins->data + (size_t)index * ins->width;
+  uint32_t v = ins->width == 1   ? p[0]
+               : ins->width == 2 ? p[0] | ((uint32_t)p[1] << 8)
+                                 : zx_image_word(p);
+  return zx01_uses_distances(ins->op) ? zx01_distance(next, v) : v;
+}
+
+/* Decode directly to the consumer's count slots. Dispatch on width once. */
+static inline void zx01_operands(const Zx01Instruction *ins, uint32_t next,
+                                 uint32_t *out) {
+  const unsigned char *p = ins->data;
+  uint32_t n = ins->count;
+  if (n == 2 && zx01_uses_distances(ins->op)) {
+    out[0] = zx01_operand(ins, 0, next);
+    out[1] = zx01_operand(ins, 1, next);
+    return;
+  }
+  if (ins->width == 1) {
+    for (uint32_t i = 0; i < n; i++) {
+      out[i] = p[i];
+    }
+  } else if (ins->width == 2) {
+    for (uint32_t i = 0; i < n; i++, p += 2) {
+      out[i] = p[0] | ((uint32_t)p[1] << 8);
+    }
+  } else {
+    for (uint32_t i = 0; i < n; i++, p += 4) {
+      out[i] = zx_image_word(p);
+    }
+  }
+  if (zx01_uses_distances(ins->op)) {
+    for (uint32_t i = 0; i < n; i++) {
+      out[i] = zx01_distance(next, out[i]);
+    }
+  }
+}
+
+/* If dst is NULL, compute the length. Otherwise write the whole instruction
+   or nothing. The encoder takes ordinary operand values, including SSA IDs. */
+static inline size_t zx01_encode_instruction(unsigned char *dst, size_t capacity,
+                                             uint32_t op, uint32_t type,
+                                             const uint32_t *args, uint32_t count,
+                                             uint32_t next) {
+  int relative = zx01_uses_distances(op);
+  if (op >= 128 || type >= 32 || (relative && count != 2) || (count && !args) ||
+      count > UINT32_MAX - 2u) {
+    return 0;
+  }
+  uint32_t bits = 0;
+  if (relative) {
+    bits = zx01_distance(next, args[0]) | zx01_distance(next, args[1]);
+  } else {
+    for (uint32_t i = 0; i < count; i++) {
+      bits |= args[i];
+    }
+  }
+  uint32_t code = bits <= UINT8_MAX ? 0 : bits <= UINT16_MAX ? 1 : 2;
+  size_t prefix = 2;
+  if (count >= 3) {
+    for (uint32_t value = count; value; value >>= 7) {
+      prefix++;
+    }
+  }
+  if (count > ((UINT32_MAX - prefix) >> code)) {
+    return 0;
+  }
+  size_t length = prefix + ((size_t)count << code);
+  if (!dst) {
+    return length;
+  }
+  if (capacity < length) {
+    return 0;
+  }
+  uint32_t h = op | (type << 7) | (code << 12) | ((count < 3 ? count : 3) << 14);
+  *dst++ = (unsigned char)h;
+  *dst++ = (unsigned char)(h >> 8);
+  if (count >= 3) {
+    uint32_t n = count;
+    while (n >= 128) {
+      *dst++ = (unsigned char)((n & 127) | 128);
+      n >>= 7;
+    }
+    *dst++ = (unsigned char)n;
+  }
+  for (uint32_t i = 0; i < count; i++) {
+    uint32_t v = relative ? zx01_distance(next, args[i]) : args[i];
+    *dst++ = (unsigned char)v;
+    if (code) {
+      *dst++ = (unsigned char)(v >> 8);
+      if (code == 2) {
+        *dst++ = (unsigned char)(v >> 16);
+        *dst++ = (unsigned char)(v >> 24);
+      }
+    }
+  }
+  return length;
+}
+
 static inline int zx_image_has_magic(const void *bytes, size_t size) {
   return size >= ZX_IMAGE_HEADER_SIZE && !memcmp(bytes, ZX_IMAGE_MAGIC, 4);
 }
@@ -1387,7 +1583,7 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   }
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
-         zx_image_word(p + 8) == size && zx_image_word(p + 12) == 0;
+         zx_image_word(p + 8) == size && zx_image_word(p + 12) == ZX01_FEATURES;
 }
 
 #endif
@@ -1420,7 +1616,7 @@ typedef struct {
 typedef struct {
   uint32_t target, count, result;
   int closure;
-  const unsigned char *values;
+  uint32_t first_use;
   uint32_t *types;
 } LinkCheck;
 
@@ -1502,7 +1698,7 @@ typedef struct {
 typedef struct {
   ZxSsaBlock *flow;
   uint32_t *parameters, *parameter_starts, *arguments;
-  const unsigned char **edge_values;
+  uint32_t *edge_uses;
   SsaDefinition *definitions;
   SsaUse *uses;
   ZxWireSignature signature;
@@ -1539,24 +1735,20 @@ static void use(SsaScan *s, uint32_t value) {
   typed_use(s, value, UINT32_MAX);
 }
 
-static uint32_t operand(const unsigned char *a, uint32_t i) {
-  return zx_image_word(a + (size_t)i * 4);
-}
-
-static void edge(SsaScan *s, const unsigned char *a, uint32_t n) {
-  require(n >= 2 && operand(a, 1) == n - 2);
+static void edge(SsaScan *s, const uint32_t *a, uint32_t n) {
+  require(n >= 2 && a[1] == n - 2);
   ZxSsaBlock *b = &s->flow[s->block];
   require(b->count < 2);
   s->arguments[(size_t)s->block * 2 + b->count] = n - 2;
-  s->edge_values[(size_t)s->block * 2 + b->count] = a + 8;
-  b->edges[b->count++] = operand(a, 0);
+  s->edge_uses[(size_t)s->block * 2 + b->count] = s->used;
+  b->edges[b->count++] = a[0];
   for (uint32_t i = 2; i < n; i++) {
-    use(s, operand(a, i));
+    use(s, a[i]);
   }
 }
 
 /* Wire operands only; compatibility frames do not execute their policies. */
-static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t n,
+static void references(SsaScan *s, uint32_t op, const uint32_t *a, uint32_t n,
                        uint32_t result) {
   uint32_t first = 0, last = n;
   switch (op) {
@@ -1574,14 +1766,14 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
   case ZX01_INTRINSIC: {
     require(n > 0);
     ZxWireIntrinsic schema;
-    require(zx_wire_intrinsic(operand(a, 0), &schema));
-    require(zx_wire_intrinsic_shape(schema, n, result, n > 1 ? operand(a, 1) : 0));
+    require(zx_wire_intrinsic(a[0], &schema));
+    require(zx_wire_intrinsic_shape(schema, n, result, n > 1 ? a[1] : 0));
     for (uint32_t i = 1; i < n; i++) {
       char role = zx_wire_intrinsic_role(schema, i - 1);
       if (role == 'v') {
-        typed_use(s, operand(a, i), ZX01_DYN);
+        typed_use(s, a[i], ZX01_DYN);
       } else if (role == 's') {
-        require(operand(a, i) < texts);
+        require(a[i] < texts);
       }
     }
     return;
@@ -1593,43 +1785,43 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
     break;
   case ZX01_BOX:
     require(n == 1 && result == ZX01_DYN);
-    use(s, operand(a, 0));
+    use(s, a[0]);
     return;
   case ZX01_UNBOX:
     require(n == 1 && result != ZX01_VOID);
-    typed_use(s, operand(a, 0), ZX01_DYN);
+    typed_use(s, a[0], ZX01_DYN);
     s->uses[s->used - 1].proof = result;
     return;
   case ZX01_CAPTURE:
-    require(n == 1 && result == ZX01_CELL && operand(a, 0) < s->captures);
+    require(n == 1 && result == ZX01_CELL && a[0] < s->captures);
     return;
   case ZX01_CLOSURE:
   case ZX01_CALL: {
-    require(n && operand(a, 0) < functions);
+    require(n && a[0] < functions);
     require(op != ZX01_CLOSURE || result == ZX01_FN);
     links = reserve(links, link_count, &link_capacity, sizeof *links);
-    links[link_count++] = (LinkCheck){.target = operand(a, 0),
+    links[link_count++] = (LinkCheck){.target = a[0],
                                       .count = n - 1,
                                       .result = result,
                                       .closure = op == ZX01_CLOSURE,
-                                      .values = a + 4};
+                                      .first_use = s->used};
     for (uint32_t i = 1; i < n; i++) {
-      typed_use(s, operand(a, i), op == ZX01_CLOSURE ? ZX01_CELL : UINT32_MAX);
+      typed_use(s, a[i], op == ZX01_CLOSURE ? ZX01_CELL : UINT32_MAX);
     }
     return;
   }
   case ZX01_LOAD:
-    typed_use(s, operand(a, 1), ZX01_I32);
+    typed_use(s, a[1], ZX01_I32);
     return;
   case ZX01_STORE:
-    typed_use(s, operand(a, 1), ZX01_I32);
-    typed_use(s, operand(a, 2), zx01_store_type(operand(a, 0)));
+    typed_use(s, a[1], ZX01_I32);
+    typed_use(s, a[2], zx01_store_type(a[0]));
     return;
   case ZX01_MEMORY: {
     uint32_t types[3], result;
-    uint32_t count = zx01_memory_shape(operand(a, 0), types, &result);
+    uint32_t count = zx01_memory_shape(a[0], types, &result);
     for (uint32_t i = 0; i < count; i++) {
-      typed_use(s, operand(a, i + 1), types[i]);
+      typed_use(s, a[i + 1], types[i]);
     }
     return;
   }
@@ -1640,12 +1832,12 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
   case ZX01_ARGUMENT:
   case ZX01_REST:
     require(n == 2 && result == ZX01_DYN && zx_signature_packed(&s->signature) &&
-            operand(a, 0) == 0);
+            a[0] == 0);
     return;
   case ZX01_DEBUG_SCOPE:
     require(n >= 2 && !(n & 1));
     for (uint32_t i = 3; i < n; i += 2) {
-      use(s, operand(a, i));
+      use(s, a[i]);
     }
     return;
   case ZX01_JUMP:
@@ -1655,24 +1847,24 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
     return;
   case ZX01_BRANCH: {
     require(n >= 5);
-    uint32_t yes = operand(a, 2);
+    uint32_t yes = a[2];
     require(yes <= n - 5);
-    typed_use(s, operand(a, 0), ZX01_BOOL);
-    edge(s, a + 4, yes + 2);
-    edge(s, a + (size_t)(yes + 3) * 4, n - yes - 3);
+    typed_use(s, a[0], ZX01_BOOL);
+    edge(s, a + 1, yes + 2);
+    edge(s, a + yes + 3, n - yes - 3);
     return;
   }
   case ZX01_RETURN:
     require(n == (s->signature.result ? 1u : 0u));
     if (n) {
-      typed_use(s, operand(a, 0), s->signature.result);
+      typed_use(s, a[0], s->signature.result);
     }
     return;
   default:
     break;
   }
   for (uint32_t i = first; i < last; i++) {
-    use(s, operand(a, i));
+    use(s, a[i]);
   }
 }
 
@@ -1681,8 +1873,11 @@ static void instruction(SsaScan *s, int last) {
   if (!first_instruction) {
     first_instruction = at;
   }
-  uint32_t header = word(), op = header & 255, result = (header >> 8) & 255;
-  uint32_t count = header >> 16;
+  Zx01Instruction ins;
+  size_t span = zx01_decode_instruction(data + at, length - at, &ins);
+  require(span > 0);
+  uint32_t op = ins.op, result = ins.type, count = ins.count;
+  require(!zx01_uses_distances(op) || count == 2);
   switch (op) {
 #define KNOWN_OPERATION(name, id, spelling)                                            \
   case ZX01_##name:                                                                    \
@@ -1701,54 +1896,51 @@ static void instruction(SsaScan *s, int last) {
   default:
     require(0);
   }
-  if (count == UINT16_MAX) {
-    count = word();
-    require(count >= UINT16_MAX);
-  }
-  require(header == zx_instruction_header(op, result, count));
-  /* Memory shapes and operand types use the shared wire schema; typed SSA
-   * references are checked after all block declarations are available. */
-  require(count <= (length - at) / 4);
+  /* Deferred edge and call checks retain indices into the SSA use list. */
+  uint32_t local[8];
+  uint32_t *a = count <= 8 ? local : calloc(count, sizeof *a);
+  require(a != NULL);
+  zx01_operands(&ins, s->defined, a);
   require((op >= ZX01_JUMP) == last && (op < ZX01_JUMP || result == ZX01_VOID));
   if (op == ZX01_LOAD) {
     require(count == 2);
-    uint32_t kind = zx_image_word(data + at);
+    uint32_t kind = a[0];
     require(kind < ZX_LOAD_KINDS && result == zx01_load_type(kind));
     if (!first_load) {
       first_load = start;
     }
   } else if (op == ZX01_STORE) {
     require(count == 3 && result == ZX01_VOID);
-    require(zx_image_word(data + at) < ZX_STORE_KINDS);
+    require(a[0] < ZX_STORE_KINDS);
     if (!first_store) {
       first_store = start;
     }
   } else if (op == ZX01_MEMORY) {
     require(count > 0);
     uint32_t types[3], expected_result;
-    uint32_t operands =
-        zx01_memory_shape(zx_image_word(data + at), types, &expected_result);
+    uint32_t operands = zx01_memory_shape(a[0], types, &expected_result);
     require(operands && count == operands + 1 && result == expected_result);
     if (!first_memory) {
       first_memory = start;
     }
   }
   if (op == ZX01_HOST_BIND) {
-    require(count == 1 &&
-            zx_capability_reference(zx_image_word(data + at), imports, count, result));
+    require(count == 1 && zx_capability_reference(a[0], imports, count, result));
   }
-  references(s, op, data + at, count, result);
+  references(s, op, a, count, result);
   if (result != ZX01_VOID) {
     definition(s, result);
     SsaDefinition *value = s->definitions + s->defined - 1;
     if (op == ZX01_BOX) {
-      value->box = operand(data + at, 0);
+      value->box = a[0];
     } else if (op == ZX01_INTRINSIC) {
-      value->known = zx_wire_intrinsic_type(operand(data + at, 0),
-                                            count > 1 ? operand(data + at, 1) : 0);
+      value->known = zx_wire_intrinsic_type(a[0], count > 1 ? a[1] : 0);
     }
   }
-  words(count);
+  if (a != local) {
+    free(a);
+  }
+  at += span;
   require(instructions != UINT32_MAX);
   instructions++;
 }
@@ -1818,13 +2010,17 @@ static void scan(void) {
     }
   }
   zx_descriptors_dispose(&descriptors);
-  functions = vector(32);
+  functions = vector(36);
   function_views = calloc(functions, sizeof *function_views);
   require(!functions || function_views != NULL);
   for (uint32_t i = 0; i < modules; i++) {
     require(initializers[i] < functions);
   }
   for (uint32_t i = 0; i < functions; i++) {
+    uint32_t size = word();
+    require(size % 4 == 0 && size <= length - at);
+    size_t image_end = length;
+    length = at + size; /* Bound every nested read to this function. */
     uint32_t owner = index_of(modules);
     for (uint32_t j = 0; j < modules; j++) {
       if (initializers[j] == i) {
@@ -1848,9 +2044,8 @@ static void scan(void) {
     s.parameters = calloc(s.blocks, sizeof *s.parameters);
     s.parameter_starts = calloc(s.blocks, sizeof *s.parameter_starts);
     s.arguments = calloc(s.blocks, 2 * sizeof *s.arguments);
-    s.edge_values = calloc(s.blocks, 2 * sizeof *s.edge_values);
-    require(s.flow && s.parameters && s.parameter_starts && s.arguments &&
-            s.edge_values);
+    s.edge_uses = calloc(s.blocks, 2 * sizeof *s.edge_uses);
+    require(s.flow && s.parameters && s.parameter_starts && s.arguments && s.edge_uses);
     for (s.block = 0; s.block < s.blocks; s.block++) {
       uint32_t parameters = vector(4);
       s.parameters[s.block] = parameters;
@@ -1862,12 +2057,17 @@ static void scan(void) {
         require(s.block || parameter == zx_image_word(signature.types + (size_t)k * 4));
         definition(&s, parameter);
       }
-      uint32_t operations = vector(4);
+      uint32_t operations = vector(2);
       require(operations > 0);
       for (uint32_t k = 0; k < operations; k++) {
         instruction(&s, k + 1 == operations);
       }
+      while (at % 4) {
+        require(at < length && data[at++] == 0);
+      }
     }
+    require(at == length);
+    length = image_end;
     const char *error;
     ZxSsaDominator *dom = zx_ssa_dominators(s.flow, s.blocks, &error);
     require(dom != NULL);
@@ -1877,7 +2077,7 @@ static void scan(void) {
         uint32_t target = s.flow[j].edges[k];
         require(s.arguments[edge] == s.parameters[target]);
         for (uint32_t p = 0; p < s.arguments[edge]; p++) {
-          uint32_t value = operand(s.edge_values[edge], p);
+          uint32_t value = s.uses[s.edge_uses[edge] + p].value;
           require(value < s.defined &&
                   s.definitions[value].type ==
                       s.definitions[s.parameter_starts[target] + p].type);
@@ -1910,7 +2110,7 @@ static void scan(void) {
         require(link->types != NULL);
       }
       for (uint32_t k = 0; k < link->count; k++) {
-        uint32_t value = operand(link->values, k);
+        uint32_t value = s.uses[link->first_use + k].value;
         require(value < s.defined);
         link->types[k] = s.definitions[value].type;
       }
@@ -1920,7 +2120,7 @@ static void scan(void) {
     free(s.parameters);
     free(s.parameter_starts);
     free(s.arguments);
-    free(s.edge_values);
+    free(s.edge_uses);
     free(s.definitions);
     free(s.uses);
   }

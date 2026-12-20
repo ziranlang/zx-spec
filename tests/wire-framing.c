@@ -22,7 +22,7 @@ typedef struct {
 typedef struct {
   uint32_t target, count, result;
   int closure;
-  const unsigned char *values;
+  uint32_t first_use;
   uint32_t *types;
 } LinkCheck;
 
@@ -104,7 +104,7 @@ typedef struct {
 typedef struct {
   ZxSsaBlock *flow;
   uint32_t *parameters, *parameter_starts, *arguments;
-  const unsigned char **edge_values;
+  uint32_t *edge_uses;
   SsaDefinition *definitions;
   SsaUse *uses;
   ZxWireSignature signature;
@@ -141,24 +141,20 @@ static void use(SsaScan *s, uint32_t value) {
   typed_use(s, value, UINT32_MAX);
 }
 
-static uint32_t operand(const unsigned char *a, uint32_t i) {
-  return zx_image_word(a + (size_t)i * 4);
-}
-
-static void edge(SsaScan *s, const unsigned char *a, uint32_t n) {
-  require(n >= 2 && operand(a, 1) == n - 2);
+static void edge(SsaScan *s, const uint32_t *a, uint32_t n) {
+  require(n >= 2 && a[1] == n - 2);
   ZxSsaBlock *b = &s->flow[s->block];
   require(b->count < 2);
   s->arguments[(size_t)s->block * 2 + b->count] = n - 2;
-  s->edge_values[(size_t)s->block * 2 + b->count] = a + 8;
-  b->edges[b->count++] = operand(a, 0);
+  s->edge_uses[(size_t)s->block * 2 + b->count] = s->used;
+  b->edges[b->count++] = a[0];
   for (uint32_t i = 2; i < n; i++) {
-    use(s, operand(a, i));
+    use(s, a[i]);
   }
 }
 
 /* Wire operands only; compatibility frames do not execute their policies. */
-static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t n,
+static void references(SsaScan *s, uint32_t op, const uint32_t *a, uint32_t n,
                        uint32_t result) {
   uint32_t first = 0, last = n;
   switch (op) {
@@ -176,14 +172,14 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
   case ZX01_INTRINSIC: {
     require(n > 0);
     ZxWireIntrinsic schema;
-    require(zx_wire_intrinsic(operand(a, 0), &schema));
-    require(zx_wire_intrinsic_shape(schema, n, result, n > 1 ? operand(a, 1) : 0));
+    require(zx_wire_intrinsic(a[0], &schema));
+    require(zx_wire_intrinsic_shape(schema, n, result, n > 1 ? a[1] : 0));
     for (uint32_t i = 1; i < n; i++) {
       char role = zx_wire_intrinsic_role(schema, i - 1);
       if (role == 'v') {
-        typed_use(s, operand(a, i), ZX01_DYN);
+        typed_use(s, a[i], ZX01_DYN);
       } else if (role == 's') {
-        require(operand(a, i) < texts);
+        require(a[i] < texts);
       }
     }
     return;
@@ -195,43 +191,43 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
     break;
   case ZX01_BOX:
     require(n == 1 && result == ZX01_DYN);
-    use(s, operand(a, 0));
+    use(s, a[0]);
     return;
   case ZX01_UNBOX:
     require(n == 1 && result != ZX01_VOID);
-    typed_use(s, operand(a, 0), ZX01_DYN);
+    typed_use(s, a[0], ZX01_DYN);
     s->uses[s->used - 1].proof = result;
     return;
   case ZX01_CAPTURE:
-    require(n == 1 && result == ZX01_CELL && operand(a, 0) < s->captures);
+    require(n == 1 && result == ZX01_CELL && a[0] < s->captures);
     return;
   case ZX01_CLOSURE:
   case ZX01_CALL: {
-    require(n && operand(a, 0) < functions);
+    require(n && a[0] < functions);
     require(op != ZX01_CLOSURE || result == ZX01_FN);
     links = reserve(links, link_count, &link_capacity, sizeof *links);
-    links[link_count++] = (LinkCheck){.target = operand(a, 0),
+    links[link_count++] = (LinkCheck){.target = a[0],
                                       .count = n - 1,
                                       .result = result,
                                       .closure = op == ZX01_CLOSURE,
-                                      .values = a + 4};
+                                      .first_use = s->used};
     for (uint32_t i = 1; i < n; i++) {
-      typed_use(s, operand(a, i), op == ZX01_CLOSURE ? ZX01_CELL : UINT32_MAX);
+      typed_use(s, a[i], op == ZX01_CLOSURE ? ZX01_CELL : UINT32_MAX);
     }
     return;
   }
   case ZX01_LOAD:
-    typed_use(s, operand(a, 1), ZX01_I32);
+    typed_use(s, a[1], ZX01_I32);
     return;
   case ZX01_STORE:
-    typed_use(s, operand(a, 1), ZX01_I32);
-    typed_use(s, operand(a, 2), zx01_store_type(operand(a, 0)));
+    typed_use(s, a[1], ZX01_I32);
+    typed_use(s, a[2], zx01_store_type(a[0]));
     return;
   case ZX01_MEMORY: {
     uint32_t types[3], result;
-    uint32_t count = zx01_memory_shape(operand(a, 0), types, &result);
+    uint32_t count = zx01_memory_shape(a[0], types, &result);
     for (uint32_t i = 0; i < count; i++) {
-      typed_use(s, operand(a, i + 1), types[i]);
+      typed_use(s, a[i + 1], types[i]);
     }
     return;
   }
@@ -242,12 +238,12 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
   case ZX01_ARGUMENT:
   case ZX01_REST:
     require(n == 2 && result == ZX01_DYN && zx_signature_packed(&s->signature) &&
-            operand(a, 0) == 0);
+            a[0] == 0);
     return;
   case ZX01_DEBUG_SCOPE:
     require(n >= 2 && !(n & 1));
     for (uint32_t i = 3; i < n; i += 2) {
-      use(s, operand(a, i));
+      use(s, a[i]);
     }
     return;
   case ZX01_JUMP:
@@ -257,24 +253,24 @@ static void references(SsaScan *s, uint32_t op, const unsigned char *a, uint32_t
     return;
   case ZX01_BRANCH: {
     require(n >= 5);
-    uint32_t yes = operand(a, 2);
+    uint32_t yes = a[2];
     require(yes <= n - 5);
-    typed_use(s, operand(a, 0), ZX01_BOOL);
-    edge(s, a + 4, yes + 2);
-    edge(s, a + (size_t)(yes + 3) * 4, n - yes - 3);
+    typed_use(s, a[0], ZX01_BOOL);
+    edge(s, a + 1, yes + 2);
+    edge(s, a + yes + 3, n - yes - 3);
     return;
   }
   case ZX01_RETURN:
     require(n == (s->signature.result ? 1u : 0u));
     if (n) {
-      typed_use(s, operand(a, 0), s->signature.result);
+      typed_use(s, a[0], s->signature.result);
     }
     return;
   default:
     break;
   }
   for (uint32_t i = first; i < last; i++) {
-    use(s, operand(a, i));
+    use(s, a[i]);
   }
 }
 
@@ -283,8 +279,11 @@ static void instruction(SsaScan *s, int last) {
   if (!first_instruction) {
     first_instruction = at;
   }
-  uint32_t header = word(), op = header & 255, result = (header >> 8) & 255;
-  uint32_t count = header >> 16;
+  Zx01Instruction ins;
+  size_t span = zx01_decode_instruction(data + at, length - at, &ins);
+  require(span > 0);
+  uint32_t op = ins.op, result = ins.type, count = ins.count;
+  require(!zx01_uses_distances(op) || count == 2);
   switch (op) {
 #define KNOWN_OPERATION(name, id, spelling)                                            \
   case ZX01_##name:                                                                    \
@@ -303,54 +302,51 @@ static void instruction(SsaScan *s, int last) {
   default:
     require(0);
   }
-  if (count == UINT16_MAX) {
-    count = word();
-    require(count >= UINT16_MAX);
-  }
-  require(header == zx_instruction_header(op, result, count));
-  /* Memory shapes and operand types use the shared wire schema; typed SSA
-   * references are checked after all block declarations are available. */
-  require(count <= (length - at) / 4);
+  /* Deferred edge and call checks retain indices into the SSA use list. */
+  uint32_t local[8];
+  uint32_t *a = count <= 8 ? local : calloc(count, sizeof *a);
+  require(a != NULL);
+  zx01_operands(&ins, s->defined, a);
   require((op >= ZX01_JUMP) == last && (op < ZX01_JUMP || result == ZX01_VOID));
   if (op == ZX01_LOAD) {
     require(count == 2);
-    uint32_t kind = zx_image_word(data + at);
+    uint32_t kind = a[0];
     require(kind < ZX_LOAD_KINDS && result == zx01_load_type(kind));
     if (!first_load) {
       first_load = start;
     }
   } else if (op == ZX01_STORE) {
     require(count == 3 && result == ZX01_VOID);
-    require(zx_image_word(data + at) < ZX_STORE_KINDS);
+    require(a[0] < ZX_STORE_KINDS);
     if (!first_store) {
       first_store = start;
     }
   } else if (op == ZX01_MEMORY) {
     require(count > 0);
     uint32_t types[3], expected_result;
-    uint32_t operands =
-        zx01_memory_shape(zx_image_word(data + at), types, &expected_result);
+    uint32_t operands = zx01_memory_shape(a[0], types, &expected_result);
     require(operands && count == operands + 1 && result == expected_result);
     if (!first_memory) {
       first_memory = start;
     }
   }
   if (op == ZX01_HOST_BIND) {
-    require(count == 1 &&
-            zx_capability_reference(zx_image_word(data + at), imports, count, result));
+    require(count == 1 && zx_capability_reference(a[0], imports, count, result));
   }
-  references(s, op, data + at, count, result);
+  references(s, op, a, count, result);
   if (result != ZX01_VOID) {
     definition(s, result);
     SsaDefinition *value = s->definitions + s->defined - 1;
     if (op == ZX01_BOX) {
-      value->box = operand(data + at, 0);
+      value->box = a[0];
     } else if (op == ZX01_INTRINSIC) {
-      value->known = zx_wire_intrinsic_type(operand(data + at, 0),
-                                            count > 1 ? operand(data + at, 1) : 0);
+      value->known = zx_wire_intrinsic_type(a[0], count > 1 ? a[1] : 0);
     }
   }
-  words(count);
+  if (a != local) {
+    free(a);
+  }
+  at += span;
   require(instructions != UINT32_MAX);
   instructions++;
 }
@@ -420,13 +416,17 @@ static void scan(void) {
     }
   }
   zx_descriptors_dispose(&descriptors);
-  functions = vector(32);
+  functions = vector(36);
   function_views = calloc(functions, sizeof *function_views);
   require(!functions || function_views != NULL);
   for (uint32_t i = 0; i < modules; i++) {
     require(initializers[i] < functions);
   }
   for (uint32_t i = 0; i < functions; i++) {
+    uint32_t size = word();
+    require(size % 4 == 0 && size <= length - at);
+    size_t image_end = length;
+    length = at + size; /* Bound every nested read to this function. */
     uint32_t owner = index_of(modules);
     for (uint32_t j = 0; j < modules; j++) {
       if (initializers[j] == i) {
@@ -450,9 +450,8 @@ static void scan(void) {
     s.parameters = calloc(s.blocks, sizeof *s.parameters);
     s.parameter_starts = calloc(s.blocks, sizeof *s.parameter_starts);
     s.arguments = calloc(s.blocks, 2 * sizeof *s.arguments);
-    s.edge_values = calloc(s.blocks, 2 * sizeof *s.edge_values);
-    require(s.flow && s.parameters && s.parameter_starts && s.arguments &&
-            s.edge_values);
+    s.edge_uses = calloc(s.blocks, 2 * sizeof *s.edge_uses);
+    require(s.flow && s.parameters && s.parameter_starts && s.arguments && s.edge_uses);
     for (s.block = 0; s.block < s.blocks; s.block++) {
       uint32_t parameters = vector(4);
       s.parameters[s.block] = parameters;
@@ -464,12 +463,17 @@ static void scan(void) {
         require(s.block || parameter == zx_image_word(signature.types + (size_t)k * 4));
         definition(&s, parameter);
       }
-      uint32_t operations = vector(4);
+      uint32_t operations = vector(2);
       require(operations > 0);
       for (uint32_t k = 0; k < operations; k++) {
         instruction(&s, k + 1 == operations);
       }
+      while (at % 4) {
+        require(at < length && data[at++] == 0);
+      }
     }
+    require(at == length);
+    length = image_end;
     const char *error;
     ZxSsaDominator *dom = zx_ssa_dominators(s.flow, s.blocks, &error);
     require(dom != NULL);
@@ -479,7 +483,7 @@ static void scan(void) {
         uint32_t target = s.flow[j].edges[k];
         require(s.arguments[edge] == s.parameters[target]);
         for (uint32_t p = 0; p < s.arguments[edge]; p++) {
-          uint32_t value = operand(s.edge_values[edge], p);
+          uint32_t value = s.uses[s.edge_uses[edge] + p].value;
           require(value < s.defined &&
                   s.definitions[value].type ==
                       s.definitions[s.parameter_starts[target] + p].type);
@@ -512,7 +516,7 @@ static void scan(void) {
         require(link->types != NULL);
       }
       for (uint32_t k = 0; k < link->count; k++) {
-        uint32_t value = operand(link->values, k);
+        uint32_t value = s.uses[link->first_use + k].value;
         require(value < s.defined);
         link->types[k] = s.definitions[value].type;
       }
@@ -522,7 +526,7 @@ static void scan(void) {
     free(s.parameters);
     free(s.parameter_starts);
     free(s.arguments);
-    free(s.edge_values);
+    free(s.edge_uses);
     free(s.definitions);
     free(s.uses);
   }

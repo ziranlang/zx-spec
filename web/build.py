@@ -13,7 +13,7 @@ TITLE = 'ZX01 specification'
 SPEC = DOCS / 'image.md'
 
 def reference_vector() -> bytes:
-    """The 132-byte library from the specification's own reference vector."""
+    """The 136-byte library from the specification's own reference vector."""
     spec = SPEC.read_text(encoding='utf-8')
     match = re.search(r'^## Reference vector\n.*?^```hex\n(.*?)^```', spec, re.MULTILINE | re.DOTALL)
     if not match:

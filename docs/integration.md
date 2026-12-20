@@ -19,7 +19,7 @@ ZX01 is the sole magic. Revisions 1 and 2 are layouts within ZX01, not new magic
 | [image.md](image.md) | Authoritative prose facts and hex vectors |
 | [reference.md](reference.md) | Generated opcode index and exact checked source algorithms |
 | [audit.md](audit.md) | Verification scope and completeness findings |
-| [library.zx](../examples/library.zx) | Complete 132-byte revision 1 container |
+| [library.zx](../examples/library.zx) | Complete 136-byte revision 1 container |
 | [library-layout.json](../examples/library-layout.json) | Every word's offset, bytes, label, hex and explanation |
 | [library-layout.md](library-layout.md) | The same complete layout as a readable table |
 | [add-block.bin](../examples/add-block.bin) | Arithmetic block fragment, not a container |

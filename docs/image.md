@@ -49,8 +49,9 @@ each table. Only fields marked `?` may use `0xffffffff` to mean `none`.
 **Records and bytes.** A `vec(X)` starts with a count word followed by that
 many consecutive X records. A `blob` starts with a byte count followed by
 exactly those bytes. Add zero bytes only until the next four-byte boundary.
-No other padding, optional tails, host structs, pointer values or implicit
-alignment are allowed.
+A block also ends with zero padding to a four-byte boundary. Instructions
+within it are consecutive byte records. No other padding, optional tails,
+host structs, pointer values or implicit alignment are allowed.
 
 **Size limits.** The total size fits one word. Use checked arithmetic before
 every allocation, offset calculation and multiplication. Before reserving
@@ -61,7 +62,10 @@ space, reject any count that cannot fit in the remaining bytes.
 | 0           | Magic                 | ASCII `ZX01`, bytes `5a 58 30 31`         |
 | 4           | Revision              | `1` without descriptors, `2` with them    |
 | 8           | Total bytes           | Entire image including header and padding |
-| 12          | Required feature bits | `0` in this revision                      |
+| 12          | Required feature bits | Exactly `1` for compact instructions       |
+
+Both revisions require bit 0 and reject every other bit. A zero feature word
+belongs to a superseded encoding. Reject it and rebuild the image from source.
 
 The following records occur in this order. Each row except Entry
 is a vector of the indicated record. Field names without a nested record are
@@ -75,7 +79,7 @@ one word. Forward table references are allowed and checked after decoding.
 | Descriptors | Revision 2 only. A vector of public type records, with references measured in words from the first record. |
 | Imports    | `text interface, text operation, text abiVersion, signature`                                                                                         |
 | Modules    | `text identity, function initializer, vec(module) dependencies, vec(type) globals, vec(export) exports`                                              |
-| Functions  | `module owner, text name, signature, captureCount, vec(block) body`                                                                                  |
+| Functions  | `byteLength, module owner, text name, signature, captureCount, vec(block) body`                                                                                  |
 | Resources  | `text mime, bytes payload`                                                                                                                           |
 | Entry      | `module root, global? program, global? view` with global indices relative to root                                                                    |
 | Locations  | `function, block, instruction, text file, line, column, vec(binding) names`                                                                          |
@@ -151,7 +155,16 @@ neutral execution effect. Neither bit substitutes for the signature convention.
 | 14         | `handle`              | Opaque host reference with checked owner and lifetime                                    |
 | 15, 16, 17 | `array, object, null` | Checked positional parameter types. Object accepts userdata under the shared runtime ABI |
 
-A block is `vec(type) parameters, vec(instruction) instructions`. The first block
+Each function starts with a `byteLength` word. It counts exactly the bytes
+from the owner word through the last block’s padding. It excludes the length
+word itself. Require at least 32 bytes, a multiple of four and no more than
+the remaining input. Read only within this boundary and finish exactly at it.
+The shortest complete function record occupies 36 bytes including its length.
+
+A block starts with `vec(type) parameters` and a word counting instructions.
+Read that many compact instructions. Consume zero to three zero bytes to
+reach the next four-byte boundary. Reject missing or nonzero padding. The
+smallest block occupies 12 bytes. The first block
 is the only entry, has no incoming edges and its parameters match the function
 signature. Every block is reachable, contains at least one instruction and
 ends in exactly one terminator. An edge is `block target, vec(value) arguments`.
@@ -163,22 +176,40 @@ Between blocks, every path from entry to use must pass through the defining
 block. The defining block may be serialized after a block that uses it.
 An edge uses its source block's values. Loop-carried values are parameters.
 
-An instruction starts with one little-endian u32 header, followed by its
-operand words. The result ID is implicit.
+**Instruction header.** Read a little-endian 16-bit integer. The first byte
+holds the lowest eight bits. The result ID is implicit.
 
-| Bits  | Meaning                                                    |
-| ----- | ---------------------------------------------------------- |
-| 0–7   | Opcode                                                     |
-| 8–15  | Result type, including zero for void                       |
-| 16–31 | Number of operand words, or `0xffff` for an extended count |
+| Bits | Meaning |
+| --- | --- |
+| 0–6 | Opcode |
+| 7–11 | Result type, zero for void |
+| 12–13 | Width code. `0`, `1`, `2` select one, two, four bytes. Reject `3`. |
+| 14–15 | Operand count for `0`, `1`, `2`. Code `3` introduces a longer count. |
 
-An extended count occupies the next u32 and must be at least 65,535. Exactly
-that many little-endian u32 operands follow the header and any extension.
-Nested vectors, including branch arguments, retain their own counts. Check
-the entire operand span before reading or allocating it. Reject noncanonical
-extensions, unknown operations, unsupported types and incorrect signatures.
-A block needs at least 12 bytes and a function at least 32 bytes.
-For example, `text.const` with pool index 7 is `0x00010902 0x00000007`.
+**Count.** For code `3`, read the actual count immediately after the header
+as an unsigned LEB128 integer. Each byte contributes seven bits, lowest group
+first. Bit 7 means another group follows. Require a count of at least three,
+the shortest representation and at most five bytes. The fifth byte may be
+at most `0f`. Reject a missing final group or any redundant high zero group.
+Nested vectors, including branch arguments, retain their own counts as operands.
+
+**Inputs.** For operations 12 through 26 only, both operands represent SSA
+values by distance. Let `next` count all parameters and non-void results so
+far in this function, including the current block’s parameters and excluding
+this instruction’s result. Write `(next − 1 − id) modulo 2³²`. Subtract the
+stored distance from `next − 1` the same way to recover the ID. This also
+works when the defining block comes later in the file. Restore both IDs
+before checking types and dominance. All other instructions store the
+logical 32-bit operand patterns unchanged, including immediates and IDs.
+
+**Width.** Use the smallest common width that holds every stored unsigned
+pattern. Use one byte for an empty list. Two bytes require at least one
+pattern of 256 or more, four require one of 65,536 or more. Each field is
+little-endian. Check that the count fits the remaining function bytes divided
+by the width before allocating or reading. A reader must reject a wider
+encoding, an unknown operation or type, and an incorrect arity or signature.
+There is no padding between instructions. For example, `text.const` with
+pool index 7 and result type 9 is `82 44 07`.
 
 <!-- zx-figure: instructions -->
 
@@ -285,7 +316,7 @@ instructions that belong to several rows.
 
 ## Current compatibility operations and extraction debt
 
-The operation word of opcode 41 currently selects a compatibility operation.
+The first operand of opcode 41 currently selects a compatibility operation.
 This separate number space records established language behavior that still
 requires extraction into frontend lowering and compatibility modules. The
 following descriptions and the
@@ -451,8 +482,9 @@ all frame predicates are included in [the exact algorithms](reference.md#exact-r
 4. Report category (`format`, `version`, `limit`, `link`, `type`, `control`, `capability`, `execution`), byte offset and available module, function, block, instruction and source location. Never execute partial input or publish a partial linked artifact.
 
 One machine-readable operation schema must generate encoder, decoder, verifier,
-inspector and backend dispatch metadata. A change to an existing encoding or
-meaning requires a new revision. Keep target-specific optimizations outside
+inspector and backend dispatch metadata. While ZX01 is evolving, change the shared declarations, writer, readers,
+verifier, inspector, fixtures and documentation together. Rebuild stale images
+from their sources. The descriptor revision selects only the descriptor table. Keep target-specific optimizations outside
 this schema. Review a format change against native and web consumers together.
 
 ## Exact intrinsic result types
@@ -472,34 +504,41 @@ instruction framing changes are required.
 
 ## Reference vector
 
-This 132-byte library has one module `m`. Its only function is a zero-argument initializer that returns void. The `52 00 00 00` instruction needs no operands. The four bytes that follow are the empty resource count.
+This 136-byte library has one module `m`. Its only function is a zero-argument
+initializer that returns void. Its length word at byte 80 counts the next 32
+bytes. At byte 112, `52 00` returns without a value. Two zero bytes finish
+the block. The resource count begins at byte 116.
 
 ```hex
-5a583031 01000000 84000000 00000000
+5a583031 01000000 88000000 01000000
 01000000 01000000 6d000000
 00000000
 01000000 00000000 00000000 00000000
 00000000
 01000000 00000000 00000000 00000000 00000000 00000000
-01000000 00000000 00000000 00000000 00000000 01000000
+01000000 20000000 00000000 00000000 00000000 00000000 01000000
 00000000 01000000 52000000
 00000000
 00000000 ffffffff ffffffff
 00000000
 ```
 
-To check this file without the SDK, run `make -j1` and `./build/zx01-check examples/library.zx`. The checker does not execute it. Changing `52000000` to `5200ffff` makes the following zero resource count appear to be an extended operand count. Both readers must reject this noncanonical length.
+Run `make -j1` and `./build/zx01-check examples/library.zx` to check the
+container without executing it. Changing either zero padding byte after
+`52 00` must fail. Changing the function length to 28 or 36 also fails.
 
-For a function `(i32, i32) → i32`, entry parameters are values 0 and 1. This
-complete block body includes parameter and instruction counts, defines value
-2 with `add` and returns it. `0xffffffff + 2` returns `1`.
+For `(i32, i32) → i32`, the parameters are values 0 and 1. The complete
+24-byte block below contains 16 bytes of counts and parameter types, a
+four-byte addition, a three-byte return and one zero byte of padding.
 
 ```hex
 02000000 04000000 04000000 02000000
-0c040200 00000000 01000000
-52000100 02000000
+0c820100 52400200
 ```
 
-Changing the last word to `03000000` must fail the definition check. Changing
-the add header to `0c070200` must fail type checking. A trailing word, nonzero
-text padding or an out-of-range initializer must fail before startup.
+The add header is `0c 82`. With `next = 2`, distances `01 00` recover IDs
+0 and 1. The result is value 2. `52 40 02` returns that ID. Inputs
+`0xffffffff` and `2` give `1` under i32 wraparound. Changing the return ID
+to 3 must fail the definition check. Changing the add header to `8c 83`
+selects f64 and must fail type checking. Reject a trailing word, nonzero
+padding or an out-of-range initializer before startup.

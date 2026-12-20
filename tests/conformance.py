@@ -41,7 +41,10 @@ def invoke(reader, saved, valid):
 def check_case(reader, work, records, name, valid, data):
     saved = work / f'{len(records):04d}.zx'
     saved.write_bytes(data)
-    layout = invoke(reader, saved, valid)
+    try:
+        layout = invoke(reader, saved, valid)
+    except RuntimeError as error:
+        raise RuntimeError(f'{name}: {error}') from error
     records.append({'path': saved.name, 'case': name, 'valid': valid,
                     'sha256': hashlib.sha256(data).hexdigest()})
     return layout
@@ -52,13 +55,24 @@ def framing(reader, work, records, spec):
     reference = bytes.fromhex(re.search(r'```hex\n(.*?)```', section, re.S)[1])
     layout = check_case(reader, work, records, 'reference-vector', True, reference)
     assert layout['modules'] == layout['functions'] == layout['instructions'] == 1
-    mutations = [(0, b'ZX00'), (4, struct.pack('<I', 99)),
-                 (8, struct.pack('<I', len(reference) + 4)), (12, struct.pack('<I', 1)),
-                 (16, struct.pack('<I', 0xffffffff)), (20, struct.pack('<I', 0xffffffff)),
-                 (layout['padding'], b'\x01'), (layout['instruction'], b'\xff'),
-                 (layout['instruction'] + 1, b'\xff'),
-                 (layout['instruction'] + 2, b'\xff\xff'),
-                 (layout['instruction'] + 2, b'\xfe\xff')]
+    from signature_fixtures import image
+    from ssa_fixtures import words
+    assert reference == image(), 'reference vector differs from independent producer'
+    start = layout['instruction']
+    frame = start - 32  # length, five function fields, parameter and instruction counts
+    mutations = [(0, b'ZX00'), (4, words(99)), (8, words(len(reference) + 4)),
+                 (12, words(0)), (12, words(2)), (12, words(3)),
+                 (16, words(0xffffffff)), (20, words(0xffffffff)),
+                 (layout['padding'], b'\x01'), (start, b'\x7f'), (start + 1, b'\x0f'),
+                 (start + 2, b'\x01'), (start + 3, b'\x01')]
+    for size in (0, 28, 31, 33, 36, 56, 0xfffffffc):
+        mutations.append((frame, words(size)))
+    # Replace the entire instruction area, preserving both outer lengths. The
+    # resource table after it must never supply missing count or operand bytes.
+    for raw in ('52300000', '52100000', '52200000', '52c00000', '52c08080',
+                '52600000'):
+        payload = bytes.fromhex(raw)
+        mutations.append((start, payload))
     malformed = [reference[:offset] + replacement + reference[offset + len(replacement):]
                  for offset, replacement in mutations]
     for stop in range(len(reference)):

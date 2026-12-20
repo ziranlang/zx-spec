@@ -16,26 +16,100 @@ def words(*values):
     return struct.pack('<' + 'I' * len(values), *values)
 
 
+def envelope(revision, body):
+    return b'ZX01' + words(revision, len(body) + 16, 1) + body
+
+
 def op(code, result=0, *args):
-    return [code | result << 8 | len(args) << 16, *args]
+    return code, result, args
 
 
 def block(parameters, *instructions):
-    return [len(parameters), *parameters, len(instructions),
-            *(word for instruction in instructions for word in instruction)]
+    return parameters, instructions
+
+
+def encode(instruction, next_id):
+    code, result, args = instruction
+    if 12 <= code <= 26:
+        args = tuple((next_id - 1 - value) & NONE for value in args)
+    largest = max(args, default=0)
+    width_code = int(largest > 255) + int(largest > 65535)
+    count = len(args)
+    header = code | result << 7 | width_code << 12 | min(count, 3) << 14
+    data = bytearray(struct.pack('<H', header))
+    if count >= 3:
+        while count >= 128:
+            data.append(128 | (count & 127))
+            count >>= 7
+        data.append(count)
+    for value in args:
+        data.extend(value.to_bytes(1 << width_code, 'little'))
+    return data
+
+
+def function_record(signature, captures, blocks):
+    body = bytearray(words(0, 0, signature, captures, len(blocks)))
+    next_id = 0
+    for parameters, instructions in blocks:
+        body.extend(words(len(parameters), *parameters, len(instructions)))
+        next_id += len(parameters)
+        for instruction in instructions:
+            body.extend(encode(instruction, next_id))
+            next_id += instruction[1] != 0
+        body.extend(bytes(-len(body) % 4))
+    return words(len(body)) + body
 
 
 def image(blocks, parameters=(), result=4):
     body = words(1, 1) + b'm\0\0\0' + words(0, 2, 0, 0, 0)
     body += words(len(parameters), *parameters, result, 0)
     body += words(0, 1, 0, 0, 0, 0, 0)  # imports, module table
-    body += words(2, 0, 0, 0, 0, 1, *block([], op(82)))
-    body += words(0, 0, 1, 0, len(blocks), *(w for b in blocks for w in b))
+    body += words(2) + function_record(0, 0, [block([], op(82))])
+    body += function_record(1, 0, blocks)
     body += words(0, 0, NONE, NONE, 0)
-    return b'ZX01' + words(1, len(body) + 16, 0) + body
+    return envelope(1, body)
+
+
+def encoding_cases():
+    example = image([block([4, 4], op(12, 4, 0, 1), op(82, 0, 2))], [4, 4])
+    assert example[-28:-20] == bytes.fromhex('0c820100 52400200')
+    yield 'distance-example', True, example
+    for code in range(12, 27):
+        assert encode(op(code, 4, 1, 1), 0)[2:] == bytes.fromhex('feffffff feffffff')
+    for value in (255, 256, 65535, 65536, NONE):
+        yield f'constant-{value}', True, image([
+            block([], op(1, 4, value), op(82, 0, 0))])
+    for count in (3, 127, 128, 255, 256):
+        args = count - 2
+        data = image([block([4], op(80, 0, 1, args, *([0] * args))),
+                      block([4] * args, op(82, 0, 1))], [4])
+        yield f'jump-count-{count}', True, data
+        if count == 3:
+            # The extra LEB byte fits in the existing block padding.
+            start = data.index(bytes.fromhex('50c0030101000000'))
+            for case, raw in [('overlong', '50c0830001010000'),
+                              ('overflow', '50c0838080801000'),
+                              ('unterminated', '50c0808080808000'),
+                              ('maximum', '50c0ffffffff0f00'),
+                              ('block-padding', '50c0030101000001')]:
+                yield case, False, data[:start] + bytes.fromhex(raw) + data[start + 8:]
+    # These encodings would otherwise return the same value successfully.
+    returned = image([block([4], op(82, 0, 0))], [4])
+    yield 'wide-return', False, returned[:-24] + bytes.fromhex('52500000') + returned[-20:]
+    # A one-byte constant and a void return normally occupy five bytes plus
+    # padding. Keep the frame intact while testing noncanonical alternatives.
+    constant = image([block([], op(1, 4, 7), op(82))], result=0)
+    for case, raw in [('wide-constant', '0162070000005200'),
+                      ('short-count', '01c2010752000000'),
+                      ('truncated-operands', '01420752 60000000')]:
+        yield case, False, constant[:-28] + bytes.fromhex(raw) + constant[-20:]
+    for n in (0, 1, 3):
+        yield f'distance-arity-{n}', False, image([
+            block([4], op(12, 4, *([0] * n)), op(82, 0, 1))], [4])
 
 
 def fixtures():
+    yield from encoding_cases()
     for value, valid in ((0, True), (1, False), (NONE, False)):
         yield f'same-block-{value}', valid, image([
             block([4], op(12, 4, value, 0), op(82, 0, 1))], [4])

@@ -505,9 +505,8 @@
   }
   function enableInputPairs() {
     const table = comparison.querySelector(".zx-pairs");
-    const pairs = [...table.tBodies[0].rows].map((row) =>
-      row.dataset.values.split(" ").map(Number)
-    );
+    const rows = [...table.tBodies[0].rows];
+    const pairs = rows.map((row) => row.dataset.values.split(" ").map(Number));
     const figure = make("figure", "zx-packing");
     figure.setAttribute("aria-label", "Bytes used to add the selected inputs");
     const legend = make("div", "zx-order");
@@ -517,21 +516,19 @@
     const panel = make("div", "zx-strips");
     const explanation = make("figcaption");
     explanation.setAttribute("aria-live", "polite");
-    function bytes(n, width) {
-      return Array.from({ length: width }, (_, i) =>
-        ((n >>> (8 * i)) & 255).toString(16).padStart(2, "0")
-      );
-    }
-    function strip(title, left, right, current) {
-      const max = Math.max(left, right);
-      const code = max < 256 ? 0 : max < 65536 ? 1 : 2;
-      const width = current ? 4 : 1 << code;
-      const header = current ? bytes(0x0002040c, 4) : bytes(0x820c | (code << 12), 2);
-      const size = header.length + 2 * width;
+    function strip(index) {
+      const encoded = rows[index].dataset.bytes.split(" ");
+      const size = encoded.length;
+      const width = (size - 2) / 2;
       const row = make("div", "zx-strip");
-      row.append(make("strong", "", title), make("b", "", `${size} bytes`));
+      row.append(make("strong", "", "ZX01 · add.i32"), make("b", "", `${size} bytes`));
       const cells = make("div", "zx-blocks");
-      for (const group of [header, bytes(left, width), bytes(right, width)]) {
+      cells.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+      for (const group of [
+        encoded.slice(0, 2),
+        encoded.slice(2, 2 + width),
+        encoded.slice(2 + width)
+      ]) {
         const field = make("span");
         field.style.gridColumn = `span ${group.length}`;
         for (const byte of group) {
@@ -546,11 +543,7 @@
       const [latest, left, right] = pairs[index];
       const a = latest - left;
       const b = latest - right;
-      panel.replaceChildren(
-        strip("Current ZX01", left, right, true),
-        strip("Short · experiment", left, right, false),
-        strip("Nearby · experiment", a, b, false)
-      );
+      panel.replaceChildren(strip(index));
       explanation.textContent =
         `Add v${left} and v${right}. Counting back from v${latest} gives ${a} and ${b}. ` +
         (Math.max(a, b) > 65535
@@ -589,11 +582,11 @@
       dataset.add(new Option(name, name));
     }
     const labels = [
-      "Current ZX01",
+      "Previous layout",
       "Common width",
       "Unsigned LEB128",
       "Short header",
-      "Nearby inputs"
+      "Nearby · ZX01 rule"
     ];
     const summary = make("figcaption");
     summary.setAttribute("aria-live", "polite");
@@ -603,7 +596,7 @@
       const [name, ...sizes] = data[metric][dataset.selectedIndex];
       const largest = Math.max(...sizes);
       const measure = metric ? "after gzip" : "as stored";
-      summary.textContent = `${name} · bytes ${measure}. Changes are relative to current ZX01.`;
+      summary.textContent = `${name} · bytes ${measure}. Design study compared with the previous layout.`;
       bars.replaceChildren();
       sizes.forEach((value, i) => {
         const row = make("div", "zx-size-row");

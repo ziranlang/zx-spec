@@ -17,14 +17,19 @@ build/zx01-ssa-oracle: tests/ssa.c src/ssa.h
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 
-check: build/zx01-check build/zx01-ssa-oracle
+build/zx01-compact: tests/compact.c src/wire.h
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
+
+check: build/zx01-check build/zx01-ssa-oracle build/zx01-compact
+	./build/zx01-compact examples/add-block.bin
 	$(PYTHON) $(PACKAGE_DIR)tests/conformance.py --root . --reader build/zx01-check --oracle build/zx01-ssa-oracle
 
 reader:
 	$(PYTHON) tools/reader.py
 
-check-reader: build/zx01-check
+check-reader: build/zx01-check build/zx01-compact
 	$(PYTHON) tools/reader.py --check
 
 clean:
-	rm -f build/zx01-check build/zx01-ssa-oracle
+	rm -f build/zx01-check build/zx01-ssa-oracle build/zx01-compact

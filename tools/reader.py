@@ -19,7 +19,7 @@ def outputs():
     library, add = [bytes.fromhex(v) for v in re.findall(r'```hex\n(.*?)```', section, re.S)]
     labels = [
         ('magic', 'The first four bytes spell ZX01'), ('revision', 'Revision 1 has no descriptor table'),
-        ('total bytes', '132 bytes, including this header'), ('required features', 'No required features'),
+        ('total bytes', '136 bytes, including this header'), ('required features', 'Bit 0 requires compact instructions'),
         ('text count', 'One text record'), ('text unit count', 'One UTF-16 unit'),
         ('text and padding', '6d 00 spells m. Two zero bytes fill the word.'),
         ('bytes count', 'No byte strings'), ('signature count', 'One signature'),
@@ -28,15 +28,16 @@ def outputs():
         ('module identity', 'Text index 0: m'), ('initializer', 'Function index 0'),
         ('dependency count', 'No dependencies'), ('global count', 'No global slots'),
         ('export count', 'No exports'), ('function count', 'One function'),
+        ('function byte length', '32 bytes follow, including block padding'),
         ('function owner', 'Module index 0'), ('function name', 'Text index 0: m'),
         ('function signature', 'Signature index 0'), ('capture count', 'No captured cells'),
         ('block count', 'One block'), ('block parameter count', 'No parameters'),
-        ('instruction count', 'One instruction'), ('return header', 'Return without a value (opcode 82)'),
+        ('instruction count', 'One instruction'), ('return and padding', 'Opcode 82 returns void. Two zero bytes end the block.'),
         ('resource count', 'No resources'), ('entry root', 'Module index 0'),
         ('program entry', 'none: no program launch'), ('view entry', 'none: no UI launch'),
         ('location count', 'No source locations'),
     ]
-    assert len(library) == len(labels) * 4 == 132
+    assert len(library) == len(labels) * 4 == 136
     layout = {'format': 1, 'file': 'library.zx', 'bytes': len(library), 'fields': [
         {'offset': i * 4, 'bytes': 4, 'field': name, 'hex': library[i*4:i*4+4].hex(), 'meaning': meaning}
         for i, (name, meaning) in enumerate(labels)]}
@@ -44,7 +45,7 @@ def outputs():
                    'Generated from the [formal vector](image.md#reference-vector).',
                    'Read [the illustrated walkthrough](guide.md) first.',
                    'Offsets and values below are decimal unless marked hex. Each row is four bytes.',
-                   'The rows cover all 132 bytes without gaps. Table indices start at zero.', '',
+                   'The rows cover all 136 bytes without gaps. Table indices start at zero.', '',
                    '| Offset | Bytes in disk order | Field | Explanation |',
                    '| --- | --- | --- | --- |']
     for item in layout['fields']:
@@ -80,7 +81,7 @@ def outputs():
             covered.add(n)
             reference.append(f'| {n} | {supported.get(n, cells[1])} | {cells[2]} | {cells[3]} | {"supported" if n in supported else "rejected"} |')
     assert set(supported) <= covered, sorted(set(supported) - covered)
-    reference += ['', 'Every other opcode byte is rejected. IDs are never inferred from row order.', '',
+    reference += ['', 'Every other opcode is rejected. IDs are never inferred from row order.', '',
                   '## Compatibility frame index', '',
                   'These are operation IDs inside opcode 41, not opcode bytes.',
                   'Count includes the operation ID; negative counts mean a minimum.',
@@ -152,16 +153,33 @@ def main():
     verify_links()
     contract = json.loads((ROOT / 'docs/reader-contract.json').read_text())
     assert contract['magic'] == 'ZX01' and contract['revisions'] == [1, 2]
+    features = int(re.search(r'^#define ZX01_FEATURES (\d+)u$', (ROOT / 'src/wire.h').read_text(), re.M)[1])
+    vector = generated['examples/library.zx']
+    assert contract['required_features'] == features == struct.unpack_from('<I', vector, 12)[0]
+    guide = (ROOT / 'docs/guide.md').read_text()
+    stops = re.findall(r'^\| (\d+) \| `([a-f0-9]{2}(?: [a-f0-9]{2}){3})` \|', guide, re.M)
+    assert len(stops) >= 14
+    for raw_offset, spelling in stops:
+        offset = int(raw_offset)
+        assert vector[offset:offset + 4] == bytes.fromhex(spelling), f'guide mismatch at byte {offset}'
     names = list(contract['documents'].values()) + contract['assets'] + list(contract['examples'].values())
     inventory = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in names}
     if args.check:
         result = subprocess.run([str(ROOT / 'build/zx01-check'), str(ROOT / 'examples/library.zx')], capture_output=True, text=True, check=True)
         layout = json.loads(result.stdout)
-        assert layout['instruction'] == 108 and layout['padding'] == 26
+        assert layout['instruction'] == 112 and layout['padding'] == 26
         assert layout['modules'] == layout['functions'] == layout['instructions'] == 1
         assert not layout['semantic_complete']
         block = (ROOT / 'examples/add-block.bin').read_bytes()
-        assert struct.unpack('<9I', block) == (2, 4, 4, 2, 0x2040c, 0, 1, 0x10052, 2)
+        assert block == struct.pack('<4I', 2, 4, 4, 2) + bytes.fromhex('0c 82 01 00 52 40 02 00')
+        comparison = (ROOT / 'docs/compare.md').read_text()
+        pairs = re.findall(r'^\| `v(\d+)` \| `v(\d+) \+ v(\d+)` \| `([0-9a-f ]+)` \|$', comparison, re.M)
+        assert len(pairs) >= 4
+        for latest, left, right, shown in pairs:
+            actual = subprocess.check_output([str(ROOT / 'build/zx01-compact'), '--add',
+                                              latest, left, right], text=True).strip()
+            assert actual == bytes.fromhex(shown).hex(), f'comparison differs for v{left} + v{right}'
+        assert bytes.fromhex(pairs[0][3]) == block[16:20]
         assert (0xffffffff + 2) % (1 << 32) == 1
     (ROOT / 'build').mkdir(exist_ok=True)
     (ROOT / 'build/zx-reader.json').write_text(json.dumps({'format': 1, 'sha256': inventory}, indent=2) + '\n')

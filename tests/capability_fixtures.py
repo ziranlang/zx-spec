@@ -8,13 +8,11 @@ import struct
 import subprocess
 import tempfile
 
+from ssa_fixtures import block, envelope, function_record, op, words
+
 # Keep the invoking SDK root when this fixture is linked into its test suite.
 ROOT = Path(__file__).resolve().parents[1]
 NONE = 0xffffffff
-
-
-def words(*values):
-    return struct.pack('<' + 'I' * len(values), *values)
 
 
 def image(revision, texts=None, signatures=None, imports=None, binding=(11, [0]),
@@ -42,13 +40,13 @@ def image(revision, texts=None, signatures=None, imports=None, binding=(11, [0])
     body += words(len(imports) if count is None else count)
     body += words(*(word for record in imports for word in record))
     body += words(1, 0, 0, 0, 0, 0)  # one module, no slots/exports
-    operations = [82]
+    operations = [op(82)]
     if binding is not None:
         result, operands = binding
-        operations = [52 | result << 8 | len(operands) << 16, *operands, 82]
-    body += words(1, 0, 0, 0, 0, 1, 0, 1 + (binding is not None), *operations)
+        operations.insert(0, op(52, result, *operands))
+    body += words(1) + function_record(0, 0, [block([], *operations)])
     body += words(0, 0, NONE, NONE, 0)
-    return b'ZX01' + words(revision, len(body) + 16, 0) + body, import_at
+    return envelope(revision, body), import_at
 
 
 def fixtures():

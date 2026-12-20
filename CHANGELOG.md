@@ -2,8 +2,10 @@
 
 ## [Unreleased]
 
-- Show how input distance changes the bytes of an addition. Compare the
-  measured size and loading cost of an experimental compact representation.
+- Use compact ZX01 instructions and length-prefixed functions in both
+  descriptor revisions. Require feature bit 0 and rebuild earlier images
+  from source. Check the guide, binary examples and comparison against the
+  shared C99 encoder. Distinguish the design study from current output.
 
 - Compare value reuse, branches, calling conventions and validation across six
   machines. Explore per-app storage and gzip measurements. Print the data and
@@ -18,7 +20,7 @@
   a single comparison or the complete specification on A4, A5 or folded sheets.
 
 - Compare the same addition across ZX01, Dis, Uxn, WebAssembly, the JVM and
-  Lua 5.4 in the guide and printable editions. Group the library’s 33 words
+  Lua 5.4 in the guide and printable editions. Group the library’s 34 words
   into a linked file map that works with touch and keyboard navigation.
 
 - Trace the 132-byte library from its header to the return instruction in the

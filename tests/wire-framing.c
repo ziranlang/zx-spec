@@ -1,10 +1,10 @@
 /* Independent framing consumer of the current wire definitions, not an engine
  * or a substitute for the semantic verifier. See wire-framing.md. */
-#include "zx/descriptors.h"
-#include "zx/ssa.h"
-#include "zx/capabilities.h"
-#include "zx/signatures.h"
-#include "zx/intrinsics01.h"
+#include "descriptors.h"
+#include "ssa.h"
+#include "capabilities.h"
+#include "signatures.h"
+#include "intrinsics01.h"
 #include <stdio.h>
 #include <stdlib.h>
 

@@ -10,14 +10,14 @@ or portable host implementation is claimed. ZX01 is the only format covered.
 | Subject | Authoritative input | Reader-facing coverage | Verification |
 | --- | --- | --- | --- |
 | Container, table and record layouts | [image.md](image.md#encoding) | Field order, counts, units, padding, sentinel and revisions | Binary framing corpus and generated 33-word layout |
-| Descriptor tags and offsets | [descriptors.h](../../src/zx/descriptors.h) and image.md | All eight tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
-| Register types and supported opcodes | [wire.h](../../src/zx/wire.h) | Generated numeric index labels supported subset separately | Generation rejects missing opcode documentation |
+| Descriptor tags and offsets | [descriptors.h](../src/descriptors.h) and image.md | All eight tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
+| Register types and supported opcodes | [wire.h](../src/wire.h) | Generated numeric index labels supported subset separately | Generation rejects missing opcode documentation |
 | Operand semantics | [image.md](image.md#core-operations) | Core operations, terminators, memory, numeric modes and effects | Selected typed predicates; not complete general typing |
-| SSA availability and CFG | [ssa.h](../../src/zx/ssa.h) | Entry, edges, parameters, terminators and dominance | Graph oracle and complete-image SSA fixtures |
-| Signatures and call frames | [signatures.h](../../src/zx/signatures.h) | Accepted parameters/results, conventions and initializers | Signature and direct-call/closure fixtures |
-| Host declarations | [capabilities.h](../../src/zx/capabilities.h) | Exact provider/ABI, operation names, duplicate families | Capability fixtures; no provider calls |
-| Compatibility IDs and frames | [intrinsics01.h](../../src/zx/intrinsics01.h) | All IDs including VARARGS; counts, roles and selector holes | Intrinsic fixtures and exact algorithm appendix |
-| Builtin IDs | [builtin_ids.h](../../src/zx/builtin_ids.h) | Full exact declarations in generated reference | Shared header boundary; no renumbering |
+| SSA availability and CFG | [ssa.h](../src/ssa.h) | Entry, edges, parameters, terminators and dominance | Graph oracle and complete-image SSA fixtures |
+| Signatures and call frames | [signatures.h](../src/signatures.h) | Accepted parameters/results, conventions and initializers | Signature and direct-call/closure fixtures |
+| Host declarations | [capabilities.h](../src/capabilities.h) | Exact provider/ABI, operation names, duplicate families | Capability fixtures; no provider calls |
+| Compatibility IDs and frames | [intrinsics01.h](../src/intrinsics01.h) | All IDs including VARARGS; counts, roles and selector holes | Intrinsic fixtures and exact algorithm appendix |
+| Builtin IDs | [builtin_ids.h](../src/builtin_ids.h) | Full exact declarations in generated reference | Shared header boundary; no renumbering |
 | Error requirements | [image.md](image.md#verification-and-errors) | Categories, offset/context and atomic rejection | CLI exit codes and cursor; helper diagnostic index |
 | Real example bytes | [image.md](image.md#reference-vector) | First library and arithmetic block, step by step | Exact binary equality and C99 checker |
 | Reader presentation | [guide.md](guide.md) and SVG sources | Prose equivalents, tables, glossary and navigation | Local links/anchors and SVG structure checks |

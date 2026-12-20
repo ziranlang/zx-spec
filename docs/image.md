@@ -389,7 +389,7 @@ name appears to describe a read. Unrecognized primitives fail verification.
 The formal operation space includes operations not currently recognized by the
 standalone consumer. The generated [opcode index](reference.md#opcode-index)
 marks each numeric ID as supported or rejected using `ZX01_OPERATIONS` in
-[wire.h](../../src/zx/wire.h). The same header defines recognized register type
+[wire.h](../src/wire.h). The same header defines recognized register type
 IDs through `ZX01_TYPES`. In particular i8, i16, handle and reserved type 13 are
 not accepted by this profile. Narrow memory loads extend to i32 instead.
 

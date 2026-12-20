@@ -1,11 +1,11 @@
 # ZX01 specification and standalone reader
 
-Start with [Open a ZX01 file, one step at a time](docs/zx/guide.md): a real
+Start with [Open a ZX01 file, one step at a time](docs/guide.md): a real
 132-byte file, original accessible diagrams, annotated layout, arithmetic example
-and glossary. Continue to the [canonical specification](docs/zx/image.md),
-[opcode and exact algorithm reference](docs/zx/reference.md), or
-[completeness audit](docs/zx/audit.md). Website consumers use the self-contained
-[source/build contract](docs/zx/integration.md) and its JSON manifest.
+and glossary. Continue to the [canonical specification](docs/image.md),
+[opcode and exact algorithm reference](docs/reference.md), or
+[completeness audit](docs/audit.md). Website consumers use the self-contained
+[source/build contract](docs/integration.md) and its JSON manifest.
 
 ```sh
 make -j1 reader
@@ -47,7 +47,7 @@ make -j1 check CFLAGS='-std=c99 -pedantic-errors -O1 -g -Wall -Wextra -Werror -f
 To check existing real encoder output without compiling or executing it:
 
 ```sh
-python3 conformance.py --reader build/zx01-check --oracle build/zx01-ssa-oracle --saved-image /absolute/path/to/application.zx
+python3 tests/conformance.py --reader build/zx01-check --oracle build/zx01-ssa-oracle --saved-image /absolute/path/to/application.zx
 ```
 
 The JSON report includes fixture counts, an optional export inventory digest
@@ -91,7 +91,7 @@ neutral runtime contract. Adapter extraction may retire entries; it must preserv
 remaining IDs and reject retired holes. The builtin declarations retain their
 existing attribution and order. Production adapters consume the same declarations.
 
-See [the normative image specification](docs/zx/image.md). BSD 3-Clause terms and
+See [the normative image specification](docs/image.md). BSD 3-Clause terms and
 attribution are preserved in [LICENSE](LICENSE).
 
 ## Extraction provenance

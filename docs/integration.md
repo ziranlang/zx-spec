@@ -18,9 +18,10 @@ ZX01 is the sole magic. Revisions 1 and 2 are layouts within ZX01, not new magic
 | [image.md](image.md) | Authoritative prose facts and hex vectors |
 | [reference.md](reference.md) | Generated opcode index and exact checked source algorithms |
 | [audit.md](audit.md) | Verification scope and completeness findings |
-| [library.zx](../../examples/library.zx) | Complete 132-byte revision 1 container |
-| [library-layout.json](../../examples/library-layout.json) | Every word's offset, bytes, label, hex and explanation |
-| [add-block.bin](../../examples/add-block.bin) | Arithmetic block fragment, not a container |
+| [library.zx](../examples/library.zx) | Complete 132-byte revision 1 container |
+| [library-layout.json](../examples/library-layout.json) | Every word's offset, bytes, label, hex and explanation |
+| [library-layout.md](library-layout.md) | The same complete layout as a readable table |
+| [add-block.bin](../examples/add-block.bin) | Arithmetic block fragment, not a container |
 
 The layout schema is `{format:1,file:string,bytes:integer,fields:array}`.
 Each field is `{offset:integer,bytes:integer,field:string,hex:string,meaning:string}`.
@@ -56,17 +57,24 @@ make -j1 check
 ```
 
 `reader` regenerates reference.md, both binary examples and their layout from
-image.md and src/zx headers. It writes a source SHA256 inventory to
+image.md and src headers. It writes a source SHA256 inventory to
 `build/zx-reader.json`. `check-reader` rejects stale generated inputs, broken local
 links and anchors, malformed/inaccessible SVG structure, wrong binary words or
 layout, and disagreement with the built C99 checker. `check` runs the existing
 full conformance corpus and graph oracle. Neither command executes guest code.
 
 The build inventory identifies inputs; pin the Git commit as the compatibility
-boundary. Existing SDK includes under `src/zx/`, the `docs/zx/image.md` path,
-validator source paths and exported C identifiers remain stable. This reader
-milestone changes no wire bytes, IDs or API. SOURCE-MAPPING.json describes
+boundary. Headers live directly in `src/`, documents in `docs/`, fixtures and
+conformance.py in `tests/`. SDK adapters may preserve `zx/*.h` include spelling
+through consumer-owned links. Exported C identifiers and all wire bytes remain
+unchanged. SOURCE-MAPPING.json describes
 historical extraction; it is not the website asset manifest.
+
+The flattened source mapping is `src/zx/*.h → src/*.h`, `docs/zx/* → docs/*`,
+`tests/zx-image/* → tests/*`, and `conformance.py → tests/conformance.py`.
+The provenance inventory retains original paths and hashes as a historical
+record. Consumers must update their pinned source paths when adopting this
+layout; SDK source changes are outside this repository.
 
 ## Authoring boundary
 

@@ -8,7 +8,7 @@ import tempfile
 from ssa_fixtures import block, image, op
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
-ROOT = Path(__file__).absolute().parents[2]
+ROOT = Path(__file__).absolute().parents[1]
 
 
 def fixtures():
@@ -74,7 +74,7 @@ def main():
                         '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', '-fno-omit-frame-pointer',
                         '-fno-pie', '-no-pie', '-Isrc',
-                        'tests/zx-image/wire-framing.c', '-o', str(executable)],
+                        'tests/wire-framing.c', '-o', str(executable)],
                        cwd=ROOT, check=True)
         count = check(executable, work, args.production)
     print(f'PASS {count} memory operand fixtures; ASan/UBSan; ' +

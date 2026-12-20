@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Flatten standalone headers, documentation and tests into src/, docs/ and
+  tests/; preserve original provenance and C API identifiers. Add a readable
+  generated table covering every word of the first library.
+
 - Add an illustrated ZX01 beginner guide, complete annotated library bytes,
   generated supported-opcode/algorithm reference, glossary and local navigation.
 - Publish a reproducible standalone reader input manifest and verification

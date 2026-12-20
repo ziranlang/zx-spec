@@ -10,7 +10,7 @@ from signature_fixtures import image
 from ssa_fixtures import block, op
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
-ROOT = Path(__file__).absolute().parents[2]
+ROOT = Path(__file__).absolute().parents[1]
 NONE = 0xffffffff
 
 
@@ -149,7 +149,7 @@ def main():
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c99', '-pedantic-errors',
                         '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', '-fno-omit-frame-pointer',
-                        '-fno-pie', '-no-pie', '-Isrc', 'tests/zx-image/wire-framing.c',
+                        '-fno-pie', '-no-pie', '-Isrc', 'tests/wire-framing.c',
                         '-o', str(reader)], cwd=ROOT, check=True)
         count = check(reader, work, args.production)
     print(f'PASS {count} intrinsic fixtures; ASan/UBSan')

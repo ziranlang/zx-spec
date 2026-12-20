@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
-ROOT = Path(__file__).absolute().parents[2]
+ROOT = Path(__file__).absolute().parents[1]
 NONE = 0xffffffff
 
 
@@ -120,7 +120,7 @@ def main():
                  '-Werror', '-fsanitize=address,undefined', '-fno-omit-frame-pointer',
                  '-fno-pie', '-no-pie', '-Isrc']
         for source in ('ssa', 'wire-framing'):
-            subprocess.run([*flags, f'tests/zx-image/{source}.c', '-o', str(work / source)],
+            subprocess.run([*flags, f'tests/{source}.c', '-o', str(work / source)],
                            cwd=ROOT, check=True)
         subprocess.run([str(work / 'ssa')], check=True)
         count = check(work / 'wire-framing', work, args.production)

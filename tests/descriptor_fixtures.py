@@ -10,7 +10,7 @@ import tempfile
 import re
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
-ROOT = Path(__file__).absolute().parents[2]
+ROOT = Path(__file__).absolute().parents[1]
 NONE = 0xffffffff
 
 
@@ -192,15 +192,15 @@ def main():
                         '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', '-fno-omit-frame-pointer',
                         '-fno-pie', '-no-pie', '-Isrc',
-                        'tests/zx-image/wire-framing.c', '-o', str(executable)],
+                        'tests/wire-framing.c', '-o', str(executable)],
                        cwd=ROOT, check=True)
         dependencies = subprocess.check_output(
             [os.environ.get('CC', 'cc'), '-std=c99', '-Isrc', '-MM',
-             'tests/zx-image/wire-framing.c'], cwd=ROOT, text=True)
+             'tests/wire-framing.c'], cwd=ROOT, text=True)
         headers = set(re.findall(r'src/[^\s\\]+', dependencies))
-        assert headers == {'src/zx/wire.h', 'src/zx/descriptors.h', 'src/zx/ssa.h',
-                           'src/zx/capabilities.h', 'src/zx/signatures.h',
-                           'src/zx/intrinsics01.h', 'src/zx/builtin_ids.h'}, dependencies
+        assert headers == {'src/wire.h', 'src/descriptors.h', 'src/ssa.h',
+                           'src/capabilities.h', 'src/signatures.h',
+                           'src/intrinsics01.h', 'src/builtin_ids.h'}, dependencies
         undefined = subprocess.check_output(['nm', '-u', str(executable)], text=True)
         assert not re.search(r'\b(?:zx_|ziran_)\w+', undefined), undefined
         count = check(executable, work, args.production)

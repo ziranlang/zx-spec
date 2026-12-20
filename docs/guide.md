@@ -6,7 +6,7 @@ instructions. Let's open a real, tiny box first.
 
 ## Your first file
 
-Download [library.zx](../../examples/library.zx). It is exactly 132 bytes.
+Download [library.zx](../examples/library.zx). It is exactly 132 bytes.
 It describes one library named **m**. Its initializer does one thing: return.
 It has no program or view entry, so it prints nothing and opens no window.
 That quiet result is intentional.
@@ -44,7 +44,7 @@ at zero. All offsets in the following table are decimal.
 | 124 | `ff ff ff ff` | No view entry | No view to launch |
 | 128 | `00 00 00 00` | Location count 0 | End of file |
 
-The [annotated layout](../../examples/library-layout.json) explains **every word**,
+The [annotated layout](library-layout.md) explains **every word**,
 including the counts, signature, module, function and block between these stops.
 The [formal vector](image.md#reference-vector) contains the complete hex listing.
 These downloads are generated from that listing and checked for exact agreement.
@@ -116,7 +116,7 @@ instructions. The reader must reject them.
 
 ## Try a tiny calculation
 
-The second example is a **block fragment**, [add-block.bin](../../examples/add-block.bin),
+The second example is a **block fragment**, [add-block.bin](../examples/add-block.bin),
 not a whole `.zx` file. It needs a containing function with signature
 `(i32, i32) → i32`. Do not pass the fragment to the image checker as a container.
 

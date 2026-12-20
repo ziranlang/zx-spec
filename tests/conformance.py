@@ -88,7 +88,7 @@ def main():
     inventory = verify_inventory(root)
     oracle_result = subprocess.run([str(oracle)], check=True, timeout=120,
                                    capture_output=True, text=True)
-    sys.path.insert(0, str(root / 'tests/zx-image'))
+    sys.path.insert(0, str(root / 'tests'))
     counts, records = {}, []
     retained = args.fixtures.resolve() if args.fixtures else None
     if retained:
@@ -106,7 +106,7 @@ def main():
                 count += 1
             counts[name] = count
         counts['malformed_framing'] = framing(
-            reader, work, records, (root / 'docs/zx/image.md').read_text())
+            reader, work, records, (root / 'docs/image.md').read_text())
         if retained:
             (retained / 'manifest.json').write_text(
                 json.dumps({'format': 1, 'files': records}, indent=2, sort_keys=True) + '\n')

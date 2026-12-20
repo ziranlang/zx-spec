@@ -1,6 +1,6 @@
 /* Standalone C99 graph oracle: dominance by removing a block and testing
  * reachability, independently of the production dominator-tree algorithm. */
-#include "zx/ssa.h"
+#include "ssa.h"
 #include <assert.h>
 #include <stdio.h>
 

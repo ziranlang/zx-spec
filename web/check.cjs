@@ -80,21 +80,27 @@ const url = pathToFileURL(
 
         await page.locator("#zx-print").press("Enter");
         const dialog = page.locator("#zx-print-dialog");
+        const waitForPreview = () => dialog.locator("img").evaluate(img => img.decode());
         assert(await dialog.isVisible());
+        await waitForPreview();
         assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
         const editions = dialog.locator("#zx-edition");
         assert.equal(await editions.inputValue(), "walk");
         assert.equal(await editions.locator("option").count(), 14);
         await editions.selectOption("all");
+        await waitForPreview();
         await dialog.locator("input:checked").focus();
         await page.keyboard.press("ArrowDown");
+        await waitForPreview();
         await page.keyboard.press("ArrowDown");
+        await waitForPreview();
         assert.equal(
           await dialog.locator("input:checked").getAttribute("value"),
           "booklet"
         );
         for (const name of ["specification", "a5", "booklet"]) {
           await dialog.locator(`input[value=${name}]`).check();
+          await waitForPreview();
           assert(
             (await dialog.locator(".zx-controls a").getAttribute("href")).endsWith(
               `zx01-${name}.pdf`
@@ -103,12 +109,12 @@ const url = pathToFileURL(
           assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), name === "booklet");
           assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
           await dialog.locator(".zx-preview button").last().press("Enter");
-          await dialog.locator("img").evaluate((i) => i.decode());
+          await waitForPreview();
           assert(
             (await dialog.locator("img").getAttribute("src")).endsWith(`${name}-2.jpg`)
           );
           await dialog.locator(".zx-preview button").first().click();
-          await dialog.locator("img").evaluate((i) => i.decode());
+          await waitForPreview();
         }
 
         const parts = dialog.locator("#zx-booklet-parts a[download]");
@@ -127,6 +133,7 @@ const url = pathToFileURL(
         assert(!(await dialog.isVisible()));
         assert.equal(await page.evaluate(() => document.activeElement.id), "zx-print");
         await page.locator("#zx-print").click();
+        await waitForPreview();
         await dialog.locator("form button").click();
         assert(!(await dialog.isVisible()));
         const tabs = page.locator('.zx-route [role="tab"]');
@@ -139,9 +146,10 @@ const url = pathToFileURL(
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), id);
+          await waitForPreview();
           for (const name of ["specification", "a5", "booklet"]) {
             await dialog.locator(`input[value=${name}]`).check();
-            await dialog.locator("img").evaluate(img => img.decode());
+            await waitForPreview();
             assert.equal(await dialog.locator(".zx-controls a").getAttribute("href"),
               `assets/zx-spec/print/${id}/zx01-${name}.pdf`);
             assert(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1));
@@ -154,6 +162,7 @@ const url = pathToFileURL(
         await page.waitForSelector("#panel-guide:visible");
         await page.locator("#tab-compare").click();
         const chart = page.locator(".zx-comparison a");
+        await chart.first().waitFor({state: "visible"});
         assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
           [12, 5, 1, 1, 1, 4]);
         const choose = page.locator("#compare .zx-choices").first().locator("button");
@@ -184,7 +193,7 @@ const url = pathToFileURL(
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), key);
           assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), false);
-          await dialog.locator("img").evaluate(img => img.decode());
+          await waitForPreview();
           assert.equal(await dialog.locator(".zx-controls a").getAttribute("href"),
             `assets/zx-spec/print/${key}/zx01-booklet.pdf`);
           await page.keyboard.press("Escape");
@@ -219,13 +228,14 @@ const url = pathToFileURL(
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), key);
-          await dialog.locator("img").evaluate(img => img.decode());
+          await waitForPreview();
           await page.keyboard.press("Escape");
         }
         await page.goto(url + "#compare-how-does-a-reader-check-branches");
         await page.waitForSelector("#compare-zx01-and-webassembly:visible");
         await page.locator("#zx-print").click();
         assert.equal(await editions.inputValue(), "compare-zx01-and-webassembly");
+        await waitForPreview();
         await page.keyboard.press("Escape");
         await page.locator('#tab-walk').click();
         await page.waitForSelector('#panel-walk:visible');

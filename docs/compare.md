@@ -1,6 +1,6 @@
 # One addition, six machines
 
-**ZX01 uses the most space for this addition.** The answer is just 5, but the instruction also says where to find 2 and 3. The two input numbers, `v0` and `v1`, cost four bytes each. Here their IDs would each fit in one byte. A stack machine takes the top two values in a known order. It can leave both names out.
+**ZX01 spends 12 bytes on `2 + 3`.** Four describe the addition. Eight name the inputs, `v0` and `v1`. Each name here could fit in one byte. A stack machine can leave both names out because it always takes the top two values.
 
 | Machine | Add bytes | Where are the numbers? |
 | --- | --- | --- |

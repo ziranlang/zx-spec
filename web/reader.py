@@ -90,7 +90,7 @@ def pair_diagram(table, sizes):
             right = '<span class="zx-stack"><b>5</b></span>'
         label = escape(f'{name} reads {inputs}, applies {operation} and writes 5 to {output}.')
         lanes.append(f'<div class="zx-lane"><strong>{escape(name)}<small>{size} '
-                     f'{"byte" if size == 1 else "bytes"}</small></strong>'
+                     f'{"byte" if size == 1 else "bytes"} for add</small></strong>'
                      f'<div class="zx-sum" role="img" aria-label="{label}"><div>{left}</div>'
                      f'<code>{escape(operation)}</code><div>{right}</div></div></div>')
     return BeautifulSoup('<figure class="zx-pair">' + ''.join(lanes) + '</figure>', 'html.parser')

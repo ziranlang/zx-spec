@@ -372,7 +372,7 @@ class Reader:
           <p>The checker reads the whole file and stops. A runtime that initializes the library
           follows these references. Each reference selects an item in a table. Item zero is the first one.</p>
           {figure('execution', vector)}
-          <p>At <a href="#byte-124">124</a> and <a href="#byte-128">128</a>,
+          <p>At <a href="#byte-116">116</a> and <a href="#byte-120">120</a>,
           <code>ff ff ff ff</code> means there is no program or view to launch.
           The library prints nothing and opens no window.</p></div>
           <p class="zx-interactive"><a href="assets/zx-spec/library.zx">Download library.zx · {len(library)} bytes</a> ·

@@ -219,7 +219,11 @@ const url = pathToFileURL(
         await storage.locator("select").selectOption("Library");
         assert.deepEqual(await sizes.allTextContents(), ["52", "54", "54", "54"]);
         assert.match(await storage.locator(".zx-size-row small").last().textContent(), /3.85% larger/);
-        await page.locator(".zx-all-sizes summary").click();
+        const measurements = page.locator(".zx-all-sizes summary");
+        assert(await measurements.evaluate(bar =>
+          bar.clientHeight >= 48 && parseFloat(getComputedStyle(bar).paddingLeft) >= 16 &&
+          getComputedStyle(bar, '::after').content !== 'none'));
+        await measurements.click();
         assert.equal(await page.locator(".zx-storage:visible").count(), 2);
         for (const [i, key] of [[1, "compare-real-apps"], [2, "compare-what-to-simplify-first"]]) {
           await studies.nth(i).click();

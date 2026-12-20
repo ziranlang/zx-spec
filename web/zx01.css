@@ -2349,13 +2349,16 @@
 .zx-size-row:first-child .zx-size-track span {
   background: light-dark(#3868a1, #94c1fd);
 }
-.zx-all-sizes {
+.zx01 .zx-all-sizes {
   margin-block-end: 0.9em;
 }
 .zx-all-sizes summary {
-  padding: 0.75em 0.3em;
   cursor: pointer;
-  color: var(--site-accent);
+  font-size: 1rem;
+}
+#compare :is(h3, h4):target {
+  padding: 0.25em 0.5em;
+  border-radius: 0 0.25em 0.25em 0;
 }
 .zx-storage :is(td, th):not(:first-child) {
   text-align: right;

@@ -559,11 +559,13 @@
     dataset.addEventListener("change", update);
     chart.append(tools, summary, bars);
     tables[0].parentNode.before(chart);
-    const details = make("details", "zx-all-sizes");
+    const details = make("details", "zx-topic zx-all-sizes");
     details.append(make("summary", "", "All measurements in bytes"));
+    const body = make("div", "zx-topic-body");
+    details.append(body);
     chart.after(details);
     for (const table of tables) {
-      details.append(table.parentNode);
+      body.append(table.parentNode);
     }
     update();
   }

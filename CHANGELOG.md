@@ -4,7 +4,8 @@
 
 - Compare value reuse, branches, calling conventions and validation across six
   machines. Explore per-app storage and gzip measurements. Print the data and
-  design review independently of the machine comparisons.
+  design review independently of the machine comparisons. Give the data
+  tables the same inset disclosure control as the reference chapters.
 
 - Align collapsible headings, text and tables on narrow and wide screens.
   Compare the bytes for a complete integer addition and return. Explain the

@@ -59,18 +59,17 @@ def framing(reader, work, records, spec):
     from ssa_fixtures import words
     assert reference == image(), 'reference vector differs from independent producer'
     start = layout['instruction']
-    frame = start - 32  # length, five function fields, parameter and instruction counts
+    frame = start - 26  # length, five function fields, two one-byte block counts
     mutations = [(0, b'ZX00'), (4, words(99)), (8, words(len(reference) + 4)),
-                 (12, words(0)), (12, words(2)), (12, words(3)),
+                 *[(12, words(bits)) for bits in (0, 1, 2, 3, 5, 6, 8)],
                  (16, words(0xffffffff)), (20, words(0xffffffff)),
                  (layout['padding'], b'\x01'), (start, b'\x7f'), (start + 1, b'\x0f'),
                  (start + 2, b'\x01'), (start + 3, b'\x01')]
-    for size in (0, 28, 31, 33, 36, 56, 0xfffffffc):
+    for size in (0, 20, 23, 25, 28, 32, 56, 0xfffffffc):
         mutations.append((frame, words(size)))
     # Replace the entire instruction area, preserving both outer lengths. The
     # resource table after it must never supply missing count or operand bytes.
-    for raw in ('52300000', '52100000', '52200000', '52c00000', '52c08080',
-                '52600000'):
+    for raw in ('5230', '5210', '5220', '52c0', '5260'):
         payload = bytes.fromhex(raw)
         mutations.append((start, payload))
     malformed = [reference[:offset] + replacement + reference[offset + len(replacement):]
@@ -111,7 +110,7 @@ def main():
         retained.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='zx01-conformance-') as temporary:
         work = retained or Path(temporary)
-        for name in ('descriptor', 'ssa', 'capability', 'memory_operand', 'signature', 'intrinsic'):
+        for name in ('descriptor', 'ssa', 'capability', 'memory_operand', 'signature', 'intrinsic', 'metadata'):
             fixture = importlib.import_module(name + '_fixtures')
             # No production mode, SDK build, host runtime or Node import is invoked.
             count = 0

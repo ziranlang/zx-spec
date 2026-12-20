@@ -12,10 +12,7 @@ static const char *const zx01_interfaces[] = {"zx.native", "zx.service",
 static const char *const zx01_android_interfaces[] = {NULL, "zx.android-service",
                                                       "zx.android-value-service"};
 
-typedef struct {
-  const unsigned char *data;
-  uint32_t length;
-} ZxWireText;
+typedef Zx01Text ZxWireText;
 
 typedef struct {
   uint32_t provider, name, signature;
@@ -48,8 +45,7 @@ static inline int zx_wire_text_ascii(ZxWireText text, const char *ascii) {
     return 0;
   }
   for (uint32_t i = 0; i < text.length; i++) {
-    if (text.data[2 * (size_t)i] != (unsigned char)ascii[i] ||
-        text.data[2 * (size_t)i + 1]) {
+    if (zx01_text_unit(text, i) != (unsigned char)ascii[i]) {
       return 0;
     }
   }
@@ -139,8 +135,7 @@ static inline int zx_capabilities_read(ZxCapabilities *c, const unsigned char *d
     }
     uint32_t hash = provider;
     for (uint32_t j = 0; j < key.length; j++) {
-      uint32_t unit = key.data[2 * (size_t)j] | (uint32_t)key.data[2 * (size_t)j + 1]
-                                                    << 8;
+      uint32_t unit = zx01_text_unit(key, j);
       if (!unit) {
         c->error = "NUL in import name";
         break;
@@ -154,8 +149,10 @@ static inline int zx_capabilities_read(ZxCapabilities *c, const unsigned char *d
     while (names[slot]) {
       ZxCapability other = c->imports[names[slot] - 1];
       ZxWireText text = texts[other.name];
+      /* Canonical records for equal code units always have equal widths. */
       if (other.provider == provider && key.length == text.length &&
-          !memcmp(key.data, text.data, (size_t)key.length * 2)) {
+          key.width == text.width &&
+          !memcmp(key.data, text.data, (size_t)key.length * key.width)) {
         c->error = "duplicate import";
         break;
       }

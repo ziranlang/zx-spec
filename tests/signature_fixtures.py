@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import struct
 import tempfile
-from ssa_fixtures import block, envelope, function_record, op, words
+from ssa_fixtures import block, envelope, function_record, op, text, words
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +19,7 @@ def image(revision=1, signatures=None, functions=None):
         signatures = [([], 0, 0)]
     if functions is None:
         functions = [(0, 0, [block([], op(82))])]
-    body = words(1, 1) + b'm\0\0\0' + words(0, len(signatures))
+    body = words(1) + text('m') + words(0, len(signatures))
     for parameters, result, convention in signatures:
         body += words(len(parameters), *parameters, result, convention)
     if revision == 2:

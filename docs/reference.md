@@ -423,10 +423,7 @@ static const char *const zx01_interfaces[] = {"zx.native", "zx.service",
 static const char *const zx01_android_interfaces[] = {NULL, "zx.android-service",
                                                       "zx.android-value-service"};
 
-typedef struct {
-  const unsigned char *data;
-  uint32_t length;
-} ZxWireText;
+typedef Zx01Text ZxWireText;
 
 typedef struct {
   uint32_t provider, name, signature;
@@ -459,8 +456,7 @@ static inline int zx_wire_text_ascii(ZxWireText text, const char *ascii) {
     return 0;
   }
   for (uint32_t i = 0; i < text.length; i++) {
-    if (text.data[2 * (size_t)i] != (unsigned char)ascii[i] ||
-        text.data[2 * (size_t)i + 1]) {
+    if (zx01_text_unit(text, i) != (unsigned char)ascii[i]) {
       return 0;
     }
   }
@@ -550,8 +546,7 @@ static inline int zx_capabilities_read(ZxCapabilities *c, const unsigned char *d
     }
     uint32_t hash = provider;
     for (uint32_t j = 0; j < key.length; j++) {
-      uint32_t unit = key.data[2 * (size_t)j] | (uint32_t)key.data[2 * (size_t)j + 1]
-                                                    << 8;
+      uint32_t unit = zx01_text_unit(key, j);
       if (!unit) {
         c->error = "NUL in import name";
         break;
@@ -565,8 +560,10 @@ static inline int zx_capabilities_read(ZxCapabilities *c, const unsigned char *d
     while (names[slot]) {
       ZxCapability other = c->imports[names[slot] - 1];
       ZxWireText text = texts[other.name];
+      /* Canonical records for equal code units always have equal widths. */
       if (other.provider == provider && key.length == text.length &&
-          !memcmp(key.data, text.data, (size_t)key.length * 2)) {
+          key.width == text.width &&
+          !memcmp(key.data, text.data, (size_t)key.length * key.width)) {
         c->error = "duplicate import";
         break;
       }
@@ -1154,10 +1151,10 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 #include <string.h>
 
 #define ZX_IMAGE_MAGIC "ZX01"
-#define ZX01_FEATURES 1u
+#define ZX01_FEATURES 7u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
-   their exports. Both descriptor revisions require compact instructions. */
+   their exports. Both revisions require compact instructions, blocks and text. */
 enum { ZX_IMAGE_HEADER_SIZE = 16, ZX_IMAGE_VERSION = 1, ZX_IMAGE_REV_TYPES = 2 };
 
 /* Public type descriptor tags: the low 16 bits of a tag word. Scalars name
@@ -1389,10 +1386,9 @@ static inline uint32_t zx01_distance(uint32_t next, uint32_t value) {
   return next - 1u - value;
 }
 
-/* A count of three or more follows the header as a minimal unsigned LEB128.
-   Stop at five bytes. Only the low four bits of the fifth byte may be set. */
-static inline size_t zx01_read_count(const unsigned char *p, size_t size,
-                                     uint32_t *count) {
+/* Canonical unsigned LEB128, bounded to one u32. */
+static inline size_t zx01_read_u32(const unsigned char *p, size_t size,
+                                   uint32_t *count) {
   uint32_t n = 0;
   for (unsigned i = 0; i < 5 && i < size; i++) {
     uint32_t b = p[i];
@@ -1401,7 +1397,7 @@ static inline size_t zx01_read_count(const unsigned char *p, size_t size,
     }
     n |= (b & 127u) << (7 * i);
     if (b < 128) {
-      if (n < 3 || (i && !b)) {
+      if (i && !b) {
         return 0;
       }
       *count = n;
@@ -1409,6 +1405,164 @@ static inline size_t zx01_read_count(const unsigned char *p, size_t size,
     }
   }
   return 0;
+}
+
+static inline size_t zx01_write_u32(unsigned char *p, uint32_t value) {
+  size_t n = 0;
+  do {
+    unsigned char b = (unsigned char)(value & 127u);
+    value >>= 7;
+    if (p) {
+      p[n] = (unsigned char)(b | (value ? 128 : 0));
+    }
+    n++;
+  } while (value);
+  return n;
+}
+
+/* Instruction count code 3 has no spelling for counts zero through two. */
+static inline size_t zx01_read_count(const unsigned char *p, size_t size,
+                                     uint32_t *count) {
+  size_t n = zx01_read_u32(p, size, count);
+  return n && *count >= 3 ? n : 0;
+}
+
+typedef struct {
+  uint32_t parameters, count;
+  const unsigned char *types;
+} Zx01Block;
+
+/* Only the prefix is consumed here. Instructions and final block padding are
+ * checked by the graph consumer, which also checks type IDs and terminators. */
+static inline size_t zx01_decode_block(const unsigned char *p, size_t size,
+                                       Zx01Block *out) {
+  uint32_t parameters, count;
+  size_t first = zx01_read_u32(p, size, &parameters);
+  if (!first || parameters > size - first) {
+    return 0;
+  }
+  size_t at = first + parameters;
+  size_t last = zx01_read_u32(p + at, size - at, &count);
+  if (!last || count > (size - at - last) / 2) {
+    return 0;
+  }
+  *out = (Zx01Block){parameters, count, p + first};
+  return at + last;
+}
+
+/* Atomic write, or a size query when dst is NULL. */
+static inline size_t zx01_encode_block(unsigned char *dst, size_t capacity,
+                                       const uint32_t *types, uint32_t parameters,
+                                       uint32_t count) {
+  if (parameters && !types) {
+    return 0;
+  }
+  for (uint32_t i = 0; i < parameters; i++) {
+    if (types[i] > UINT8_MAX) {
+      return 0;
+    }
+  }
+  size_t first = zx01_write_u32(NULL, parameters);
+  size_t last = zx01_write_u32(NULL, count);
+  if (parameters > SIZE_MAX - first - last) {
+    return 0;
+  }
+  size_t size = first + parameters + last;
+  if (!dst) {
+    return size;
+  }
+  if (capacity < size) {
+    return 0;
+  }
+  zx01_write_u32(dst, parameters);
+  for (uint32_t i = 0; i < parameters; i++) {
+    dst[first + i] = (unsigned char)types[i];
+  }
+  zx01_write_u32(dst + first + parameters, count);
+  return size;
+}
+
+typedef struct {
+  const unsigned char *data;
+  uint32_t length, width;
+} Zx01Text;
+
+static inline uint16_t zx01_text_unit(Zx01Text text, uint32_t i) {
+  const unsigned char *p = text.data + (size_t)i * text.width;
+  return (uint16_t)(p[0] | (text.width == 2 ? (uint16_t)p[1] << 8 : 0));
+}
+
+/* A text record includes its tagged unit count and zero alignment bytes.
+ * ASCII uses one byte per unit; all other text keeps exact UTF-16LE units.
+ * Reject alternate spellings, including a wide empty or all-ASCII record. */
+static inline size_t zx01_decode_text(const unsigned char *p, size_t size,
+                                      Zx01Text *out) {
+  if (size < 4) {
+    return 0;
+  }
+  uint32_t tag = zx_image_word(p), length = tag >> 1, width = 1u + (tag & 1u);
+  if (length > (size - 4) / width) {
+    return 0;
+  }
+  Zx01Text text = {p + 4, length, width};
+  int nonascii = 0;
+  for (uint32_t i = 0; i < length; i++) {
+    nonascii |= zx01_text_unit(text, i) > 127;
+  }
+  if (nonascii != (width == 2)) {
+    return 0;
+  }
+  size_t at = 4 + (size_t)length * width, padding = (0u - at) & 3u;
+  if (padding > size - at) {
+    return 0;
+  }
+  for (size_t i = 0; i < padding; i++) {
+    if (p[at + i]) {
+      return 0;
+    }
+  }
+  *out = text;
+  return at + padding;
+}
+
+static inline size_t zx01_encode_text(unsigned char *dst, size_t capacity,
+                                      const uint16_t *units, uint32_t length) {
+  if (length > UINT32_MAX / 2 || (length && !units)) {
+    return 0;
+  }
+  uint32_t width = 1;
+  for (uint32_t i = 0; i < length; i++) {
+    if (units[i] > 127) {
+      width = 2;
+      break;
+    }
+  }
+  if (length > (SIZE_MAX - 7) / width) {
+    return 0;
+  }
+  size_t payload = (size_t)length * width;
+  size_t size = (payload + 7) & ~(size_t)3;
+  if (size > UINT32_MAX) {
+    return 0;
+  }
+  if (!dst) {
+    return size;
+  }
+  if (capacity < size) {
+    return 0;
+  }
+  uint32_t tag = (length << 1) | (width - 1);
+  for (unsigned i = 0; i < 4; i++) {
+    dst[i] = (unsigned char)(tag >> (8 * i));
+  }
+  for (uint32_t i = 0; i < length; i++) {
+    dst[4 + (size_t)i * width] = (unsigned char)units[i];
+    if (width == 2) {
+      dst[5 + (size_t)i * width] = (unsigned char)(units[i] >> 8);
+    }
+  }
+  memset(dst + 4 + payload, 0, size - 4 - payload);
+  return size;
 }
 
 /* Return the exact span, excluding block padding, or zero on invalid input.
@@ -1660,18 +1814,23 @@ static void optional_index(uint32_t count) {
   require(value == UINT32_MAX || value < count);
 }
 
-static uint32_t type(void) {
-  uint32_t value = word();
+static int known_type(uint32_t value) {
   switch (value) {
 #define KNOWN_TYPE(name, id, spelling)                                                 \
   case ZX01_##name:                                                                    \
-    return value;
+    return 1;
     ZX01_TYPES(KNOWN_TYPE)
 #undef KNOWN_TYPE
   default:
-    require(0);
+    return 0;
   }
   return 0;
+}
+
+static uint32_t type(void) {
+  uint32_t value = word();
+  require(known_type(value));
+  return value;
 }
 
 static void blob(uint32_t width) {
@@ -1953,9 +2112,15 @@ static void scan(void) {
   ZxWireText *wire_texts = calloc(texts, sizeof *wire_texts);
   require(!texts || wire_texts != NULL);
   for (uint32_t i = 0; i < texts; i++) {
-    size_t start = at;
-    blob(2);
-    wire_texts[i] = (ZxWireText){data + start + 4, zx_image_word(data + start)};
+    Zx01Text text;
+    size_t span = zx01_decode_text(data + at, length - at, &text);
+    require(span != 0);
+    size_t padding = at + 4 + (size_t)text.length * text.width;
+    if (!first_padding && padding < at + span) {
+      first_padding = padding;
+    }
+    wire_texts[i] = text;
+    at += span;
   }
   uint32_t bytes = vector(4);
   for (uint32_t i = 0; i < bytes; i++) {
@@ -2010,7 +2175,7 @@ static void scan(void) {
     }
   }
   zx_descriptors_dispose(&descriptors);
-  functions = vector(36);
+  functions = vector(28);
   function_views = calloc(functions, sizeof *function_views);
   require(!functions || function_views != NULL);
   for (uint32_t i = 0; i < modules; i++) {
@@ -2018,7 +2183,7 @@ static void scan(void) {
   }
   for (uint32_t i = 0; i < functions; i++) {
     uint32_t size = word();
-    require(size % 4 == 0 && size <= length - at);
+    require(size >= 24 && size % 4 == 0 && size <= length - at);
     size_t image_end = length;
     length = at + size; /* Bound every nested read to this function. */
     uint32_t owner = index_of(modules);
@@ -2038,7 +2203,7 @@ static void scan(void) {
     s.signature = signature;
     s.captures = f->captures;
     uint32_t first_link = link_count;
-    s.blocks = vector(12);
+    s.blocks = vector(4);
     require(s.blocks > 0);
     s.flow = calloc(s.blocks, sizeof *s.flow);
     s.parameters = calloc(s.blocks, sizeof *s.parameters);
@@ -2047,17 +2212,22 @@ static void scan(void) {
     s.edge_uses = calloc(s.blocks, 2 * sizeof *s.edge_uses);
     require(s.flow && s.parameters && s.parameter_starts && s.arguments && s.edge_uses);
     for (s.block = 0; s.block < s.blocks; s.block++) {
-      uint32_t parameters = vector(4);
+      Zx01Block block;
+      size_t span = zx01_decode_block(data + at, length - at, &block);
+      require(span != 0);
+      at += span;
+      uint32_t parameters = block.parameters;
       s.parameters[s.block] = parameters;
       s.parameter_starts[s.block] = s.defined;
       require(s.block || parameters == signature.arity);
       for (uint32_t k = 0; k < parameters; k++) {
-        uint32_t parameter = type();
+        uint32_t parameter = block.types[k];
+        require(known_type(parameter));
         require(parameter != ZX01_VOID);
         require(s.block || parameter == zx_image_word(signature.types + (size_t)k * 4));
         definition(&s, parameter);
       }
-      uint32_t operations = vector(2);
+      uint32_t operations = block.count;
       require(operations > 0);
       for (uint32_t k = 0; k < operations; k++) {
         instruction(&s, k + 1 == operations);

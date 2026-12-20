@@ -19,25 +19,25 @@ def outputs():
     library, add = [bytes.fromhex(v) for v in re.findall(r'```hex\n(.*?)```', section, re.S)]
     labels = [
         ('magic', 'The first four bytes spell ZX01'), ('revision', 'Revision 1 has no descriptor table'),
-        ('total bytes', '136 bytes, including this header'), ('required features', 'Bit 0 requires compact instructions'),
-        ('text count', 'One text record'), ('text unit count', 'One UTF-16 unit'),
-        ('text and padding', '6d 00 spells m. Two zero bytes fill the word.'),
+        ('total bytes', '128 bytes, including this header'), ('required features', 'Bits 0–2 require compact instructions, blocks and text'),
+        ('text count', 'One text record'), ('text unit count and width', '2 means one ASCII unit'),
+        ('text and padding', '6d spells m. Three zero bytes fill the word.'),
         ('bytes count', 'No byte strings'), ('signature count', 'One signature'),
         ('parameter count', 'No parameters'), ('result type', 'void'), ('convention', 'Give exactly the arguments listed, in order'),
         ('import count', 'No host imports'), ('module count', 'One module'),
         ('module identity', 'Text index 0: m'), ('initializer', 'Function index 0'),
         ('dependency count', 'No dependencies'), ('global count', 'No global slots'),
         ('export count', 'No exports'), ('function count', 'One function'),
-        ('function byte length', '32 bytes follow, including block padding'),
+        ('function byte length', '24 bytes follow'),
         ('function owner', 'Module index 0'), ('function name', 'Text index 0: m'),
         ('function signature', 'Signature index 0'), ('capture count', 'No captured cells'),
-        ('block count', 'One block'), ('block parameter count', 'No parameters'),
-        ('instruction count', 'One instruction'), ('return and padding', 'Opcode 82 returns void. Two zero bytes end the block.'),
+        ('block count', 'One block'),
+        ('block prefix and return', '00: no parameters. 01: one instruction. 52 00: return void.'),
         ('resource count', 'No resources'), ('entry root', 'Module index 0'),
         ('program entry', 'none: no program launch'), ('view entry', 'none: no UI launch'),
         ('location count', 'No source locations'),
     ]
-    assert len(library) == len(labels) * 4 == 136
+    assert len(library) == len(labels) * 4 == 128
     layout = {'format': 1, 'file': 'library.zx', 'bytes': len(library), 'fields': [
         {'offset': i * 4, 'bytes': 4, 'field': name, 'hex': library[i*4:i*4+4].hex(), 'meaning': meaning}
         for i, (name, meaning) in enumerate(labels)]}
@@ -45,7 +45,7 @@ def outputs():
                    'Generated from the [formal vector](image.md#reference-vector).',
                    'Read [the illustrated walkthrough](guide.md) first.',
                    'Offsets and values below are decimal unless marked hex. Each row is four bytes.',
-                   'The rows cover all 136 bytes without gaps. Table indices start at zero.', '',
+                   'The rows cover all 128 bytes without gaps. Table indices start at zero.', '',
                    '| Offset | Bytes in disk order | Field | Explanation |',
                    '| --- | --- | --- | --- |']
     for item in layout['fields']:
@@ -167,11 +167,11 @@ def main():
     if args.check:
         result = subprocess.run([str(ROOT / 'build/zx01-check'), str(ROOT / 'examples/library.zx')], capture_output=True, text=True, check=True)
         layout = json.loads(result.stdout)
-        assert layout['instruction'] == 112 and layout['padding'] == 26
+        assert layout['instruction'] == 106 and layout['padding'] == 25
         assert layout['modules'] == layout['functions'] == layout['instructions'] == 1
         assert not layout['semantic_complete']
         block = (ROOT / 'examples/add-block.bin').read_bytes()
-        assert block == struct.pack('<4I', 2, 4, 4, 2) + bytes.fromhex('0c 82 01 00 52 40 02 00')
+        assert block == bytes.fromhex('02 04 04 02 0c 82 01 00 52 40 02 00')
         comparison = (ROOT / 'docs/compare.md').read_text()
         pairs = re.findall(r'^\| `v(\d+)` \| `v(\d+) \+ v(\d+)` \| `([0-9a-f ]+)` \|$', comparison, re.M)
         assert len(pairs) >= 4
@@ -179,7 +179,7 @@ def main():
             actual = subprocess.check_output([str(ROOT / 'build/zx01-compact'), '--add',
                                               latest, left, right], text=True).strip()
             assert actual == bytes.fromhex(shown).hex(), f'comparison differs for v{left} + v{right}'
-        assert bytes.fromhex(pairs[0][3]) == block[16:20]
+        assert bytes.fromhex(pairs[0][3]) == block[4:8]
         assert (0xffffffff + 2) % (1 << 32) == 1
     (ROOT / 'build').mkdir(exist_ok=True)
     (ROOT / 'build/zx-reader.json').write_text(json.dumps({'format': 1, 'sha256': inventory}, indent=2) + '\n')

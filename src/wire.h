@@ -10,10 +10,10 @@
 #include <string.h>
 
 #define ZX_IMAGE_MAGIC "ZX01"
-#define ZX01_FEATURES 1u
+#define ZX01_FEATURES 7u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
-   their exports. Both descriptor revisions require compact instructions. */
+   their exports. Both revisions require compact instructions, blocks and text. */
 enum { ZX_IMAGE_HEADER_SIZE = 16, ZX_IMAGE_VERSION = 1, ZX_IMAGE_REV_TYPES = 2 };
 
 /* Public type descriptor tags: the low 16 bits of a tag word. Scalars name
@@ -245,10 +245,9 @@ static inline uint32_t zx01_distance(uint32_t next, uint32_t value) {
   return next - 1u - value;
 }
 
-/* A count of three or more follows the header as a minimal unsigned LEB128.
-   Stop at five bytes. Only the low four bits of the fifth byte may be set. */
-static inline size_t zx01_read_count(const unsigned char *p, size_t size,
-                                     uint32_t *count) {
+/* Canonical unsigned LEB128, bounded to one u32. */
+static inline size_t zx01_read_u32(const unsigned char *p, size_t size,
+                                   uint32_t *count) {
   uint32_t n = 0;
   for (unsigned i = 0; i < 5 && i < size; i++) {
     uint32_t b = p[i];
@@ -257,7 +256,7 @@ static inline size_t zx01_read_count(const unsigned char *p, size_t size,
     }
     n |= (b & 127u) << (7 * i);
     if (b < 128) {
-      if (n < 3 || (i && !b)) {
+      if (i && !b) {
         return 0;
       }
       *count = n;
@@ -265,6 +264,164 @@ static inline size_t zx01_read_count(const unsigned char *p, size_t size,
     }
   }
   return 0;
+}
+
+static inline size_t zx01_write_u32(unsigned char *p, uint32_t value) {
+  size_t n = 0;
+  do {
+    unsigned char b = (unsigned char)(value & 127u);
+    value >>= 7;
+    if (p) {
+      p[n] = (unsigned char)(b | (value ? 128 : 0));
+    }
+    n++;
+  } while (value);
+  return n;
+}
+
+/* Instruction count code 3 has no spelling for counts zero through two. */
+static inline size_t zx01_read_count(const unsigned char *p, size_t size,
+                                     uint32_t *count) {
+  size_t n = zx01_read_u32(p, size, count);
+  return n && *count >= 3 ? n : 0;
+}
+
+typedef struct {
+  uint32_t parameters, count;
+  const unsigned char *types;
+} Zx01Block;
+
+/* Only the prefix is consumed here. Instructions and final block padding are
+ * checked by the graph consumer, which also checks type IDs and terminators. */
+static inline size_t zx01_decode_block(const unsigned char *p, size_t size,
+                                       Zx01Block *out) {
+  uint32_t parameters, count;
+  size_t first = zx01_read_u32(p, size, &parameters);
+  if (!first || parameters > size - first) {
+    return 0;
+  }
+  size_t at = first + parameters;
+  size_t last = zx01_read_u32(p + at, size - at, &count);
+  if (!last || count > (size - at - last) / 2) {
+    return 0;
+  }
+  *out = (Zx01Block){parameters, count, p + first};
+  return at + last;
+}
+
+/* Atomic write, or a size query when dst is NULL. */
+static inline size_t zx01_encode_block(unsigned char *dst, size_t capacity,
+                                       const uint32_t *types, uint32_t parameters,
+                                       uint32_t count) {
+  if (parameters && !types) {
+    return 0;
+  }
+  for (uint32_t i = 0; i < parameters; i++) {
+    if (types[i] > UINT8_MAX) {
+      return 0;
+    }
+  }
+  size_t first = zx01_write_u32(NULL, parameters);
+  size_t last = zx01_write_u32(NULL, count);
+  if (parameters > SIZE_MAX - first - last) {
+    return 0;
+  }
+  size_t size = first + parameters + last;
+  if (!dst) {
+    return size;
+  }
+  if (capacity < size) {
+    return 0;
+  }
+  zx01_write_u32(dst, parameters);
+  for (uint32_t i = 0; i < parameters; i++) {
+    dst[first + i] = (unsigned char)types[i];
+  }
+  zx01_write_u32(dst + first + parameters, count);
+  return size;
+}
+
+typedef struct {
+  const unsigned char *data;
+  uint32_t length, width;
+} Zx01Text;
+
+static inline uint16_t zx01_text_unit(Zx01Text text, uint32_t i) {
+  const unsigned char *p = text.data + (size_t)i * text.width;
+  return (uint16_t)(p[0] | (text.width == 2 ? (uint16_t)p[1] << 8 : 0));
+}
+
+/* A text record includes its tagged unit count and zero alignment bytes.
+ * ASCII uses one byte per unit; all other text keeps exact UTF-16LE units.
+ * Reject alternate spellings, including a wide empty or all-ASCII record. */
+static inline size_t zx01_decode_text(const unsigned char *p, size_t size,
+                                      Zx01Text *out) {
+  if (size < 4) {
+    return 0;
+  }
+  uint32_t tag = zx_image_word(p), length = tag >> 1, width = 1u + (tag & 1u);
+  if (length > (size - 4) / width) {
+    return 0;
+  }
+  Zx01Text text = {p + 4, length, width};
+  int nonascii = 0;
+  for (uint32_t i = 0; i < length; i++) {
+    nonascii |= zx01_text_unit(text, i) > 127;
+  }
+  if (nonascii != (width == 2)) {
+    return 0;
+  }
+  size_t at = 4 + (size_t)length * width, padding = (0u - at) & 3u;
+  if (padding > size - at) {
+    return 0;
+  }
+  for (size_t i = 0; i < padding; i++) {
+    if (p[at + i]) {
+      return 0;
+    }
+  }
+  *out = text;
+  return at + padding;
+}
+
+static inline size_t zx01_encode_text(unsigned char *dst, size_t capacity,
+                                      const uint16_t *units, uint32_t length) {
+  if (length > UINT32_MAX / 2 || (length && !units)) {
+    return 0;
+  }
+  uint32_t width = 1;
+  for (uint32_t i = 0; i < length; i++) {
+    if (units[i] > 127) {
+      width = 2;
+      break;
+    }
+  }
+  if (length > (SIZE_MAX - 7) / width) {
+    return 0;
+  }
+  size_t payload = (size_t)length * width;
+  size_t size = (payload + 7) & ~(size_t)3;
+  if (size > UINT32_MAX) {
+    return 0;
+  }
+  if (!dst) {
+    return size;
+  }
+  if (capacity < size) {
+    return 0;
+  }
+  uint32_t tag = (length << 1) | (width - 1);
+  for (unsigned i = 0; i < 4; i++) {
+    dst[i] = (unsigned char)(tag >> (8 * i));
+  }
+  for (uint32_t i = 0; i < length; i++) {
+    dst[4 + (size_t)i * width] = (unsigned char)units[i];
+    if (width == 2) {
+      dst[5 + (size_t)i * width] = (unsigned char)(units[i] >> 8);
+    }
+  }
+  memset(dst + 4 + payload, 0, size - 4 - payload);
+  return size;
 }
 
 /* Return the exact span, excluding block padding, or zero on invalid input.

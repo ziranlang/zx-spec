@@ -66,18 +66,23 @@ static void optional_index(uint32_t count) {
   require(value == UINT32_MAX || value < count);
 }
 
-static uint32_t type(void) {
-  uint32_t value = word();
+static int known_type(uint32_t value) {
   switch (value) {
 #define KNOWN_TYPE(name, id, spelling)                                                 \
   case ZX01_##name:                                                                    \
-    return value;
+    return 1;
     ZX01_TYPES(KNOWN_TYPE)
 #undef KNOWN_TYPE
   default:
-    require(0);
+    return 0;
   }
   return 0;
+}
+
+static uint32_t type(void) {
+  uint32_t value = word();
+  require(known_type(value));
+  return value;
 }
 
 static void blob(uint32_t width) {
@@ -359,9 +364,15 @@ static void scan(void) {
   ZxWireText *wire_texts = calloc(texts, sizeof *wire_texts);
   require(!texts || wire_texts != NULL);
   for (uint32_t i = 0; i < texts; i++) {
-    size_t start = at;
-    blob(2);
-    wire_texts[i] = (ZxWireText){data + start + 4, zx_image_word(data + start)};
+    Zx01Text text;
+    size_t span = zx01_decode_text(data + at, length - at, &text);
+    require(span != 0);
+    size_t padding = at + 4 + (size_t)text.length * text.width;
+    if (!first_padding && padding < at + span) {
+      first_padding = padding;
+    }
+    wire_texts[i] = text;
+    at += span;
   }
   uint32_t bytes = vector(4);
   for (uint32_t i = 0; i < bytes; i++) {
@@ -416,7 +427,7 @@ static void scan(void) {
     }
   }
   zx_descriptors_dispose(&descriptors);
-  functions = vector(36);
+  functions = vector(28);
   function_views = calloc(functions, sizeof *function_views);
   require(!functions || function_views != NULL);
   for (uint32_t i = 0; i < modules; i++) {
@@ -424,7 +435,7 @@ static void scan(void) {
   }
   for (uint32_t i = 0; i < functions; i++) {
     uint32_t size = word();
-    require(size % 4 == 0 && size <= length - at);
+    require(size >= 24 && size % 4 == 0 && size <= length - at);
     size_t image_end = length;
     length = at + size; /* Bound every nested read to this function. */
     uint32_t owner = index_of(modules);
@@ -444,7 +455,7 @@ static void scan(void) {
     s.signature = signature;
     s.captures = f->captures;
     uint32_t first_link = link_count;
-    s.blocks = vector(12);
+    s.blocks = vector(4);
     require(s.blocks > 0);
     s.flow = calloc(s.blocks, sizeof *s.flow);
     s.parameters = calloc(s.blocks, sizeof *s.parameters);
@@ -453,17 +464,22 @@ static void scan(void) {
     s.edge_uses = calloc(s.blocks, 2 * sizeof *s.edge_uses);
     require(s.flow && s.parameters && s.parameter_starts && s.arguments && s.edge_uses);
     for (s.block = 0; s.block < s.blocks; s.block++) {
-      uint32_t parameters = vector(4);
+      Zx01Block block;
+      size_t span = zx01_decode_block(data + at, length - at, &block);
+      require(span != 0);
+      at += span;
+      uint32_t parameters = block.parameters;
       s.parameters[s.block] = parameters;
       s.parameter_starts[s.block] = s.defined;
       require(s.block || parameters == signature.arity);
       for (uint32_t k = 0; k < parameters; k++) {
-        uint32_t parameter = type();
+        uint32_t parameter = block.types[k];
+        require(known_type(parameter));
         require(parameter != ZX01_VOID);
         require(s.block || parameter == zx_image_word(signature.types + (size_t)k * 4));
         definition(&s, parameter);
       }
-      uint32_t operations = vector(2);
+      uint32_t operations = block.count;
       require(operations > 0);
       for (uint32_t k = 0; k < operations; k++) {
         instruction(&s, k + 1 == operations);

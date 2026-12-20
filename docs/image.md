@@ -62,9 +62,9 @@ space, reject any count that cannot fit in the remaining bytes.
 | 0           | Magic                 | ASCII `ZX01`, bytes `5a 58 30 31`         |
 | 4           | Revision              | `1` without descriptors, `2` with them    |
 | 8           | Total bytes           | Entire image including header and padding |
-| 12          | Required feature bits | Exactly `1` for compact instructions       |
+| 12          | Required feature bits | Exactly `7` for compact instructions, blocks and text |
 
-Both revisions require bit 0 and reject every other bit. A zero feature word
+Both revisions require bits 0–2 and reject every other bit. A zero feature word
 belongs to a superseded encoding. Reject it and rebuild the image from source.
 
 The following records occur in this order. Each row except Entry
@@ -73,7 +73,7 @@ one word. Forward table references are allowed and checked after decoding.
 
 | Table      | Record fields in order                                                                                                                               |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text       | `vec16` consisting of a single word giving the number of UTF-16 code units, that many little-endian 16-bit units and two zero bytes for an odd count |
+| Text       | A tagged count word `(units << 1) \| wide`, followed by the units and zero padding to a four-byte boundary. `wide = 0` stores one byte per ASCII unit (0–127). `wide = 1` stores exact UTF-16LE units and must contain at least one unit above 127. Empty text uses `wide = 0`. The unit count is at most 2³¹ − 1. No normalization, surrogate repair or terminator is implied. |
 | Bytes      | `blob` for raw byte strings and resource payloads                                                                                                    |
 | Signatures | `vec(type) parameters, type result, convention`                                                                                                      |
 | Descriptors | Revision 2 only. A vector of public type records, with references measured in words from the first record. |
@@ -157,14 +157,18 @@ neutral execution effect. Neither bit substitutes for the signature convention.
 
 Each function starts with a `byteLength` word. It counts exactly the bytes
 from the owner word through the last block’s padding. It excludes the length
-word itself. Require at least 32 bytes, a multiple of four and no more than
+word itself. Require at least 24 bytes, a multiple of four and no more than
 the remaining input. Read only within this boundary and finish exactly at it.
-The shortest complete function record occupies 36 bytes including its length.
+The shortest complete function record occupies 28 bytes including its length.
 
-A block starts with `vec(type) parameters` and a word counting instructions.
+A block starts with a canonical unsigned LEB128 parameter count, one byte per
+parameter type, and a canonical unsigned LEB128 instruction count. Both counts
+are bounded to u32: at most five bytes, with only four low bits allowed in the
+fifth byte. Reject overlong forms. Zero is encoded as `00`. Type IDs retain
+their existing meanings; unsupported IDs and `void` parameters are rejected.
 Read that many compact instructions. Consume zero to three zero bytes to
 reach the next four-byte boundary. Reject missing or nonzero padding. The
-smallest block occupies 12 bytes. The first block
+smallest block occupies four bytes. The first block
 is the only entry, has no incoming edges and its parameters match the function
 signature. Every block is reachable, contains at least one instruction and
 ends in exactly one terminator. An edge is `block target, vec(value) arguments`.
@@ -504,35 +508,36 @@ instruction framing changes are required.
 
 ## Reference vector
 
-This 136-byte library has one module `m`. Its only function is a zero-argument
-initializer that returns void. Its length word at byte 80 counts the next 32
-bytes. At byte 112, `52 00` returns without a value. Two zero bytes finish
-the block. The resource count begins at byte 116.
+This 128-byte library has one module `m`. Its only function is a zero-argument
+initializer that returns void. Its length word at byte 80 counts the next 24
+bytes. At byte 104, `00 01` declares no parameters and one instruction.
+At byte 106, `52 00` returns without a value. This block needs no padding.
+The resource count begins at byte 108.
 
 ```hex
-5a583031 01000000 88000000 01000000
-01000000 01000000 6d000000
+5a583031 01000000 80000000 07000000
+01000000 02000000 6d000000
 00000000
 01000000 00000000 00000000 00000000
 00000000
 01000000 00000000 00000000 00000000 00000000 00000000
-01000000 20000000 00000000 00000000 00000000 00000000 01000000
-00000000 01000000 52000000
+01000000 18000000 00000000 00000000 00000000 00000000 01000000
+00015200
 00000000
 00000000 ffffffff ffffffff
 00000000
 ```
 
 Run `make -j1` and `./build/zx01-check examples/library.zx` to check the
-container without executing it. Changing either zero padding byte after
-`52 00` must fail. Changing the function length to 28 or 36 also fails.
+container without executing it. Changing any zero padding byte after text
+`m` must fail. Changing the function length to 20 or 28 also fails.
 
 For `(i32, i32) → i32`, the parameters are values 0 and 1. The complete
-24-byte block below contains 16 bytes of counts and parameter types, a
+12-byte block below contains four bytes of counts and parameter types, a
 four-byte addition, a three-byte return and one zero byte of padding.
 
 ```hex
-02000000 04000000 04000000 02000000
+02040402
 0c820100 52400200
 ```
 

@@ -37,20 +37,20 @@ static void roundtrip(uint32_t op, uint32_t type, const uint32_t *args, uint32_t
 }
 
 static void example(const char *path) {
-  unsigned char block[25], encoded[8] = {0};
+  unsigned char block[13], encoded[8] = {0};
   FILE *file = fopen(path, "rb");
-  assert(file && fread(block, 1, sizeof block, file) == 24);
+  assert(file && fread(block, 1, sizeof block, file) == 12);
   assert(!ferror(file));
   fclose(file);
-  const uint32_t params[] = {2, ZX01_I32, ZX01_I32, 2};
-  for (unsigned i = 0; i < 4; i++) {
-    assert(zx_image_word(block + 4 * i) == params[i]);
-  }
+  Zx01Block prefix = {0};
+  assert(zx01_decode_block(block, 12, &prefix) == 4);
+  assert(prefix.parameters == 2 && prefix.count == 2);
+  assert(prefix.types[0] == ZX01_I32 && prefix.types[1] == ZX01_I32);
   const uint32_t pair[] = {0, 1}, result = 2;
   assert(zx01_encode_instruction(encoded, 8, ZX01_ADD, ZX01_I32, pair, 2, 2) == 4);
   assert(zx01_encode_instruction(encoded + 4, 4, ZX01_RETURN, ZX01_VOID, &result, 1,
                                  3) == 3);
-  assert(!memcmp(block + 16, encoded, sizeof encoded));
+  assert(!memcmp(block + 4, encoded, sizeof encoded));
 }
 
 int main(int argc, char **argv) {

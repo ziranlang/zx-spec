@@ -8,7 +8,7 @@ import struct
 import subprocess
 import tempfile
 
-from ssa_fixtures import block, envelope, function_record, op, words
+from ssa_fixtures import block, envelope, function_record, op, text as text_record, words
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,9 +27,7 @@ def image(revision, texts=None, signatures=None, imports=None, binding=(11, [0])
         imports = [(1, 2, 3, 1)]
     body = words(len(texts))
     for text in texts:
-        encoded = text.encode('utf-16le', errors='surrogatepass')
-        body += words(len(encoded) // 2) + encoded
-        body += bytes(-len(body) % 4)
+        body += text_record(text)
     body += words(1, 1) + b'x\0\0\0' if byte_pool else words(0)
     body += words(len(signatures))
     for parameters, result, convention in signatures:

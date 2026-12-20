@@ -21,8 +21,13 @@ build/zx01-compact: tests/compact.c src/wire.h
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 
-check: build/zx01-check build/zx01-ssa-oracle build/zx01-compact
+build/zx01-metadata: tests/metadata.c src/wire.h
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
+
+check: build/zx01-check build/zx01-ssa-oracle build/zx01-compact build/zx01-metadata
 	./build/zx01-compact examples/add-block.bin
+	./build/zx01-metadata
 	$(PYTHON) $(PACKAGE_DIR)tests/conformance.py --root . --reader build/zx01-check --oracle build/zx01-ssa-oracle
 
 reader:
@@ -32,4 +37,4 @@ check-reader: build/zx01-check build/zx01-compact
 	$(PYTHON) tools/reader.py --check
 
 clean:
-	rm -f build/zx01-check build/zx01-ssa-oracle build/zx01-compact
+	rm -f build/zx01-check build/zx01-ssa-oracle build/zx01-compact build/zx01-metadata

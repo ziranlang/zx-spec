@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import re
 
-from ssa_fixtures import block, envelope, function_record, op, words
+from ssa_fixtures import block, envelope, function_record, op, text, words
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,8 +19,7 @@ NONE = 0xffffffff
 def image(revision, records, export=NONE, count=None, byte_pool=False):
     # Name, numeric and boolean spellings; one signature, module/global/export
     # and capture-free initializer. Literal texts are meaningful to consumers.
-    body = words(3, 1) + b'm\0\0\0' + words(1) + b'1\0\0\0'
-    body += words(4) + 'true'.encode('utf-16le')
+    body = words(3) + text('m') + text('1') + text('true')
     body += words(1, 1) + b'x\0\0\0' if byte_pool else words(0)
     body += words(1, 0, 0, 0)
     if revision == 2:
@@ -84,7 +83,7 @@ def fixtures():
     # Truncate every byte of every tag, preserving container length. A huge
     # count or missing optional mask must fail before an out-of-bounds read.
     full = image(2, records)
-    begin = 68  # descriptor table count follows text/bytes/signatures
+    begin = 64  # descriptor table count follows text/bytes/signatures
     end = begin + 4 + size * 4
     for stop in range(begin, end):
         truncated = bytearray(full[:stop])

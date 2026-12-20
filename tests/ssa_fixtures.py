@@ -17,7 +17,25 @@ def words(*values):
 
 
 def envelope(revision, body):
-    return b'ZX01' + words(revision, len(body) + 16, 1) + body
+    return b'ZX01' + words(revision, len(body) + 16, 7) + body
+
+
+def unsigned(value):
+    data = bytearray()
+    while value >= 128:
+        data.append(128 | (value & 127))
+        value >>= 7
+    data.append(value)
+    return data
+
+
+def text(value):
+    wide = value.encode('utf-16le', errors='surrogatepass')
+    units = struct.unpack('<' + 'H' * (len(wide) // 2), wide)
+    nonascii = any(unit > 127 for unit in units)
+    payload = wide if nonascii else bytes(units)
+    data = words(len(units) * 2 + nonascii) + payload
+    return data + bytes(-len(data) % 4)
 
 
 def op(code, result=0, *args):
@@ -30,6 +48,8 @@ def block(parameters, *instructions):
 
 def encode(instruction, next_id):
     code, result, args = instruction
+    if isinstance(args, bytes):
+        return args  # Explicit malformed wire fixture, not a second producer.
     if 12 <= code <= 26:
         args = tuple((next_id - 1 - value) & NONE for value in args)
     largest = max(args, default=0)
@@ -51,7 +71,9 @@ def function_record(signature, captures, blocks):
     body = bytearray(words(0, 0, signature, captures, len(blocks)))
     next_id = 0
     for parameters, instructions in blocks:
-        body.extend(words(len(parameters), *parameters, len(instructions)))
+        body.extend(unsigned(len(parameters)))
+        body.extend(bytes(parameters))
+        body.extend(unsigned(len(instructions)))
         next_id += len(parameters)
         for instruction in instructions:
             body.extend(encode(instruction, next_id))
@@ -61,7 +83,7 @@ def function_record(signature, captures, blocks):
 
 
 def image(blocks, parameters=(), result=4):
-    body = words(1, 1) + b'm\0\0\0' + words(0, 2, 0, 0, 0)
+    body = words(1) + text('m') + words(0, 2, 0, 0, 0)
     body += words(len(parameters), *parameters, result, 0)
     body += words(0, 1, 0, 0, 0, 0, 0)  # imports, module table
     body += words(2) + function_record(0, 0, [block([], op(82))])
@@ -85,24 +107,23 @@ def encoding_cases():
                       block([4] * args, op(82, 0, 1))], [4])
         yield f'jump-count-{count}', True, data
         if count == 3:
-            # The extra LEB byte fits in the existing block padding.
-            start = data.index(bytes.fromhex('50c0030101000000'))
-            for case, raw in [('overlong', '50c0830001010000'),
-                              ('overflow', '50c0838080801000'),
-                              ('unterminated', '50c0808080808000'),
-                              ('maximum', '50c0ffffffff0f00'),
-                              ('block-padding', '50c0030101000001')]:
-                yield case, False, data[:start] + bytes.fromhex(raw) + data[start + 8:]
+            for case, raw in [('overlong', '50c08300010100'),
+                              ('overflow', '50c08380808010'),
+                              ('unterminated', '50c08080808080'),
+                              ('maximum', '50c0ffffffff0f00')]:
+                yield case, False, image([
+                    block([4], (80, 0, bytes.fromhex(raw))),
+                    block([4], op(82, 0, 1))], [4])
     # These encodings would otherwise return the same value successfully.
-    returned = image([block([4], op(82, 0, 0))], [4])
-    yield 'wide-return', False, returned[:-24] + bytes.fromhex('52500000') + returned[-20:]
+    yield 'wide-return', False, image([
+        block([4], (82, 0, bytes.fromhex('52500000')))], [4])
     # A one-byte constant and a void return normally occupy five bytes plus
     # padding. Keep the frame intact while testing noncanonical alternatives.
-    constant = image([block([], op(1, 4, 7), op(82))], result=0)
-    for case, raw in [('wide-constant', '0162070000005200'),
-                      ('short-count', '01c2010752000000'),
-                      ('truncated-operands', '01420752 60000000')]:
-        yield case, False, constant[:-28] + bytes.fromhex(raw) + constant[-20:]
+    for case, raw in [('wide-constant', '016207000000'),
+                      ('short-count', '01c20107'),
+                      ('truncated-operands', '016207')]:
+        yield case, False, image([
+            block([], (1, 4, bytes.fromhex(raw)), op(82))], result=0)
     for n in (0, 1, 3):
         yield f'distance-arity-{n}', False, image([
             block([4], op(12, 4, *([0] * n)), op(82, 0, 1))], [4])

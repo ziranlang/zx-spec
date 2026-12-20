@@ -6,7 +6,7 @@ the first function to call. You can trace the same steps by hand.
 
 ## Your first file
 
-Download [library.zx](../examples/library.zx). It is exactly 136 bytes.
+Download [library.zx](../examples/library.zx). It is exactly 128 bytes.
 It describes one library named **m**. An **initializer** is the function the
 runtime calls to set up a module. This one immediately returns to its caller.
 It has no program or view entry, so it prints nothing and opens no window.
@@ -32,18 +32,18 @@ at zero. All offsets in the following table are decimal.
 | --- | --- | --- | --- |
 | 0 | `5a 58 30 31` | The letters ZX01 | This is a ZX01 container |
 | 4 | `01 00 00 00` | Revision 1 | There is no descriptor table |
-| 8 | `88 00 00 00` | Size 136 | Include every byte, even the header |
-| 12 | `01 00 00 00` | Required features 1 | Read compact instructions |
+| 8 | `80 00 00 00` | Size 128 | Include every byte, even the header |
+| 12 | `07 00 00 00` | Required features 7 | Read compact instructions, blocks and text |
 | 16 | `01 00 00 00` | Text count 1 | Read one text record next |
-| 20 | `01 00 00 00` | Unit count 1 | Read one UTF-16 unit |
-| 24 | `6d 00 00 00` | m, then two padding bytes | The name is m |
-| 80 | `20 00 00 00` | Function length 32 | The next record starts 32 bytes after this word |
-| 112 | `52 00 00 00` | Return, then two padding bytes | The initializer ends |
-| 116 | `00 00 00 00` | Resource count 0 | These bytes are not instruction operands |
-| 120 | `00 00 00 00` | Root module 0 | The first module is the root |
-| 124 | `ff ff ff ff` | No program entry | No command to launch |
-| 128 | `ff ff ff ff` | No view entry | No view to launch |
-| 132 | `00 00 00 00` | Location count 0 | End of file |
+| 20 | `02 00 00 00` | Tagged count 2 | Read one ASCII unit |
+| 24 | `6d 00 00 00` | m, then three padding bytes | The name is m |
+| 80 | `18 00 00 00` | Function length 24 | The next record starts 24 bytes after this word |
+| 104 | `00 01 52 00` | No parameters, one instruction, return | The initializer ends |
+| 108 | `00 00 00 00` | Resource count 0 | These bytes are not instruction operands |
+| 112 | `00 00 00 00` | Root module 0 | The first module is the root |
+| 116 | `ff ff ff ff` | No program entry | No command to launch |
+| 120 | `ff ff ff ff` | No view entry | No view to launch |
+| 124 | `00 00 00 00` | Location count 0 | End of file |
 
 The [annotated layout](library-layout.md) explains **every word**,
 including the counts, signature, module, function and block between these stops.
@@ -56,10 +56,10 @@ A **byte** is a number from 0 to 255. Hexadecimal writes it with two symbols:
 `00` is zero, `0a` is ten, `ff` is 255. A **word** here is four bytes, not a
 word in a sentence. ZX01 stores the smallest part first: **little-endian**.
 
-![Bytes 88 00 00 00 become the word 136; byte positions have weights 1, 256, 65536 and 16777216.](figures/word.svg)
+![Bytes 80 00 00 00 become the word 128; byte positions have weights 1, 256, 65536 and 16777216.](figures/word.svg)
 
-To turn `88 00 00 00` into a number, take `0x88 × 1`, then add
-`0 × 256`, `0 × 65536` and `0 × 16777216`. The answer is 136.
+To turn `80 00 00 00` into a number, take `0x80 × 1`, then add
+`0 × 256`, `0 × 65536` and `0 × 16777216`. The answer is 128.
 Do not read the four bytes backwards as text. The magic is literal text;
 the size is a number.
 
@@ -92,7 +92,10 @@ tables still have their count words. The exception is the revision 2 descriptor
 table: it is entirely absent in revision 1.
 
 Text counts measure **UTF-16 units**, not displayed letters or UTF-8 bytes.
-One unit uses two bytes. Our odd count needs two zero padding bytes. A raw
+The low bit of the tagged count chooses the unit width. ASCII uses one byte
+per unit; text containing any other unit uses two bytes per unit. The name m
+uses one byte and three zero padding bytes. Both forms preserve exact code
+units, including isolated surrogates. A raw
 byte blob counts bytes instead and pads with zeroes to the next four-byte boundary.
 See [the complete record layouts](image.md#encoding) for field order.
 
@@ -101,12 +104,14 @@ See [the complete record layouts](image.md#encoding) for field order.
 Read two bytes together. They tell you **what to do**, **what the result is**,
 **how wide each input is** and **how many inputs follow**.
 
-![The two-byte return header at byte 112 is followed by two padding bytes. The next record starts at byte 116.](figures/instruction.svg)
+![The two-byte block prefix at byte 104 is followed by the return at byte 106. The next record starts at byte 108.](figures/instruction.svg)
 
-At byte 112, `52 00` says **return**. Its opcode is 82, its result type is
+At byte 104, `00 01` gives zero parameters and one instruction. Each block
+count uses its shortest unsigned LEB128 spelling; parameter types each use
+one byte. At byte 106, `52 00` says **return**. Its opcode is 82, its result type is
 `void` and it takes no inputs. The instruction is complete after two bytes.
-The next two zeroes finish the block so the following record starts on a
-four-byte boundary. The resource count begins at byte 116.
+The block already ends on a four-byte boundary. The resource count begins
+at byte 108.
 
 The count field can say zero, one or two directly. A count code of three
 means “read the count next.” Each count byte holds seven digits in binary.
@@ -126,12 +131,12 @@ not a whole `.zx` file. It needs a containing function with signature
 
 | Fragment offset | Words or hex bytes | Read it as |
 | --- | --- | --- |
-| 0 | `2, 4, 4` | Two parameters, both type 4 (`i32`) |
-| 12 | `2` | Two instructions |
-| 16 | `0c 82` | Add two i32 values, one byte per input |
-| 18 | `01 00` | Take one step back from value 1, then zero steps |
-| 20 | `52 40 02` | Return value 2 |
-| 23 | `00` | Finish the block on a four-byte boundary |
+| 0 | `02 04 04` | Two parameters, both type 4 (`i32`) |
+| 3 | `02` | Two instructions |
+| 4 | `0c 82` | Add two i32 values, one byte per input |
+| 6 | `01 00` | Take one step back from value 1, then zero steps |
+| 8 | `52 40 02` | Return value 2 |
+| 11 | `00` | Finish the block on a four-byte boundary |
 
 Values get numbers when they are defined. The two parameters are values 0 and 1.
 When the add starts, value 1 is the newest. The two distances mean `1 − 1 = 0`

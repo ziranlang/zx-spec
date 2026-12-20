@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Specify and validate compact block counts, byte-sized parameter types and
+  canonical ASCII or UTF-16 text records. Require feature mask 7 in both
+  descriptor revisions. Preserve exact text units and reject malformed,
+  noncanonical or incorrectly padded records. Generate the 128-byte library
+  and addition example from the shared C99 wire contract.
+
 - Update the public byte explorer, links and diagrams for the 128-byte
   feature-7 library. Show the compact block prefix and return together, and
   mark production size tables as awaiting fresh measurements.

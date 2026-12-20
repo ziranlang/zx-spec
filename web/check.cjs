@@ -171,6 +171,19 @@ const url = pathToFileURL(
           [24, 10, 3, 6, 3, 16]);
         assert.equal(await choose.last().getAttribute("aria-pressed"), "true");
         await choose.first().click();
+        const packing = page.locator('.zx-packing');
+        const input = packing.locator('select');
+        const strips = packing.locator('.zx-blocks');
+        for (const [index, lengths] of [[0, [12, 4, 4]], [1, [12, 6, 4]],
+                                         [2, [12, 10, 4]], [3, [12, 4, 10]]]) {
+          await input.selectOption({index});
+          assert.deepEqual(await strips.evaluateAll(rows => rows.map(row => row.querySelectorAll('code').length)), lengths);
+          assert(await packing.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+          if (index === 0) {
+            assert.deepEqual(await strips.evaluateAll(rows => rows.map(row => row.textContent)),
+              ['0c0402000000000001000000', '0c820001', '0c820100']);
+          }
+        }
         const cost = page.locator('#compare .zx-cost');
         await cost.waitFor({state: 'visible'});
         assert.deepEqual(await cost.locator('tbody tr').evaluateAll(rows =>
@@ -208,16 +221,16 @@ const url = pathToFileURL(
         const storage = page.locator(".zx-storage-chart");
         await storage.waitFor({state: "visible"});
         const sizes = storage.locator(".zx-size-row b");
-        assert.deepEqual(await sizes.allTextContents(), ["9,571,628", "6,750,680", "6,784,760", "5,809,428"]);
+        assert.deepEqual(await sizes.allTextContents(), ["9,571,628", "6,750,680", "6,784,760", "5,809,428", "5,745,876"]);
         await storage.locator("button").last().press("Enter");
-        assert.deepEqual(await sizes.allTextContents(), ["2,308,984", "2,137,204", "2,144,167", "2,093,450"]);
+        assert.deepEqual(await sizes.allTextContents(), ["2,308,984", "2,137,204", "2,144,167", "2,093,450", "1,953,064"]);
         for (const option of await storage.locator("option").all()) {
           await storage.locator("select").selectOption(await option.textContent());
-          assert.equal(await sizes.count(), 4);
+          assert.equal(await sizes.count(), 5);
           assert(await storage.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
         }
         await storage.locator("select").selectOption("Library");
-        assert.deepEqual(await sizes.allTextContents(), ["52", "54", "54", "54"]);
+        assert.deepEqual(await sizes.allTextContents(), ["52", "54", "54", "54", "54"]);
         assert.match(await storage.locator(".zx-size-row small").last().textContent(), /3.85% larger/);
         const measurements = page.locator(".zx-all-sizes summary");
         assert(await measurements.evaluate(bar =>

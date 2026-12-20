@@ -49,6 +49,12 @@ def comparison_chart(table, block):
     return figure, {anchor.text: n for anchor, n, _ in rows}
 
 
+def packed_bytes(largest):
+    """A short header followed by two operands with the same width."""
+    width = 1 if largest < 256 else 2 if largest < 65536 else 4
+    return 2 + 2 * width
+
+
 def check_storage_tables(doc):
     """Check the printed numbers before using them in the interactive chart."""
     def amounts(row):
@@ -63,8 +69,8 @@ def check_storage_tables(doc):
         if tuple(row.td.text for row in rows) != names:
             raise ValueError('Mismatched storage inputs')
         data = [amounts(row) for row in rows]
-        if any(len(row) != 4 or min(row) <= 0 for row in data):
-            raise ValueError('Each image needs four byte counts')
+        if any(len(row) != 5 or min(row) <= 0 for row in data):
+            raise ValueError('Each image needs five byte counts')
         if data[0] != tuple(map(sum, zip(*data[1:5]))):
             raise ValueError('Application sizes disagree with their total')
     parts = [int(row.find_all('td')[1].text.replace(',', ''))
@@ -257,6 +263,19 @@ class Reader:
                     if names != list(sizes):
                         raise ValueError('Mismatched machines in the worked examples')
                     table['class'] = 'zx-reuse'
+                elif headers == ['Latest value', 'Inputs', 'Current', 'Short', 'Nearby']:
+                    table['class'] = 'zx-pairs'
+                    for row in table.select('tbody tr'):
+                        cells = [cell.get_text(strip=True) for cell in row.select('td')]
+                        newest = int(cells[0][1:])
+                        left, right = (int(value[1:]) for value in cells[1].split(' + '))
+                        if not 0 <= min(left, right) <= max(left, right) <= newest < 2**32 - 1:
+                            raise ValueError('Unrepresentable pair of input values')
+                        counts = [sizes['ZX01'], packed_bytes(max(left, right)),
+                                  packed_bytes(newest - min(left, right))]
+                        if list(map(int, cells[2:])) != counts:
+                            raise ValueError('Wrong length in the input distance example')
+                        row['data-values'] = f'{newest} {left} {right}'
                 elif headers[0] in ('Stored bytes', 'Gzip bytes'):
                     table['class'] = 'zx-storage'
                     table['data-unit'] = headers[0].split()[0].lower()

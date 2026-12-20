@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Show how input distance changes the bytes of an addition. Compare the
+  measured size and loading cost of an experimental compact representation.
+
 - Compare value reuse, branches, calling conventions and validation across six
   machines. Explore per-app storage and gzip measurements. Print the data and
   design review independently of the machine comparisons. Give the data

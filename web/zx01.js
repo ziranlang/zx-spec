@@ -503,6 +503,75 @@
     reuse.parentNode.hidden = true;
     selectExample(0);
   }
+  function enableInputPairs() {
+    const table = comparison.querySelector(".zx-pairs");
+    const pairs = [...table.tBodies[0].rows].map((row) =>
+      row.dataset.values.split(" ").map(Number)
+    );
+    const figure = make("figure", "zx-packing");
+    figure.setAttribute("aria-label", "Bytes used to add the selected inputs");
+    const legend = make("div", "zx-order");
+    for (const part of ["Header", "Left input", "Right input"]) {
+      legend.append(make("span", "", part));
+    }
+    const panel = make("div", "zx-strips");
+    const explanation = make("figcaption");
+    explanation.setAttribute("aria-live", "polite");
+    function bytes(n, width) {
+      return Array.from({ length: width }, (_, i) =>
+        ((n >>> (8 * i)) & 255).toString(16).padStart(2, "0")
+      );
+    }
+    function strip(title, left, right, current) {
+      const max = Math.max(left, right);
+      const code = max < 256 ? 0 : max < 65536 ? 1 : 2;
+      const width = current ? 4 : 1 << code;
+      const header = current ? bytes(0x0002040c, 4) : bytes(0x820c | (code << 12), 2);
+      const size = header.length + 2 * width;
+      const row = make("div", "zx-strip");
+      row.append(make("strong", "", title), make("b", "", `${size} bytes`));
+      const cells = make("div", "zx-blocks");
+      for (const group of [header, bytes(left, width), bytes(right, width)]) {
+        const field = make("span");
+        field.style.gridColumn = `span ${group.length}`;
+        for (const byte of group) {
+          field.append(make("code", "", byte));
+        }
+        cells.append(field);
+      }
+      row.append(cells);
+      return row;
+    }
+    function show(index) {
+      const [latest, left, right] = pairs[index];
+      const a = latest - left;
+      const b = latest - right;
+      panel.replaceChildren(
+        strip("Current ZX01", left, right, true),
+        strip("Short · experiment", left, right, false),
+        strip("Nearby · experiment", a, b, false)
+      );
+      explanation.textContent =
+        `Add v${left} and v${right}. Counting back from v${latest} gives ${a} and ${b}. ` +
+        (Math.max(a, b) > 65535
+          ? "One distance is too large for two bytes, so both need four."
+          : Math.max(a, b) > 255
+            ? "At least one distance needs two bytes, so both use two."
+            : "Both distances fit in one byte each.");
+    }
+    const select = make("select");
+    select.setAttribute("aria-label", "Choose the two inputs to add");
+    for (const [latest, left, right] of pairs) {
+      select.add(new Option(`v${left} + v${right} · latest v${latest}`));
+    }
+    select.addEventListener("change", () => show(select.selectedIndex));
+    const controls = make("div", "zx-measure-tools");
+    controls.append(make("strong", "", "Choose the inputs"), select);
+    figure.append(controls, legend, panel, explanation);
+    table.parentNode.before(figure);
+    table.parentNode.hidden = true;
+    show(0);
+  }
   function enableStorageChart() {
     const tables = [...comparison.querySelectorAll(".zx-storage")];
     const data = tables.map((table) =>
@@ -519,7 +588,13 @@
     for (const [name] of data[0]) {
       dataset.add(new Option(name, name));
     }
-    const labels = ["Current ZX01", "Common width", "Unsigned LEB128", "Short header"];
+    const labels = [
+      "Current ZX01",
+      "Common width",
+      "Unsigned LEB128",
+      "Short header",
+      "Nearby inputs"
+    ];
     const summary = make("figcaption");
     summary.setAttribute("aria-live", "polite");
     const bars = make("div", "zx-bars");
@@ -570,6 +645,7 @@
     update();
   }
   enableExamples();
+  enableInputPairs();
   enableStorageChart();
   const studies = [
     [comparison.firstElementChild, "Machines"],

@@ -2,7 +2,8 @@
 
 Start with [Open a ZX01 file, one step at a time](docs/guide.md): a real
 132-byte file, original accessible diagrams, annotated layout, arithmetic example
-and glossary. Continue to the [canonical specification](docs/image.md),
+and glossary. [Compare ZX01 with Dis, Uxn, Wasm, the JVM and Lua](docs/compare.md)
+using the same two numbers. Continue to the [canonical specification](docs/image.md),
 [opcode and exact algorithm reference](docs/reference.md), or
 [completeness audit](docs/audit.md). Website consumers use the self-contained
 [source/build contract](docs/integration.md) and its JSON manifest.

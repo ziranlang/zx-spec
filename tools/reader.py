@@ -18,12 +18,12 @@ def outputs():
     section = spec.split('## Reference vector', 1)[1]
     library, add = [bytes.fromhex(v) for v in re.findall(r'```hex\n(.*?)```', section, re.S)]
     labels = [
-        ('magic', 'ZX01 identifies this container'), ('revision', 'Revision 1 has no descriptor table'),
+        ('magic', 'The first four bytes spell ZX01'), ('revision', 'Revision 1 has no descriptor table'),
         ('total bytes', '132 bytes, including this header'), ('required features', 'No required features'),
         ('text count', 'One text record'), ('text unit count', 'One UTF-16 unit'),
-        ('text and padding', '6d 00 is m; the last two bytes are zero padding'),
+        ('text and padding', '6d 00 spells m. Two zero bytes fill the word.'),
         ('bytes count', 'No byte strings'), ('signature count', 'One signature'),
-        ('parameter count', 'No parameters'), ('result type', 'void'), ('convention', 'Exact positional'),
+        ('parameter count', 'No parameters'), ('result type', 'void'), ('convention', 'Give exactly the arguments listed, in order'),
         ('import count', 'No host imports'), ('module count', 'One module'),
         ('module identity', 'Text index 0: m'), ('initializer', 'Function index 0'),
         ('dependency count', 'No dependencies'), ('global count', 'No global slots'),
@@ -31,7 +31,7 @@ def outputs():
         ('function owner', 'Module index 0'), ('function name', 'Text index 0: m'),
         ('function signature', 'Signature index 0'), ('capture count', 'No captured cells'),
         ('block count', 'One block'), ('block parameter count', 'No parameters'),
-        ('instruction count', 'One instruction'), ('return header', 'Opcode 82, void, zero operands'),
+        ('instruction count', 'One instruction'), ('return header', 'Return without a value (opcode 82)'),
         ('resource count', 'No resources'), ('entry root', 'Module index 0'),
         ('program entry', 'none: no program launch'), ('view entry', 'none: no UI launch'),
         ('location count', 'No source locations'),

@@ -243,6 +243,7 @@ The [completeness audit](audit.md) states precisely which checks remain outside 
 
 ## Choose your next page
 
+- [Compare the same addition across six machines](compare.md).
 - [Canonical specification](image.md): exact records, types, opcodes, numeric rules and errors.
 - [Reader reference](reference.md): supported opcode index, compatibility frames and exact algorithms.
 - [Completeness audit](audit.md): facts checked, implementation limits and evidence contract.

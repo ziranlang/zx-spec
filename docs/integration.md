@@ -15,6 +15,7 @@ ZX01 is the sole magic. Revisions 1 and 2 are layouts within ZX01, not new magic
 | Input | Role |
 | --- | --- |
 | [guide.md](guide.md) | Beginner entry, illustrations, annotated examples and glossary |
+| [compare.md](compare.md) | Worked comparisons with Dis, Uxn, WebAssembly, the JVM and Lua 5.4 |
 | [image.md](image.md) | Authoritative prose facts and hex vectors |
 | [reference.md](reference.md) | Generated opcode index and exact checked source algorithms |
 | [audit.md](audit.md) | Verification scope and completeness findings |

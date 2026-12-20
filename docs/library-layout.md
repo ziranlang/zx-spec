@@ -7,18 +7,18 @@ The rows cover all 132 bytes without gaps. Table indices start at zero.
 
 | Offset | Bytes in disk order | Field | Explanation |
 | --- | --- | --- | --- |
-| 0 | `5a 58 30 31` | magic | ZX01 identifies this container |
+| 0 | `5a 58 30 31` | magic | The first four bytes spell ZX01 |
 | 4 | `01 00 00 00` | revision | Revision 1 has no descriptor table |
 | 8 | `84 00 00 00` | total bytes | 132 bytes, including this header |
 | 12 | `00 00 00 00` | required features | No required features |
 | 16 | `01 00 00 00` | text count | One text record |
 | 20 | `01 00 00 00` | text unit count | One UTF-16 unit |
-| 24 | `6d 00 00 00` | text and padding | 6d 00 is m; the last two bytes are zero padding |
+| 24 | `6d 00 00 00` | text and padding | 6d 00 spells m. Two zero bytes fill the word. |
 | 28 | `00 00 00 00` | bytes count | No byte strings |
 | 32 | `01 00 00 00` | signature count | One signature |
 | 36 | `00 00 00 00` | parameter count | No parameters |
 | 40 | `00 00 00 00` | result type | void |
-| 44 | `00 00 00 00` | convention | Exact positional |
+| 44 | `00 00 00 00` | convention | Give exactly the arguments listed, in order |
 | 48 | `00 00 00 00` | import count | No host imports |
 | 52 | `01 00 00 00` | module count | One module |
 | 56 | `00 00 00 00` | module identity | Text index 0: m |
@@ -34,7 +34,7 @@ The rows cover all 132 bytes without gaps. Table indices start at zero.
 | 96 | `01 00 00 00` | block count | One block |
 | 100 | `00 00 00 00` | block parameter count | No parameters |
 | 104 | `01 00 00 00` | instruction count | One instruction |
-| 108 | `52 00 00 00` | return header | Opcode 82, void, zero operands |
+| 108 | `52 00 00 00` | return header | Return without a value (opcode 82) |
 | 112 | `00 00 00 00` | resource count | No resources |
 | 116 | `00 00 00 00` | entry root | Module index 0 |
 | 120 | `ff ff ff ff` | program entry | none: no program launch |

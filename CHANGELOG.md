@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Compare the same addition across ZX01, Dis, Uxn, WebAssembly, the JVM and
+  Lua 5.4 in the guide and printable editions. Group the library’s 33 words
+  into a linked file map that works with touch and keyboard navigation.
+
 - Trace the 132-byte library from its header to the return instruction in the
   byte explorer. Link guide diagrams to the corresponding offsets and reflow
   the field labels, diagrams and offset tables on phones and in print.

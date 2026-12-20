@@ -57,27 +57,7 @@ static inline int zx_wire_intrinsic(uint32_t id, ZxWireIntrinsic *out) {
 /* Retired selector holes remain rejected. These widths describe only the
  * legacy operand frame; compatibility adapters own the operation behavior. */
 static inline uint32_t zx_wire_guard_count(uint32_t selector) {
-  if (selector <= 11 || (selector >= 30 && selector <= 34)) {
-    return 6;
-  }
-  switch (selector) {
-  case 12:
-  case 17:
-  case 20:
-  case 21:
-    return 4;
-  case 13:
-  case 19:
-    return 5;
-  case 15:
-  case 16:
-  case 24:
-    return 6;
-  case 25:
-    return 7;
-  default:
-    return 0;
-  }
+  return selector == 17 ? 4 : 0;
 }
 
 static inline int zx_wire_intrinsic_shape(ZxWireIntrinsic schema, uint32_t count,

@@ -32,7 +32,7 @@ def screen(sections):
 
 
 def comparisons(html):
-    """Pair one checked ZX01 explanation with exactly one peer for printing."""
+    """Keep each machine, the measurements and the design review printable on their own."""
     doc = BeautifulSoup(html, 'html.parser')
     def topic(heading):
         body = [str(heading)]
@@ -41,13 +41,16 @@ def comparisons(html):
                 break
             body.append(str(element))
         return ''.join(body)
-    for anchor in doc.select('h3 > a[aria-label]'):
+    for anchor in doc.select('a[aria-label^="Link to "]'):
         anchor.decompose()
     inside = topic(doc.find(id='compare-inside-the-zx01-add'))
     for heading in doc.select('h3[id^="compare-zx01-and-"]'):
         title = heading.get_text(strip=True)
         intro = '<p>Start with 2 and 3. Both machines give 5. Count the addition once the inputs are ready.</p>'
         yield heading['id'], (title, intro + topic(heading) + inside)
+    for key in ('compare-real-apps', 'compare-what-to-simplify-first'):
+        heading = doc.find(id=key)
+        yield key, (heading.get_text(strip=True), topic(heading))
 
 
 def print_documents(sections, contents, cover, header, source):

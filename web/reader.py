@@ -49,6 +49,30 @@ def comparison_chart(table, block):
     return figure, {anchor.text: n for anchor, n, _ in rows}
 
 
+def check_storage_tables(doc):
+    """Check the printed numbers before using them in the interactive chart."""
+    def amounts(row):
+        return tuple(int(cell.get_text(strip=True).replace(',', '')) for cell in row.find_all('td')[1:])
+
+    names = ('Four apps', 'Explorer', 'Kanban', 'Terminal', 'Workbook', 'Library', 'Hello', 'Guest')
+    tables = doc.select('table.zx-storage')
+    if [table['data-unit'] for table in tables] != ['stored', 'gzip']:
+        raise ValueError('Expected both storage measurements')
+    for table in tables:
+        rows = table.select('tbody tr')
+        if tuple(row.td.text for row in rows) != names:
+            raise ValueError('Mismatched storage inputs')
+        data = [amounts(row) for row in rows]
+        if any(len(row) != 4 or min(row) <= 0 for row in data):
+            raise ValueError('Each image needs four byte counts')
+        if data[0] != tuple(map(sum, zip(*data[1:5]))):
+            raise ValueError('Application sizes disagree with their total')
+    parts = [int(row.find_all('td')[1].text.replace(',', ''))
+             for row in doc.select('table.zx-breakdown tbody tr')]
+    if sum(parts) != amounts(tables[0].select_one('tbody tr'))[0]:
+        raise ValueError('Instruction breakdown disagrees with stored bytes')
+
+
 def pair_diagram(table, sizes):
     """Keep the input and destination model of each machine visible side by side."""
     lanes = []
@@ -228,7 +252,17 @@ class Reader:
                     chart, sizes = comparison_chart(table, block)
                     table.replace_with(chart)
                     continue
-                if headers == ['Machine', 'Read', 'Add', 'End', 'Total']:
+                if headers == ['Machine', 'Sum squared', 'Steps with inputs ready']:
+                    names = [row.td.get_text(strip=True) for row in table.select('tbody tr')]
+                    if names != list(sizes):
+                        raise ValueError('Mismatched machines in the worked examples')
+                    table['class'] = 'zx-reuse'
+                elif headers[0] in ('Stored bytes', 'Gzip bytes'):
+                    table['class'] = 'zx-storage'
+                    table['data-unit'] = headers[0].split()[0].lower()
+                elif headers == ['Part', 'Bytes', 'What it pays for']:
+                    table['class'] = 'zx-breakdown'
+                elif headers == ['Machine', 'Read', 'Add', 'End', 'Total']:
                     for row in table.select('tbody tr'):
                         name, read, add, end, total = (cell.get_text(strip=True) for cell in row.select('td'))
                         if int(add) != sizes[name] or int(total) != int(read) + int(add) + int(end):
@@ -267,6 +301,8 @@ class Reader:
                                          '<p class="zx01-ops-count" role="status"></p></div>', 'html.parser')
                 table.insert_before(controls)
             table.wrap(doc.new_tag('div', attrs={'class': 'zx-scroll', 'tabindex': '0'}))
+        if book == 'compare':
+            check_storage_tables(doc)
         if book == 'reference' and len(doc.select('.zx01-ops')) != 1:
             raise ValueError('Expected one opcode table in the public reference')
         return f'<article class="zx-book" id="{book}">{doc}</article>'

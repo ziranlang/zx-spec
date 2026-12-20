@@ -84,7 +84,7 @@ const url = pathToFileURL(
         assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
         const editions = dialog.locator("#zx-edition");
         assert.equal(await editions.inputValue(), "walk");
-        assert.equal(await editions.locator("option").count(), 12);
+        assert.equal(await editions.locator("option").count(), 14);
         await editions.selectOption("all");
         await dialog.locator("input:checked").focus();
         await page.keyboard.press("ArrowDown");
@@ -156,6 +156,12 @@ const url = pathToFileURL(
         const chart = page.locator(".zx-comparison a");
         assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
           [12, 5, 1, 1, 1, 4]);
+        const choose = page.locator("#compare .zx-choices").first().locator("button");
+        await choose.last().press("Enter");
+        assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
+          [24, 10, 3, 6, 3, 16]);
+        assert.equal(await choose.last().getAttribute("aria-pressed"), "true");
+        await choose.first().click();
         const cost = page.locator('#compare .zx-cost');
         await cost.waitFor({state: 'visible'});
         assert.deepEqual(await cost.locator('tbody tr').evaluateAll(rows =>
@@ -188,6 +194,39 @@ const url = pathToFileURL(
         await page.goto(url + "#compare-zx01-and-uxn");
         await page.reload();
         await page.waitForSelector('#compare-zx01-and-uxn:visible');
+        const studies = page.locator(".zx-study-links a");
+        await studies.nth(1).click();
+        const storage = page.locator(".zx-storage-chart");
+        await storage.waitFor({state: "visible"});
+        const sizes = storage.locator(".zx-size-row b");
+        assert.deepEqual(await sizes.allTextContents(), ["9,571,628", "6,750,680", "6,784,760", "5,809,428"]);
+        await storage.locator("button").last().press("Enter");
+        assert.deepEqual(await sizes.allTextContents(), ["2,308,984", "2,137,204", "2,144,167", "2,093,450"]);
+        for (const option of await storage.locator("option").all()) {
+          await storage.locator("select").selectOption(await option.textContent());
+          assert.equal(await sizes.count(), 4);
+          assert(await storage.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+        }
+        await storage.locator("select").selectOption("Library");
+        assert.deepEqual(await sizes.allTextContents(), ["52", "54", "54", "54"]);
+        assert.match(await storage.locator(".zx-size-row small").last().textContent(), /3.85% larger/);
+        await page.locator(".zx-all-sizes summary").click();
+        assert.equal(await page.locator(".zx-storage:visible").count(), 2);
+        for (const [i, key] of [[1, "compare-real-apps"], [2, "compare-what-to-simplify-first"]]) {
+          await studies.nth(i).click();
+          await page.waitForSelector(`#${key}:visible`);
+          assert.equal(await page.locator(".zx-study:visible").count(), 1);
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await page.locator("#zx-print").click();
+          assert.equal(await editions.inputValue(), key);
+          await dialog.locator("img").evaluate(img => img.decode());
+          await page.keyboard.press("Escape");
+        }
+        await page.goto(url + "#compare-how-does-a-reader-check-branches");
+        await page.waitForSelector("#compare-zx01-and-webassembly:visible");
+        await page.locator("#zx-print").click();
+        assert.equal(await editions.inputValue(), "compare-zx01-and-webassembly");
+        await page.keyboard.press("Escape");
         await page.locator('#tab-walk').click();
         await page.waitForSelector('#panel-walk:visible');
         const map = page.locator(".zx-map");

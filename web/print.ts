@@ -17,8 +17,11 @@ function updatePreview() {
   link.href = `${edition.path}zx01-${choice.value}.pdf`;
   const files = ["cover", "fronts", "backs"];
   parts.querySelectorAll<HTMLAnchorElement>("a").forEach((item, i) => {
-    if (parts.hidden) item.removeAttribute("href");
-    else item.href = `${edition.path}zx01-booklet-${files[i]}.pdf`;
+    if (parts.hidden) {
+      item.removeAttribute("href");
+    } else {
+      item.href = `${edition.path}zx01-booklet-${files[i]}.pdf`;
+    }
   });
   link.textContent = booklet ? "Save full PDF" : "Save PDF";
   preview.src = `${edition.previews}${choice.value}-${index}.jpg`;
@@ -50,10 +53,13 @@ function updatePreview() {
 }
 
 document.querySelector<HTMLButtonElement>("#zx-print")!.onclick = () => {
-  const active = document.querySelector<HTMLElement>('.zx-route [aria-selected="true"]')!;
+  const active = document.querySelector<HTMLElement>(
+    '.zx-route [aria-selected="true"]'
+  )!;
   const hash = location.hash.slice(1);
-  const pair = [...editions.options].find(o => o.value === hash && hash.startsWith("compare-"));
-  editions.value = pair?.value ?? active.id.slice(4);
+  const target = document.getElementById(hash);
+  const section = target?.closest<HTMLElement>("[data-edition-key]");
+  editions.value = section?.dataset.editionKey ?? active.id.slice(4);
   index = 1;
   updatePreview();
   dialog.showModal();

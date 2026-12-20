@@ -36,7 +36,10 @@ The six tabs share their text with the PDF editions. Open `#compare` and select
 a machine to see its worked example beside ZX01. The print icon selects the
 current tab or that individual comparison. Choose **Complete specification**
 in **Content** to include every chapter. A4, A5 and folded booklets use the
-same source. Each one-to-one comparison fits on a single A5 page.
+same source. Each machine comparison includes its own ZX01 explanation. **Real apps**
+compares the seven saved inputs before and after gzip. **Design choices**
+explains which changes to test. Each can be printed independently. The charts
+read the same tables used in the standalone Markdown and PDF editions.
 
 Choose **A5 booklet on A4** for a folded copy. Booklets with more than one
 sheet also offer three separate PDFs.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Compare value reuse, branches, calling conventions and validation across six
+  machines. Explore per-app storage and gzip measurements. Print the data and
+  design review independently of the machine comparisons.
+
 - Align collapsible headings, text and tables on narrow and wide screens.
   Compare the bytes for a complete integer addition and return. Explain the
   checks needed to demonstrate compatibility across runtimes.

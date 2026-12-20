@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Align collapsible headings, text and tables on narrow and wide screens.
+  Compare the bytes for a complete integer addition and return. Explain the
+  checks needed to demonstrate compatibility across runtimes.
+
 - Split the reader into six keyboard-accessible tabs. Print a selected tab,
   a single comparison or the complete specification on A4, A5 or folded sheets.
 

@@ -156,6 +156,13 @@ const url = pathToFileURL(
         const chart = page.locator(".zx-comparison a");
         assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
           [12, 5, 1, 1, 1, 4]);
+        const cost = page.locator('#compare .zx-cost');
+        await cost.waitFor({state: 'visible'});
+        assert.deepEqual(await cost.locator('tbody tr').evaluateAll(rows =>
+          rows.map(row => Array.from(row.cells, cell => cell.textContent.trim()))), [
+          ['ZX01', '0', '12', '8', '20'], ['Wasm', '4', '1', '1', '6'], ['JVM', '2', '1', '1', '4']
+        ]);
+        assert(await cost.evaluate(table => table.scrollWidth <= table.parentElement.clientWidth + 1));
         for (const row of (await chart.all()).slice(1)) {
           const key = (await row.getAttribute('href')).slice(1);
           await row.click();
@@ -251,6 +258,35 @@ const url = pathToFileURL(
         await page.locator('.zx-index a[href="#image-encoding"]').click();
         assert(page.url().endsWith("#image-encoding"));
         await page.waitForSelector('#image-encoding:visible');
+        const encoding = page.locator('.zx-topic:has(#image-encoding)');
+        const summary = encoding.locator('summary');
+        assert(await encoding.evaluate(topic => topic.open));
+        assert(await encoding.evaluate(topic => {
+          const outer = topic.getBoundingClientRect();
+          const heading = topic.querySelector('h3').getBoundingClientRect();
+          const bar = topic.querySelector('summary').getBoundingClientRect();
+          const body = topic.querySelector('.zx-topic-body');
+          const first = body.firstElementChild.getBoundingClientRect();
+          const last = body.lastElementChild.getBoundingClientRect();
+          return bar.height >= 48 && heading.left - outer.left >= 15 &&
+            Math.abs(heading.left - first.left) <= 1 && first.top - bar.bottom >= 14 &&
+            outer.bottom - last.bottom >= 15 && topic.scrollWidth <= topic.clientWidth + 1;
+        }), 'Encoding needs aligned, inset text and space above and below its content');
+        await summary.press('Space');
+        assert(!(await encoding.locator('.zx-topic-body').isVisible()));
+        await summary.press('Enter');
+        assert(await encoding.locator('.zx-topic-body').isVisible());
+        for (const id of ['image', 'reference', 'audit']) {
+          await page.locator(`#tab-${id}`).click();
+          await page.waitForSelector(`#panel-${id}:visible`);
+          const topics = page.locator(`#panel-${id} .zx-topic`);
+          assert(await topics.count());
+          assert(await topics.evaluateAll(items => items.every(topic => {
+            const bar = topic.querySelector('summary');
+            return bar.clientHeight >= 48 && bar.scrollWidth <= bar.clientWidth + 1 &&
+              getComputedStyle(bar, '::after').content !== 'none';
+          })));
+        }
         await page.goto(url + "#reference-opcode-index");
         await page.locator("#zx01-ops-q").fill("return");
         assert(await page.locator("#opcode-82").isVisible());

@@ -1,6 +1,6 @@
 # One addition, six machines
 
-Give each machine **2** and **3**. Each one gets **5**. Where does it find the two numbers? That choice explains much of the difference in size.
+Each machine adds **2 + 3** and gets **5**. ZX01 uses the most bytes for this step. Eight of its twelve bytes say where to find the two inputs. A stack machine can leave those addresses out because the values are already on top.
 
 | Machine | Add bytes | Where are the numbers? |
 | --- | --- | --- |
@@ -11,7 +11,15 @@ Give each machine **2** and **3**. Each one gets **5**. Where does it find the t
 | [JVM](#zx01-and-the-jvm) | 1 | Top of the method’s stack |
 | [Lua 5.4](#zx01-and-lua-54) | 4 | Two numbered registers |
 
-Count only the add instruction once its inputs are in place. The ZX01 bytes come from the [checked block](../examples/add-block.bin). The other counts follow from the encodings linked below. A short instruction alone tells us little about total file size or speed.
+**What if we count the whole calculation?** Start with two 32-bit integer arguments and return their sum. ZX01 reads both inputs inside the add. Here are the bytes for each step, excluding declarations and file headers.
+
+| Machine | Read | Add | End | Total |
+| --- | ---: | ---: | ---: | ---: |
+| [ZX01](#inside-the-zx01-add) | 0 | 12 | 8 | 20 |
+| [Wasm](#zx01-and-webassembly) | 4 | 1 | 1 | 6 |
+| [JVM](#zx01-and-the-jvm) | 2 | 1 | 1 | 4 |
+
+ZX01 still uses more space. Look inside the [checked block](../examples/add-block.bin) to see why. Neither count measures how big an app is or how fast it starts or runs.
 
 ## Inside the ZX01 add
 

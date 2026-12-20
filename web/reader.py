@@ -219,17 +219,27 @@ class Reader:
             anchor.string = '#'
             heading.append(anchor)
         sizes = {}
+        if book == 'compare':
+            block = (SOURCE / self.contract['examples']['add_block']).read_bytes()
         for table in doc.select('table'):
             headers = [cell.get_text(strip=True) for cell in table.select('thead th')]
             if book == 'compare':
                 if headers == ['Machine', 'Add bytes', 'Where are the numbers?']:
-                    block = (SOURCE / self.contract['examples']['add_block']).read_bytes()
                     chart, sizes = comparison_chart(table, block)
                     table.replace_with(chart)
                     continue
-                if headers == ['Header', 'First input', 'Second input']:
+                if headers == ['Machine', 'Read', 'Add', 'End', 'Total']:
+                    for row in table.select('tbody tr'):
+                        name, read, add, end, total = (cell.get_text(strip=True) for cell in row.select('td'))
+                        if int(add) != sizes[name] or int(total) != int(read) + int(add) + int(end):
+                            raise ValueError(f'Inconsistent calculation size for {name}')
+                        if name == 'ZX01' and int(total) != len(block) - 16:
+                            raise ValueError('Calculation differs from checked block')
+                    table['class'] = 'zx-cost'
+                    table['aria-label'] = 'Instruction bytes from two integer arguments to the returned sum'
+                elif headers == ['Header', 'First input', 'Second input']:
                     raw = bytes.fromhex(' '.join(c.text for c in table.select('tbody td')))
-                    if raw != (SOURCE / self.contract['examples']['add_block']).read_bytes()[16:28]:
+                    if raw != block[16:28]:
                         raise ValueError('Comparison differs from checked add instruction')
                     table['class'] = 'zx-encoding'
                 elif headers == ['Machine', 'Read', 'Do', 'Write']:

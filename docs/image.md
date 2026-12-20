@@ -1,8 +1,13 @@
 # ZX portable image and instruction set
 
-Start with [the illustrated guide](guide.md), use the [opcode and algorithm reference](reference.md),
-or inspect [verification coverage](audit.md). This page is the authoritative prose
-contract; generated indexes and examples derive from it and the shared C99 headers.
+These rules define how to read and run a `.zx` file. Start with the
+[illustrated guide](guide.md), look up an [opcode](reference.md#opcode-index)
+or check [what the reader verifies](audit.md).
+
+## Scope and compatibility
+
+This page is the authoritative prose contract. Generated indexes and examples
+derive from it and the shared C99 headers.
 
 ZX has one evolving specification; no format releases have been published.
 Current SDK commands and runtime readers accept only the ZX01 container defined
@@ -37,15 +42,19 @@ insufficient. No format or conformance freeze is claimed here.
 
 ## Encoding
 
-All words are unsigned little-endian 32-bit integers. `u64` is low word then
-high word. Every index is zero-based in its indicated table. `none` is
-`0xffffffff`, permitted only where marked `?`. `vec(X)` is one count word
-followed by that many consecutive X records. `blob` is a byte count, exactly
-that many bytes and the minimum zero padding to a four-byte boundary. No other
-padding, optional tails, host structs, pointer values or implicit alignment.
-The total size fits one word. Checked arithmetic precedes every allocation,
-offset and multiplication. A reader must reject counts impossible in the
-remaining bytes before reserving space.
+**Words and indexes.** Each word is an unsigned 32-bit integer, stored
+little-endian. A `u64` stores the low word first. Indexes start at zero in
+each table. Only fields marked `?` may use `0xffffffff` to mean `none`.
+
+**Records and bytes.** A `vec(X)` starts with a count word followed by that
+many consecutive X records. A `blob` starts with a byte count followed by
+exactly those bytes. Add zero bytes only until the next four-byte boundary.
+No other padding, optional tails, host structs, pointer values or implicit
+alignment are allowed.
+
+**Size limits.** The total size fits one word. Use checked arithmetic before
+every allocation, offset calculation and multiplication. Before reserving
+space, reject any count that cannot fit in the remaining bytes.
 
 | Byte offset | Header field          | Value                                     |
 | ----------- | --------------------- | ----------------------------------------- |
@@ -390,6 +399,13 @@ operands throw at extraction. A primitive capable of calling user code is an eff
 name appears to describe a read. Unrecognized primitives fail verification.
 
 ## Current reader profile
+
+**Source locations.** The current compiler writes a zero count for the
+Locations vector. The checked execution reader requires this count to be zero
+and the image to end there. The record layout above describes a richer table
+that the standalone scanner can inspect. Writers targeting the current runtime
+must leave it empty. The `line`, `debug.info` and `debug.scope` instructions
+are separate from this table.
 
 The formal operation space includes operations not currently recognized by the
 standalone consumer. The generated [opcode index](reference.md#opcode-index)

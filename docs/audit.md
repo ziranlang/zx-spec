@@ -70,6 +70,48 @@ The generated exact source allows auditing the boundary; a passing fixture does
 not imply a predicate exists for every possible invalid image. Source-language
 semantics remain compatibility-module work, not invented neutral ZX semantics.
 
+## What a compatible runtime must demonstrate
+
+An independent implementation needs one answer to three different questions.
+
+| Question | Evidence to compare |
+| --- | --- |
+| Can I read this file? | Both readers agree on field boundaries, revision, supported operations, types and the exact end of the image. Report structural and semantic results separately. |
+| Can I run it here? | Resolve each applicable interface, operation, ABI and signature against this host before initialization. A declaration alone grants no permission. |
+| Will it behave the same? | Run the same saved bytes through each execution path. Compare values, initialization order, callbacks, exceptions, suspension and externally visible effects. |
+
+For example, put a rarely called function beside an initializer. Record when
+verification completes, the initializer runs and the function first runs.
+A runtime may build its internal representation of that function on first use.
+All required checks must finish before the first guest effect. Reusing a
+previous check requires the same immutable bytes and verification rules.
+Resolve current host bindings separately on each launch.
+
+For the language boundary, compare the same typed operation from two source
+languages. A plain `i32` addition has one result in ZX01. Any conversion of
+strings or invocation of user-defined operators belongs in the chosen
+compatibility module. Verify the linked executable as well as the source.
+
+These are criteria for demonstrating compatibility. The standalone scanner
+does not run these scenarios.
+
+## Decisions before a permanent standard
+
+Two readers can agree on every byte and still give different answers. These
+examples show where the execution rules need a precise answer and a shared
+test before an independent implementation can rely on them.
+
+| Example | What needs a decision? |
+| --- | --- |
+| A program copies three bytes of a four-byte dynamic value. | Does the destination carry a reference? Define partial copies, overlapping ranges and writes that leave the same bytes behind. |
+| A program converts a floating-point NaN to a different width. | Which bits survive? Specify the result separately from reinterpreting bits without conversion. |
+| A program resizes an allocation to zero bytes. | Define the result and the lifetime of the old address. Also define the outcome of access outside a live allocation. |
+| A program moves text between internal code units and UTF-8. | Define the treatment of malformed input and unpaired surrogates. Keep raw byte copies distinct from text conversion. |
+
+These questions do not introduce new encodings. Keep proposed answers separate
+from the [current rules](image.md#core-operations) until they have been agreed
+and tested on the same files across implementations.
+
 ## Repeatable evidence
 
 Run the [standalone contract](integration.md#reproduce-and-verify). The full

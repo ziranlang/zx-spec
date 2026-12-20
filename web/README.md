@@ -32,7 +32,14 @@ and dark modes. It checks local assets/anchors, page overflow, byte stepping,
 opcode filtering, keyboard navigation, dialog focus and all three PDF previews.
 The standalone preview contains no SDK appendix or SDK compiler output.
 
-Choose **A5 booklet on A4** for the complete booklet or three separate PDFs.
+The six tabs share their text with the PDF editions. Open `#compare` and select
+a machine to see its worked example beside ZX01. The print icon selects the
+current tab or that individual comparison. Choose **Complete specification**
+in **Content** to include every chapter. A4, A5 and folded booklets use the
+same source. Each one-to-one comparison fits on a single A5 page.
+
+Choose **A5 booklet on A4** for a folded copy. Booklets with more than one
+sheet also offer three separate PDFs.
 **Cover** contains both sides of the outer sheet, so you can use different paper.
 **Fronts** and **Backs** contain the inside sheets in matching order. Pair page 1
 of each file, then page 2, and continue toward the centre. Test the first pair

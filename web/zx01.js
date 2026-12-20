@@ -242,10 +242,16 @@
   const fields = [...lab.querySelectorAll("li")];
   const panel = lab.querySelector(".zx-step");
   const [back, next] = panel.querySelectorAll("button");
+  const map = document.querySelector(".zx-map");
+  const stripes = [...map.querySelectorAll("[data-offset]")];
   let current = 0;
   function select(index) {
     current = index;
     const item = fields[index];
+    map.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    map.querySelector(".is-selected")?.classList.remove("is-selected");
+    stripes[index].classList.add("is-selected");
+    stripes[index].closest("a").setAttribute("aria-current", "location");
     for (const field of fields) {
       field.querySelector("a").tabIndex = field === item ? 0 : -1;
       field.querySelector("a").removeAttribute("aria-current");
@@ -288,6 +294,24 @@
       fields[current].querySelector("a").focus({ preventScroll: true });
     }
   }
+  // Keep the map and explanation together when exploring a group, including
+  // repeated activation of the current hash. Modified clicks remain real links.
+  map.addEventListener("click", (event) => {
+    const group = event.target.closest("a");
+    if (!group || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const stripe = event.target.closest("[data-offset]") || group.querySelector("[data-offset]");
+    move(stripes.indexOf(stripe), false);
+  });
+  map.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const positions = { ArrowLeft: current - 1, ArrowRight: current + 1,
+      Home: 0, End: fields.length - 1 };
+    if (!Object.hasOwn(positions, event.key)) return;
+    event.preventDefault();
+    move(positions[event.key], false);
+    map.querySelector("[aria-current]").focus({ preventScroll: true });
+  });
   back.onclick = () => move(current - 1, false);
   next.onclick = () => move(current + 1, false);
   fields.forEach((field, index) => {
@@ -345,11 +369,78 @@
       index.open = false;
     }
   });
+  // The ordinary fragment links and chapter titles also work in exported HTML.
+  const route = document.querySelector(".zx-route");
+  const tabs = [...route.querySelectorAll("a")];
+  const panels = tabs.map(tab => document.getElementById(tab.getAttribute("aria-controls")));
+  route.setAttribute("role", "tablist");
+  tabs.forEach((tab, i) => {
+    tab.setAttribute("role", "tab");
+    panels[i].setAttribute("role", "tabpanel");
+    panels[i].tabIndex = 0;
+    tab.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const next = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1};
+      if (event.key === " ") {
+        event.preventDefault();
+        tab.click();
+      } else if (Object.hasOwn(next, event.key)) {
+        event.preventDefault();
+        const other = tabs[(next[event.key] + tabs.length) % tabs.length];
+        other.focus({preventScroll: true});
+        other.click();
+      }
+    });
+  });
+
+  // Keep the two long technical chapters scannable. The print source stays expanded.
+  for (const book of document.querySelectorAll("#image, #reference, #audit, #integration")) {
+    for (const heading of book.querySelectorAll(":scope > h3")) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      details.className = "zx-topic";
+      heading.before(details);
+      details.append(summary);
+      summary.append(heading);
+      while (details.nextSibling && details.nextSibling.nodeName !== "H3") {
+        details.append(details.nextSibling);
+      }
+    }
+  }
+  const peerLinks = [...document.querySelectorAll(".zx-comparison a")];
+  const peers = peerLinks.map(link => {
+    const heading = document.getElementById(link.hash.slice(1));
+    const section = document.createElement("section");
+    section.className = "zx-match";
+    section.setAttribute("aria-labelledby", heading.id);
+    heading.before(section);
+    section.append(heading);
+    while (section.nextSibling && section.nextSibling.nodeName !== "H3") section.append(section.nextSibling);
+    const backLink = document.createElement("a");
+    backLink.href = "#compare";
+    backLink.className = "zx-compare-back";
+    backLink.textContent = "↑ All six machines";
+    section.append(backLink);
+    return section;
+  });
   function navigate() {
     const target = document.getElementById(location.hash.slice(1));
-    if (!target) {
-      return;
-    }
+    const active = target?.closest(".zx-panel") ?? (location.hash ? panels.find(panel => !panel.hidden) : panels[0]);
+    tabs.forEach((tab, i) => {
+      const selected = panels[i] === active;
+      panels[i].hidden = !selected;
+      tab.tabIndex = selected ? 0 : -1;
+      tab.setAttribute("aria-selected", String(selected));
+    });
+    const peer = target?.closest(".zx-match") ?? peers[1];
+    peers.forEach((section, i) => {
+      section.hidden = section !== peer;
+      if (section === peer) peerLinks[i].setAttribute("aria-current", "location");
+      else peerLinks[i].removeAttribute("aria-current");
+    });
+    if (!target) return;
+    const topic = target.closest(".zx-topic");
+    if (topic) topic.open = true;
     if (fields.includes(target)) {
       select(fields.indexOf(target));
       target.querySelector("a").focus({ preventScroll: true });
@@ -358,8 +449,23 @@
       query.value = "";
       query.dispatchEvent(new Event("input"));
       target.scrollIntoView({ block: "center" });
+    } else if (target.closest(".zx-panel")) {
+      if (tabs.some(tab => tab.hash === location.hash)) {
+        window.scrollTo(0, 0);
+      } else {
+        target.scrollIntoView({block: "start"});
+      }
     }
   }
+  document.addEventListener("click", event => {
+    const anchor = event.target.closest('a[href^="#"]');
+    if (anchor && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+        !event.altKey && anchor.hash === location.hash) {
+      event.preventDefault();
+      navigate();
+    }
+  });
   window.addEventListener("hashchange", navigate);
   window.addEventListener("load", navigate);
+  navigate();
 })();

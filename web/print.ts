@@ -1,5 +1,6 @@
 // Preview images are rasterized from the very PDFs linked for print and download.
 const dialog = document.querySelector<HTMLDialogElement>("#zx-print-dialog")!;
+const editions = dialog.querySelector<HTMLSelectElement>("#zx-edition")!;
 const preview = dialog.querySelector("img")!;
 const link = dialog.querySelector<HTMLAnchorElement>(".zx-controls a")!;
 const parts = dialog.querySelector<HTMLElement>("#zx-booklet-parts")!;
@@ -10,11 +11,17 @@ let index = 1;
 function updatePreview() {
   const choice = dialog.querySelector<HTMLInputElement>("input:checked")!;
   const booklet = choice.value === "booklet";
-  const count = Number(choice.dataset.pages);
-  parts.hidden = !booklet;
-  link.href = `zx01-${choice.value}.pdf`;
+  const edition = JSON.parse(editions.selectedOptions[0].dataset.edition!);
+  const count = edition.pages[choice.value];
+  parts.hidden = !booklet || edition.map.sheets === 1;
+  link.href = `${edition.path}zx01-${choice.value}.pdf`;
+  const files = ["cover", "fronts", "backs"];
+  parts.querySelectorAll<HTMLAnchorElement>("a").forEach((item, i) => {
+    if (parts.hidden) item.removeAttribute("href");
+    else item.href = `${edition.path}zx01-booklet-${files[i]}.pdf`;
+  });
   link.textContent = booklet ? "Save full PDF" : "Save PDF";
-  preview.src = `assets/zx-spec/${choice.value}-${index}.jpg`;
+  preview.src = `${edition.previews}${choice.value}-${index}.jpg`;
   preview.alt = booklet ? `Printed side ${index}` : `Page ${index}`;
   dialog.querySelector("output")!.textContent = `${preview.alt} of ${count}`;
   dialog.querySelector("#zx-hint")!.textContent = booklet
@@ -23,7 +30,7 @@ function updatePreview() {
       (choice.value === "a5" ? "A5" : "A4") +
       " paper and portrait orientation.";
   if (booklet) {
-    const map = JSON.parse(choice.dataset.map!);
+    const map = edition.map;
     const inside = map.sheets - 1;
     for (const caption of parts.querySelectorAll("a:not(:first-child) small")) {
       caption.textContent = `${inside} inside ${inside === 1 ? "sheet" : "sheets"}`;
@@ -43,6 +50,11 @@ function updatePreview() {
 }
 
 document.querySelector<HTMLButtonElement>("#zx-print")!.onclick = () => {
+  const active = document.querySelector<HTMLElement>('.zx-route [aria-selected="true"]')!;
+  const hash = location.hash.slice(1);
+  const pair = [...editions.options].find(o => o.value === hash && hash.startsWith("compare-"));
+  editions.value = pair?.value ?? active.id.slice(4);
+  index = 1;
   updatePreview();
   dialog.showModal();
   dialog.querySelector<HTMLInputElement>("input:checked")!.focus();

@@ -3,10 +3,10 @@ import argparse
 import json
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
+from editions import chapters, existing, print_dialog, print_documents, render, screen
 from reader import DOCS, REPO, SOURCE, WEB, Reader, digest, revision
 
 TITLE = 'ZX01 specification'
@@ -36,12 +36,8 @@ HEADER = '''<!doctype html>
   /></marker></defs></svg>
 <main id="main" class="zx01">
   <div class="zx01-intro">
-    {dialog}<h1>{title}</h1>
-    <p>A <code>.zx</code> file stores instructions and the data they use.
-    Follow a 132-byte library from its first four letters to its only instruction.</p>
-    <nav class="zx-route" aria-label="Explore ZX"><a href="#walk">Byte explorer</a>
-    <a href="#guide">Guide</a><a href="#image">Format rules</a>
-    <a href="#reference">Reference</a>{extra_link}</nav>
+    <h1>{title}</h1>
+    <p>Explore a <code>.zx</code> file, compare machines or look up the rules.</p>
   </div>
 '''
 
@@ -109,35 +105,6 @@ svg { max-width: 100%; height: auto; }
 '''
 
 
-FORMATS = ('specification', 'a5', 'booklet')
-PARTS = ('booklet-cover', 'booklet-fronts', 'booklet-backs')
-
-
-def render(directory, module):
-    subprocess.run(['node', WEB / 'pdf.cjs', directory], check=True)
-    subprocess.run([sys.executable, module / 'tools/booklet.py', directory / 'zx01-a5.pdf',
-                    directory / 'zx01-booklet.pdf', '--parts', '--map', directory / 'map.json'], check=True)
-    mapping = json.loads((directory / 'map.json').read_text())
-    artifacts = {'assets/zx-spec/sheets.json': (directory / 'map.json').read_bytes()}
-    for name in FORMATS + PARTS:
-        pdf = directory / f'zx01-{name}.pdf'
-        artifacts[pdf.name] = pdf.read_bytes()
-        if name in PARTS:
-            continue  # The booklet preview already includes every side of these files.
-        subprocess.run(['pdftoppm', '-scale-to', '680', '-jpeg', '-jpegopt', 'quality=82',
-                        pdf, directory / name], check=True)
-        for image in directory.glob(f'{name}-*.jpg'):
-            number = int(image.stem.split('-')[-1])
-            artifacts[f'assets/zx-spec/{name}-{number}.jpg'] = image.read_bytes()
-    if counts(artifacts)['booklet'] != len(mapping['sides']) or counts(artifacts)['a5'] != mapping['pages']:
-        raise ValueError('Print module page map differs from rendered previews')
-    return artifacts
-
-
-def counts(artifacts):
-    return {name: sum(key.startswith(f'assets/zx-spec/{name}-') for key in artifacts) for name in FORMATS}
-
-
 def bundle():
     glue = subprocess.check_output(['node', '-e', '''const esbuild = require(require.resolve('esbuild', {paths:[require('node:path').dirname(process.argv[1])]}));
         process.stdout.write(esbuild.buildSync({entryPoints:[process.argv[1]],absWorkingDir:require('node:path').dirname(process.argv[1]),bundle:true,
@@ -168,9 +135,7 @@ def publish(output, module, head='', header='', appendix=None):
     if not head:
         head = '<style>' + (WEB / 'standalone.css').read_text() + '</style>'
 
-    def body(printing):
-        return reader.navigation(printing) + walk + ''.join(reader.books.values()) + extra(printing)
-
+    body = reader.navigation(False, bool(appendix)) + screen(chapters(reader, walk, extra(False)))
     tiles = ''.join(f'<span>{chr(byte)}<small>{byte:02x}</small></span>' for byte in vector[:4])
     title = f'''<article class="zx01-title-page">
       <p class="zx01-eyebrow">Ziran · portable image format</p>
@@ -180,18 +145,15 @@ def publish(output, module, head='', header='', appendix=None):
       <p>Read the letters above each pair of digits. Together they spell the name of the file format.</p>
       <p class="zx-credit">Illustrated guide and technical reference · {source}<br><code>{reader.commit}</code></p>
     </article>'''
-    printable = body(True).replace('href="assets/', 'href="https://ziran-lang.org/assets/')
-    document = PRINT_HEADER + title + printable + '</body></html>'
+    editions = dict(print_documents(chapters(reader, walk, extra(True)), reader.navigation(True),
+                                    title, PRINT_HEADER, source))
     # Chromium embeds timestamps. Bind every PDF and preview to reproducible inputs.
-    inputs = digest(document.encode() + outputs['assets/zx01.css'] + (WEB / 'pdf.cjs').read_bytes()
+    inputs = digest(json.dumps(editions, sort_keys=True).encode() + outputs['assets/zx01.css']
+                    + (WEB / 'pdf.cjs').read_bytes() + (WEB / 'editions.py').read_bytes()
                     + (args.print_module / 'tools/booklet.py').read_bytes()
                     + (args.print_module / 'booklet.ts').read_bytes())
     if args.check:
-        artifacts = {f'zx01-{name}.pdf': (output / f'zx01-{name}.pdf').read_bytes()
-                     for name in FORMATS + PARTS}
-        artifacts['assets/zx-spec/sheets.json'] = (output / 'assets/zx-spec/sheets.json').read_bytes()
-        for image in (output / 'assets/zx-spec').glob('*.jpg'):
-            artifacts[image.relative_to(output).as_posix()] = image.read_bytes()
+        artifacts = existing(output)
     else:
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -199,16 +161,10 @@ def publish(output, module, head='', header='', appendix=None):
                 path = directory / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
-            (directory / 'print.html').write_text(document)
-            artifacts = render(directory, args.print_module)
-    dialog = (WEB / 'print.html').read_text()
-    mapping = json.loads(artifacts['assets/zx-spec/sheets.json'])
-    dialog = dialog.replace('value="booklet"', f"value=\"booklet\" data-map='{json.dumps(mapping)}'")
-    for name, count in counts(artifacts).items():
-        dialog = dialog.replace(f'value="{name}"', f'value="{name}" data-pages="{count}"')
-    extra_link = '<a href="#layout">SDK examples</a>' if appendix else ''
-    page = (HEADER.format(title=TITLE, head=head, header=header, dialog=dialog,
-                          extra_link=extra_link) + body(False) + FOOTER.format(source=source))
+            artifacts = render(directory, args.print_module, editions)
+    dialog = print_dialog(editions, artifacts)
+    body = body.replace('<!-- print-control -->', dialog)
+    page = HEADER.format(title=TITLE, head=head, header=header) + body + FOOTER.format(source=source)
     ids = re.findall(r' id="([^"]+)"', page)
     missing = set(re.findall(r'href="#([^"]+)"', page)) - set(ids)
     if missing or len(ids) != len(set(ids)):
@@ -231,10 +187,12 @@ def publish(output, module, head='', header='', appendix=None):
             path = output / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
-        for path in (output / 'assets/zx-spec').glob('*.jpg'):
-            if path.relative_to(output).as_posix() not in artifacts and path.stem.split('-')[0] in FORMATS:
+        # Prune only obsolete generated pages, including one-sheet booklet parts.
+        for path in (output / 'assets/zx-spec').rglob('*'):
+            if (path.is_file() and path.relative_to(output).as_posix() not in artifacts
+                    and re.fullmatch(r'(?:(?:specification|a5|booklet)-[0-9]+[.]jpg|zx01-booklet-(?:fronts|backs)[.]pdf)', path.name)):
                 path.unlink()
-    print(f'ziran/zx-spec {reader.commit} · PDF pages {counts(artifacts)}')
+    print(f'ziran/zx-spec {reader.commit} · {len(editions)} editions · {len(artifacts)} print files')
 
 
 if __name__ == '__main__':

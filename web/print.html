@@ -5,9 +5,11 @@
 </button>
 <noscript><a href="zx01-specification.pdf">A4 PDF</a> · <a href="zx01-booklet.pdf">A5 booklet</a></noscript>
 <dialog aria-labelledby="zx-print-title" id="zx-print-dialog">
-  <form method="dialog"><h2 id="zx-print-title">Print the guide</h2><button aria-label="Close print settings">×</button></form>
+  <form method="dialog"><h2 id="zx-print-title">Print or save PDF</h2><button aria-label="Close print settings">×</button></form>
   <div class="zx-print-grid">
     <div>
+      <label for="zx-edition" class="zx-edition-label">Content</label>
+      <select id="zx-edition"><!-- editions --></select>
       <fieldset><legend>Choose a layout</legend>
         <label><input name="layout" type="radio" value="specification" checked> A4 pages</label>
         <label><input name="layout" type="radio" value="a5"> A5 pages</label>

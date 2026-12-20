@@ -18,6 +18,60 @@ REPO = 'https://git.waozi.xyz/ziran/zx-spec'
 
 
 
+# The same chapter groups drive navigation, deep links and the print menu.
+CHAPTERS = {
+    'walk': ('Explore', ['walk']),
+    'guide': ('Guide', ['guide']),
+    'compare': ('Compare', ['compare']),
+    'image': ('Rules', ['image']),
+    'reference': ('Reference', ['reference']),
+    'audit': ('Appendix', ['audit', 'integration', 'library-layout']),
+}
+
+
+def comparison_chart(table, block):
+    """Link each byte count to the corresponding worked example."""
+    rows = [(row.a, int(row.find_all('td')[1].text), row.find_all('td')[2].text)
+            for row in table.select('tbody tr')]
+    length = len(block[16:28])
+    if rows[0][1] != length or any(not 0 < n <= length for _, n, _ in rows):
+        raise ValueError('Comparison length does not fit the checked addition')
+    links = []
+    for anchor, n, note in rows:
+        cells = '<i></i>' * n
+        links.append(f'<a href="{escape(anchor["href"])}"><b>{escape(anchor.text)}</b>'
+                     f'<span class="zx-meter" aria-hidden="true">{cells}</span>'
+                     f'<strong>{n} {"byte" if n == 1 else "bytes"}</strong>'
+                     f'<span class="zx-inputs">{escape(note)}</span></a>')
+    figure = BeautifulSoup('<figure class="zx-comparison"><figcaption>One square per byte of the add instruction'
+                           '<span class="zx-pick"> · Choose a machine to compare</span></figcaption>'
+                           + ''.join(links) + '</figure>', 'html.parser')
+    return figure, {anchor.text: n for anchor, n, _ in rows}
+
+
+def pair_diagram(table, sizes):
+    """Keep the input and destination model of each machine visible side by side."""
+    lanes = []
+    for row in table.select('tbody tr'):
+        name, inputs, operation, output = (cell.get_text(strip=True) for cell in row.select('td'))
+        size = sizes[name]
+        labels = {'ZX01': ('v0', 'v1', 'v2'), 'Dis': ('slot 1', 'slot 2', 'slot 3'),
+                  'Lua 5.4': ('B', 'C', 'A')}.get(name)
+        if labels:
+            values = [f'<span><small>{label}</small><b>{value}</b></span>'
+                      for label, value in zip(labels, (2, 3, 5))]
+            left, right = ''.join(values[:2]), values[2]
+        else:
+            left = '<span class="zx-stack"><b>3</b><b>2</b></span>'
+            right = '<span class="zx-stack"><b>5</b></span>'
+        label = escape(f'{name} reads {inputs}, applies {operation} and writes 5 to {output}.')
+        lanes.append(f'<div class="zx-lane"><strong>{escape(name)}<small>{size} '
+                     f'{"byte" if size == 1 else "bytes"}</small></strong>'
+                     f'<div class="zx-sum" role="img" aria-label="{label}"><div>{left}</div>'
+                     f'<code>{escape(operation)}</code><div>{right}</div></div></div>')
+    return BeautifulSoup('<figure class="zx-pair">' + ''.join(lanes) + '</figure>', 'html.parser')
+
+
 # Reflow the guide figures as linked text in the reader and its PDFs.
 FIGURES = {
     'journey': ("What to check before loading", [
@@ -39,6 +93,35 @@ FIGURES = {
         (76, "Functions", "One block with one instruction"), (112, "Resources", "None"),
         (116, "Entry", "Root module 0, no program or view"), (128, "Locations", "None")]),
 }
+
+
+# These are teaching groups in the example, not new sections of the wire format.
+# Each stripe is one checked word. The anchors come from the file layout above.
+FILE_GROUPS = (
+    ('Header', 'Header', 'How does the reader recognize this file?'),
+    ('Text', 'Tables', 'Where are the names and function types?'),
+    ('Modules', 'Module', 'Which function runs first?'),
+    ('Functions', 'Code', 'What does the function do?'),
+    ('Resources', 'End', 'Where does execution start?'),
+)
+
+
+def file_map(fields, size):
+    layout = {name: offset for offset, name, _ in FIGURES['layout'][1]}
+    starts = [layout[name] for name, _, _ in FILE_GROUPS] + [size]
+    if [f['offset'] for f in fields] != list(range(0, size, 4)) or size % 4:
+        raise ValueError('The illustrated file map requires four-byte fields')
+    groups = []
+    for i, (_, label, question) in enumerate(FILE_GROUPS):
+        first, end = starts[i:i + 2]
+        if first >= end or first % 4 or end % 4:
+            raise ValueError('The illustrated group does not cover whole words')
+        stripes = ''.join(f'<i data-offset="{n}"></i>' for n in range(first, end, 4))
+        groups.append(f'<a href="#byte-{first}" style="--words:{(end-first)//4}" '
+                      f'aria-label="{label}, bytes {first} to {end-1}. {question}" title="{question}">'
+                      f'<span>{label}</span><span class="zx-stripes" aria-hidden="true">{stripes}</span>'
+                      f'<small>{first}–{end-1}</small></a>')
+    return '<nav class="zx-map" aria-label="File map in byte order">' + ''.join(groups) + '</nav>'
 
 
 def figure(name, vector):
@@ -89,7 +172,7 @@ class Reader:
         self.books = {}
         self.contents = [(1, 'walk', 'Inside library.zx'), (2, 'execution', 'How the library loads')]
         self.documents = {Path(name).stem: SOURCE / name for name in self.contract['documents'].values()}
-        for book in dict.fromkeys(['guide', 'image', 'reference', *self.documents]):
+        for book in self.documents:
             self.books[book] = self.render(book)
 
     def link(self, book, href):
@@ -135,8 +218,23 @@ class Reader:
             anchor = doc.new_tag('a', href='#' + heading['id'], attrs={'aria-label': f'Link to {title}'})
             anchor.string = '#'
             heading.append(anchor)
+        sizes = {}
         for table in doc.select('table'):
             headers = [cell.get_text(strip=True) for cell in table.select('thead th')]
+            if book == 'compare':
+                if headers == ['Machine', 'Add bytes', 'Where are the numbers?']:
+                    block = (SOURCE / self.contract['examples']['add_block']).read_bytes()
+                    chart, sizes = comparison_chart(table, block)
+                    table.replace_with(chart)
+                    continue
+                if headers == ['Header', 'First input', 'Second input']:
+                    raw = bytes.fromhex(' '.join(c.text for c in table.select('tbody td')))
+                    if raw != (SOURCE / self.contract['examples']['add_block']).read_bytes()[16:28]:
+                        raise ValueError('Comparison differs from checked add instruction')
+                    table['class'] = 'zx-encoding'
+                elif headers == ['Machine', 'Read', 'Do', 'Write']:
+                    table.replace_with(pair_diagram(table, sizes))
+                    continue
             if book in ('guide', 'library-layout') and headers[0] == 'Offset':
                 table['class'] = 'zx-offsets'
                 for cell in table.select('tbody tr td:first-child'):
@@ -163,15 +261,23 @@ class Reader:
             raise ValueError('Expected one opcode table in the public reference')
         return f'<article class="zx-book" id="{book}">{doc}</article>'
 
-    def navigation(self, printing):
+    def navigation(self, printing, appendix=False):
         links = ''.join(f'<a class="level-{level}" href="#{key}">{escape(title)}</a>'
                         for level, key, title in self.contents if not printing or level <= 2)
         if printing:
             return f'<nav class="zx-contents">{links}</nav>'
-        return ('<details class="zx-index"><summary>Contents and search</summary>'
+        examples = '<a href="#layout">SDK examples</a>' if appendix else ''
+        tabs = ''.join(f'<a id="tab-{key}" href="#{key}" aria-controls="panel-{key}">{title}</a>'
+                       for key, (title, _) in CHAPTERS.items())
+        return ('<div class="zx-tools"><nav class="zx-route" aria-label="Specification tabs">'
+                + tabs + '</nav>'
+                '<details class="zx-index"><summary aria-label="Contents and search">'
+                '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" '
+                'fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'
+                '<span>Contents and search</span></summary>'
                 '<input type="search" aria-label="Search the specification" placeholder="Try padding or signature">'
                 '<p role="status"></p><nav class="zx-contents" aria-label="Specification sections">'
-                + links + '</nav></details>')
+                + examples + links + '</nav></details><!-- print-control --></div>')
 
     def walkthrough(self, vector):
         paths = self.contract['examples']
@@ -193,17 +299,16 @@ class Reader:
             start = end
         if start != len(library):
             raise ValueError('The public walkthrough omits bytes')
-        return f'''<div id="walk"><h2>Inside library.zx</h2>
-          <p>Each pair of hex digits is one byte. Four bytes make a word. Offsets start at zero.
-          <span class="zx-interactive">Select a word or use the arrow keys.</span></p>
-          <nav class="zx-stops" aria-label="Key offsets in file order">
-          <a href="#byte-0">Header</a><a href="#byte-24">Name</a><a href="#byte-60">Initializer</a>
-          <a href="#byte-108">Return</a><a href="#byte-116">Entry</a><a href="#execution">Execution ↓</a></nav>
+        return f'''<div id="walk"><div class="zx-file-title"><h2>Inside library.zx</h2>
+          <span>{len(library)} bytes · {len(items)} words</span></div>
+          {file_map(layout['fields'], len(library))}
+          <p class="zx-map-note">Each stripe holds four bytes. Choose a stripe or use the left and right arrows.</p>
+          <p class="zx-paper-note">Read from byte zero. Each pair of hex digits is one byte. Four bytes make a word.</p>
           <div class="zx-lab"><ol>{''.join(items)}</ol>
           <div class="zx-step" hidden><div aria-live="polite" aria-atomic="true">
           <small></small><h3></h3><div class="zx-digits"></div><small class="zx-key"></small><p></p></div>
           <div class="zx-controls"><button type="button">← Back</button><button type="button">Next →</button></div>
-          <a href="#image-encoding">Encoding rules</a> · <a href="#opcode-82">Return (82)</a></div></div>
+          <a href="#execution">Follow execution ↓</a> · <a href="#image-encoding">Encoding rules</a></div></div>
           <div id="execution"><h3>What happens when the library loads?</h3>
           <p>The checker reads the whole file and stops. A runtime that initializes the library
           follows these references. Each reference selects an item in a table. Item zero is the first one.</p>

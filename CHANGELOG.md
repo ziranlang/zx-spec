@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Split the reader into six keyboard-accessible tabs. Print a selected tab,
+  a single comparison or the complete specification on A4, A5 or folded sheets.
+
 - Compare the same addition across ZX01, Dis, Uxn, WebAssembly, the JVM and
   Lua 5.4 in the guide and printable editions. Group the library’s 33 words
   into a linked file map that works with touch and keyboard navigation.

@@ -80,7 +80,8 @@ const url = pathToFileURL(
 
         await page.locator("#zx-print").press("Enter");
         const dialog = page.locator("#zx-print-dialog");
-        const waitForPreview = () => dialog.locator("img").evaluate(img => img.decode());
+        const waitForPreview = () =>
+          dialog.locator("img").evaluate((img) => img.decode());
         assert(await dialog.isVisible());
         await waitForPreview();
         assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
@@ -106,7 +107,10 @@ const url = pathToFileURL(
               `zx01-${name}.pdf`
             )
           );
-          assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), name === "booklet");
+          assert.equal(
+            await dialog.locator("#zx-booklet-parts").isVisible(),
+            name === "booklet"
+          );
           assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
           await dialog.locator(".zx-preview button").last().press("Enter");
           await waitForPreview();
@@ -119,12 +123,16 @@ const url = pathToFileURL(
 
         const parts = dialog.locator("#zx-booklet-parts a[download]");
         assert.equal(await parts.count(), 3);
-        const sheetMap = JSON.parse(await editions.locator("option:checked").getAttribute("data-edition")).map;
+        const sheetMap = JSON.parse(
+          await editions.locator("option:checked").getAttribute("data-edition")
+        ).map;
         for (const [i, name] of ["cover", "fronts", "backs"].entries()) {
           const link = parts.nth(i);
           assert.equal(await link.getAttribute("href"), `zx01-booklet-${name}.pdf`);
-          assert.equal(await link.locator("small").innerText(),
-            i === 0 ? "Both sides" : `${sheetMap.sheets - 1} inside sheets`);
+          assert.equal(
+            await link.locator("small").innerText(),
+            i === 0 ? "Both sides" : `${sheetMap.sheets - 1} inside sheets`
+          );
           const file = fileURLToPath(await link.evaluate((a) => a.href));
           assert.equal(fs.readFileSync(file).subarray(0, 5).toString(), "%PDF-");
         }
@@ -141,18 +149,27 @@ const url = pathToFileURL(
         for (const id of ["walk", "guide", "compare", "image", "reference", "audit"]) {
           await page.locator(`#tab-${id}`).click();
           await page.waitForSelector(`#panel-${id}:visible`);
-          assert.equal(await page.locator('.zx-panel:visible').count(), 1);
-          assert.equal(await page.locator('.zx-route [aria-selected=true]').getAttribute("id"), `tab-${id}`);
-          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          assert.equal(await page.locator(".zx-panel:visible").count(), 1);
+          assert.equal(
+            await page.locator(".zx-route [aria-selected=true]").getAttribute("id"),
+            `tab-${id}`
+          );
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          );
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), id);
           await waitForPreview();
           for (const name of ["specification", "a5", "booklet"]) {
             await dialog.locator(`input[value=${name}]`).check();
             await waitForPreview();
-            assert.equal(await dialog.locator(".zx-controls a").getAttribute("href"),
-              `assets/zx-spec/print/${id}/zx01-${name}.pdf`);
-            assert(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1));
+            assert.equal(
+              await dialog.locator(".zx-controls a").getAttribute("href"),
+              `assets/zx-spec/print/${id}/zx01-${name}.pdf`
+            );
+            assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
           }
           await page.keyboard.press("Escape");
         }
@@ -162,92 +179,154 @@ const url = pathToFileURL(
         await page.waitForSelector("#panel-guide:visible");
         await page.locator("#tab-compare").click();
         const chart = page.locator(".zx-comparison a");
-        await chart.first().waitFor({state: "visible"});
-        assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
-          [4, 5, 1, 1, 1, 4]);
+        await chart.first().waitFor({ state: "visible" });
+        assert.deepEqual(
+          await chart.evaluateAll((rows) =>
+            rows.map((row) => row.querySelectorAll("i").length)
+          ),
+          [4, 5, 1, 1, 1, 4]
+        );
         const choose = page.locator("#compare .zx-choices").first().locator("button");
         await choose.last().press("Enter");
-        assert.deepEqual(await chart.evaluateAll(rows => rows.map(row => row.querySelectorAll('i').length)),
-          [8, 10, 3, 6, 3, 16]);
+        assert.deepEqual(
+          await chart.evaluateAll((rows) =>
+            rows.map((row) => row.querySelectorAll("i").length)
+          ),
+          [8, 10, 3, 6, 3, 16]
+        );
         assert.equal(await choose.last().getAttribute("aria-pressed"), "true");
         await choose.first().click();
-        const packing = page.locator('.zx-packing');
-        const input = packing.locator('select');
-        const strips = packing.locator('.zx-blocks');
-        assert(await input.evaluate(select => {
-          const context = document.createElement('canvas').getContext('2d');
-          const style = getComputedStyle(select);
-          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-          const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20;
-          return Array.from(select.options).every(option => context.measureText(option.text).width <= room);
-        }), 'Every input pair and its latest value must be readable');
-        const encodings = ['0c820100', '0c820100', '0c92e7030000', '0ca200000100ffff0000'];
+        const packing = page.locator(".zx-packing");
+        const input = packing.locator("select");
+        const strips = packing.locator(".zx-blocks");
+        assert(
+          await input.evaluate((select) => {
+            const context = document.createElement("canvas").getContext("2d");
+            const style = getComputedStyle(select);
+            context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const room =
+              select.clientWidth -
+              parseFloat(style.paddingLeft) -
+              parseFloat(style.paddingRight) -
+              20;
+            return Array.from(select.options).every(
+              (option) => context.measureText(option.text).width <= room
+            );
+          }),
+          "Every input pair and its latest value must be readable"
+        );
+        const encodings = [
+          "0c820100",
+          "0c820100",
+          "0c92e7030000",
+          "0ca200000100ffff0000"
+        ];
         for (const [index, hex] of encodings.entries()) {
-          await input.selectOption({index});
+          await input.selectOption({ index });
           assert.equal(await strips.count(), 1);
           assert.equal(await strips.textContent(), hex);
-          assert.equal(await strips.locator('code').count(), hex.length / 2);
-          assert(await packing.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+          assert.equal(await strips.locator("code").count(), hex.length / 2);
+          assert(await packing.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
         }
-        const cost = page.locator('#compare .zx-cost');
-        await cost.waitFor({state: 'visible'});
-        assert.deepEqual(await cost.locator('tbody tr').evaluateAll(rows =>
-          rows.map(row => Array.from(row.cells, cell => cell.textContent.trim()))), [
-          ['ZX01', '0', '4', '3', '7'], ['Wasm', '4', '1', '1', '6'], ['JVM', '2', '1', '1', '4']
-        ]);
-        assert(await cost.evaluate(table => table.scrollWidth <= table.parentElement.clientWidth + 1));
+        const cost = page.locator("#compare .zx-cost");
+        await cost.waitFor({ state: "visible" });
+        assert.deepEqual(
+          await cost
+            .locator("tbody tr")
+            .evaluateAll((rows) =>
+              rows.map((row) =>
+                Array.from(row.cells, (cell) => cell.textContent.trim())
+              )
+            ),
+          [
+            ["ZX01", "0", "4", "3", "7"],
+            ["Wasm", "4", "1", "1", "6"],
+            ["JVM", "2", "1", "1", "4"]
+          ]
+        );
+        assert(
+          await cost.evaluate(
+            (table) => table.scrollWidth <= table.parentElement.clientWidth + 1
+          )
+        );
         for (const row of (await chart.all()).slice(1)) {
-          const key = (await row.getAttribute('href')).slice(1);
+          const key = (await row.getAttribute("href")).slice(1);
           await row.click();
           await page.waitForSelector(`#${key}:visible`);
-          assert.equal(await page.locator('.zx-match:visible').count(), 1);
-          assert.equal(await page.locator('.zx-match:visible .zx-lane').count(), 2);
-          assert(await page.locator('.zx-match:visible .zx-lane').evaluateAll(nodes =>
-            nodes.every(node => node.scrollWidth <= node.clientWidth + 1)));
-          assert(await page.locator('#zx-print').evaluate(button => {
-            const rect = button.getBoundingClientRect();
-            return rect.top >= -1 && rect.bottom <= innerHeight;
-          }));
+          assert.equal(await page.locator(".zx-match:visible").count(), 1);
+          assert.equal(await page.locator(".zx-match:visible .zx-lane").count(), 2);
+          assert(
+            await page
+              .locator(".zx-match:visible .zx-lane")
+              .evaluateAll((nodes) =>
+                nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)
+              )
+          );
+          assert(
+            await page.locator("#zx-print").evaluate((button) => {
+              const rect = button.getBoundingClientRect();
+              return rect.top >= -1 && rect.bottom <= innerHeight;
+            })
+          );
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), key);
           assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), false);
           await waitForPreview();
-          assert.equal(await dialog.locator(".zx-controls a").getAttribute("href"),
-            `assets/zx-spec/print/${key}/zx01-booklet.pdf`);
+          assert.equal(
+            await dialog.locator(".zx-controls a").getAttribute("href"),
+            `assets/zx-spec/print/${key}/zx01-booklet.pdf`
+          );
           await page.keyboard.press("Escape");
         }
         await page.goBack();
-        await page.waitForSelector('#compare-zx01-and-the-jvm:visible');
+        await page.waitForSelector("#compare-zx01-and-the-jvm:visible");
         await page.goto(url + "#compare-zx01-and-uxn");
         await page.reload();
-        await page.waitForSelector('#compare-zx01-and-uxn:visible');
+        await page.waitForSelector("#compare-zx01-and-uxn:visible");
         const studies = page.locator(".zx-study-links a");
         await studies.nth(1).click();
         const storage = page.locator(".zx-storage-chart");
-        await storage.waitFor({state: "visible"});
+        await storage.waitFor({ state: "visible" });
         const sizes = storage.locator(".zx-size-row b");
-        assert.deepEqual(await sizes.allTextContents(), ["9,571,628", "6,750,680", "6,784,760", "5,809,428", "5,745,876"]);
-        await storage.locator("button").last().press("Enter");
-        assert.deepEqual(await sizes.allTextContents(), ["2,308,984", "2,137,204", "2,144,167", "2,093,450", "1,953,064"]);
+        assert.deepEqual(await sizes.allTextContents(), ["5,112,416", "1,824,848"]);
+        assert.doesNotMatch(
+          await storage.textContent(),
+          /Previous layout|Design study|Baseline|% (?:larger|smaller)/
+        );
         for (const option of await storage.locator("option").all()) {
           await storage.locator("select").selectOption(await option.textContent());
-          assert.equal(await sizes.count(), 5);
-          assert(await storage.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+          assert.equal(await sizes.count(), 2);
+          assert(await storage.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
         }
         await storage.locator("select").selectOption("Library");
-        assert.deepEqual(await sizes.allTextContents(), ["52", "54", "54", "54", "54"]);
-        assert.match(await storage.locator(".zx-size-row small").last().textContent(), /3.85% larger/);
+        assert.deepEqual(await sizes.allTextContents(), ["136", "56"]);
+        assert.equal(
+          await storage.locator(".zx-size-row small").last().textContent(),
+          "gzip level 9"
+        );
         const measurements = page.locator(".zx-all-sizes summary");
-        assert(await measurements.evaluate(bar =>
-          bar.clientHeight >= 48 && parseFloat(getComputedStyle(bar).paddingLeft) >= 16 &&
-          getComputedStyle(bar, '::after').content !== 'none'));
+        assert(
+          await measurements.evaluate(
+            (bar) =>
+              bar.clientHeight >= 48 &&
+              parseFloat(getComputedStyle(bar).paddingLeft) >= 16 &&
+              getComputedStyle(bar, "::after").content !== "none"
+          )
+        );
         await measurements.click();
         assert.equal(await page.locator(".zx-storage:visible").count(), 2);
-        for (const [i, key] of [[1, "compare-real-apps"], [2, "compare-what-to-simplify-first"]]) {
+        for (const [i, key] of [
+          [1, "compare-real-apps"],
+          [2, "compare-what-to-simplify-first"]
+        ]) {
           await studies.nth(i).click();
           await page.waitForSelector(`#${key}:visible`);
           assert.equal(await page.locator(".zx-study:visible").count(), 1);
-          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          );
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), key);
           await waitForPreview();
@@ -259,22 +338,31 @@ const url = pathToFileURL(
         assert.equal(await editions.inputValue(), "compare-zx01-and-webassembly");
         await waitForPreview();
         await page.keyboard.press("Escape");
-        await page.locator('#tab-walk').click();
-        await page.waitForSelector('#panel-walk:visible');
+        await page.locator("#tab-walk").click();
+        await page.waitForSelector("#panel-walk:visible");
         const map = page.locator(".zx-map");
         const selected = map.locator(".is-selected");
         const stripes = map.locator("[data-offset]");
         assert.deepEqual(
-          await stripes.evaluateAll((cells) => cells.map((cell) => Number(cell.dataset.offset))),
+          await stripes.evaluateAll((cells) =>
+            cells.map((cell) => Number(cell.dataset.offset))
+          ),
           Array.from({ length: state.count }, (_, i) => 4 * i)
         );
         assert.equal(await selected.getAttribute("data-offset"), "0");
-        assert(await map.locator("a > span, a > small").evaluateAll((labels) =>
-          labels.every((node) => node.scrollWidth <= node.clientWidth + 1)
-        ));
-        assert.equal(await stripes.evaluateAll((nodes) =>
-          new Set(nodes.map((el) => el.getBoundingClientRect().top)).size
-        ), 1);
+        assert(
+          await map
+            .locator("a > span, a > small")
+            .evaluateAll((labels) =>
+              labels.every((node) => node.scrollWidth <= node.clientWidth + 1)
+            )
+        );
+        assert.equal(
+          await stripes.evaluateAll(
+            (nodes) => new Set(nodes.map((el) => el.getBoundingClientRect().top)).size
+          ),
+          1
+        );
         await map.locator('[href="#byte-76"]').press("Enter");
         assert.equal(await selected.getAttribute("data-offset"), "76");
         await page.keyboard.press("ArrowLeft");
@@ -283,7 +371,10 @@ const url = pathToFileURL(
         await map.locator('[data-offset="112"]').click();
         assert.equal(await selected.getAttribute("data-offset"), "112");
         assert.match(await page.locator(".zx-step p").textContent(), /82/);
-        assert.equal(await map.locator("[aria-current]").getAttribute("href"), "#byte-76");
+        assert.equal(
+          await map.locator("[aria-current]").getAttribute("href"),
+          "#byte-76"
+        );
         await map.locator('[href="#byte-0"]').press("Enter");
         await page.locator("#byte-0 a").focus();
         await page.keyboard.press("ArrowRight");
@@ -317,51 +408,77 @@ const url = pathToFileURL(
           await link.click();
           await page.waitForSelector(`${href} a[aria-current=step]:focus`);
         }
-        await page.locator('#tab-guide').click();
-        await page.waitForSelector('#panel-guide:visible');
-        const instruction = await page.locator(".zx-instruction code").allTextContents();
+        await page.locator("#tab-guide").click();
+        await page.waitForSelector("#panel-guide:visible");
+        const instruction = await page
+          .locator(".zx-instruction code")
+          .allTextContents();
         assert.equal(instruction.join(" "), "52 00 00 00");
-        assert(await page.locator(".zx-figure, .zx-lab li small").evaluateAll(
-          (nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)
-        ));
+        assert(
+          await page
+            .locator(".zx-figure, .zx-lab li small")
+            .evaluateAll((nodes) =>
+              nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)
+            )
+        );
         await page.locator(".zx-index summary").press("Enter");
         await page.locator(".zx-index input").fill("padding");
         await page.locator('.zx-index a[href="#image-encoding"]').click();
         assert(page.url().endsWith("#image-encoding"));
-        await page.waitForSelector('#image-encoding:visible');
-        const encoding = page.locator('.zx-topic:has(#image-encoding)');
-        const summary = encoding.locator('summary');
-        assert(await encoding.evaluate(topic => topic.open));
+        await page.waitForSelector("#image-encoding:visible");
+        const encoding = page.locator(".zx-topic:has(#image-encoding)");
+        const summary = encoding.locator("summary");
+        assert(await encoding.evaluate((topic) => topic.open));
         await page.waitForFunction(() => {
-          const top = document.querySelector('#image-encoding').closest('summary').getBoundingClientRect().top;
-          const bottom = document.querySelector('.zx-tools').getBoundingClientRect().bottom;
+          const top = document
+            .querySelector("#image-encoding")
+            .closest("summary")
+            .getBoundingClientRect().top;
+          const bottom = document
+            .querySelector(".zx-tools")
+            .getBoundingClientRect().bottom;
           return top >= bottom && top <= bottom + 24;
         });
-        assert(await encoding.evaluate(topic => {
-          const outer = topic.getBoundingClientRect();
-          const heading = topic.querySelector('h3').getBoundingClientRect();
-          const bar = topic.querySelector('summary').getBoundingClientRect();
-          const body = topic.querySelector('.zx-topic-body');
-          const first = body.firstElementChild.getBoundingClientRect();
-          const last = body.lastElementChild.getBoundingClientRect();
-          return bar.height >= 48 && heading.left - outer.left >= 15 &&
-            Math.abs(heading.left - first.left) <= 1 && first.top - bar.bottom >= 14 &&
-            outer.bottom - last.bottom >= 15 && topic.scrollWidth <= topic.clientWidth + 1;
-        }), 'Encoding needs aligned, inset text and space above and below its content');
-        await summary.press('Space');
-        assert(!(await encoding.locator('.zx-topic-body').isVisible()));
-        await summary.press('Enter');
-        assert(await encoding.locator('.zx-topic-body').isVisible());
-        for (const id of ['image', 'reference', 'audit']) {
+        assert(
+          await encoding.evaluate((topic) => {
+            const outer = topic.getBoundingClientRect();
+            const heading = topic.querySelector("h3").getBoundingClientRect();
+            const bar = topic.querySelector("summary").getBoundingClientRect();
+            const body = topic.querySelector(".zx-topic-body");
+            const first = body.firstElementChild.getBoundingClientRect();
+            const last = body.lastElementChild.getBoundingClientRect();
+            return (
+              bar.height >= 48 &&
+              heading.left - outer.left >= 15 &&
+              Math.abs(heading.left - first.left) <= 1 &&
+              first.top - bar.bottom >= 14 &&
+              outer.bottom - last.bottom >= 15 &&
+              topic.scrollWidth <= topic.clientWidth + 1
+            );
+          }),
+          "Encoding needs aligned, inset text and space above and below its content"
+        );
+        await summary.press("Space");
+        assert(!(await encoding.locator(".zx-topic-body").isVisible()));
+        await summary.press("Enter");
+        assert(await encoding.locator(".zx-topic-body").isVisible());
+        for (const id of ["image", "reference", "audit"]) {
           await page.locator(`#tab-${id}`).click();
           await page.waitForSelector(`#panel-${id}:visible`);
           const topics = page.locator(`#panel-${id} .zx-topic`);
           assert(await topics.count());
-          assert(await topics.evaluateAll(items => items.every(topic => {
-            const bar = topic.querySelector('summary');
-            return bar.clientHeight >= 48 && bar.scrollWidth <= bar.clientWidth + 1 &&
-              getComputedStyle(bar, '::after').content !== 'none';
-          })));
+          assert(
+            await topics.evaluateAll((items) =>
+              items.every((topic) => {
+                const bar = topic.querySelector("summary");
+                return (
+                  bar.clientHeight >= 48 &&
+                  bar.scrollWidth <= bar.clientWidth + 1 &&
+                  getComputedStyle(bar, "::after").content !== "none"
+                );
+              })
+            )
+          );
         }
         await page.goto(url + "#reference-opcode-index");
         await page.locator("#zx01-ops-q").fill("return");

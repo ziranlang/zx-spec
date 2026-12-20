@@ -2,10 +2,14 @@
 
 ## [Unreleased]
 
+- Present the current ZX01 encoding and app measurements in the comparison
+  and printable guide. Remove superseded layouts, shrinkage claims and
+  prototype-reader timings from the public reader.
+
 - Use compact ZX01 instructions and length-prefixed functions in both
   descriptor revisions. Require feature bit 0 and rebuild earlier images
   from source. Check the guide, binary examples and comparison against the
-  shared C99 encoder. Distinguish the design study from current output.
+  shared C99 encoder.
 
 - Compare value reuse, branches, calling conventions and validation across six
   machines. Explore per-app storage and gzip measurements. Print the data and

@@ -200,78 +200,48 @@ Compare fixed, compact instructions with wide operands on large functions. Keep 
 
 ## Real apps
 
-**The design study measured four apps before the change.** Shrinking addition alone could have saved at most 4.78%. Shorter headers and nearby arithmetic inputs together saved **39.97% on disk** and **15.41% after gzip**. The reader had to do more work to unpack each instruction.
+A ZX01 image contains the program’s typed instructions, declarations, constants and resources. These are the current Explorer, Kanban, Terminal and Workbook images, together with the three examples used in this guide. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
+
+| Stored bytes | ZX01 |
+| --- | ---: |
+| Four apps | 5,112,416 |
+| Explorer | 654,952 |
+| Kanban | 2,550,136 |
+| Terminal | 1,253,500 |
+| Workbook | 653,828 |
+| Library | 136 |
+| Hello | 980 |
+| Guest | 1,316 |
+
+| Gzip bytes | ZX01 |
+| --- | ---: |
+| Four apps | 1,824,848 |
+| Explorer | 227,323 |
+| Kanban | 885,350 |
+| Terminal | 474,896 |
+| Workbook | 237,279 |
+| Library | 56 |
+| Hello | 499 |
+| Guest | 622 |
+
+The [app images](https://git.waozi.xyz/ziran/ziran/src/commit/96d84cd14/site-kryon/live) are the measured inputs. The [library](../examples/library.zx) is the checked reference vector. Hello and Guest are the compiled examples on the [Ziran specification page](https://ziran-lang.org/zx). File size measures the portable image; it does not include the host runtime or predict execution speed.
 
 ### Where the bytes go
 
-The original Explorer, Kanban, Terminal and Workbook images contained 563,667 instructions in 9,571,628 bytes. These measurements use the saved inputs linked below. They can share library code, and the largest app contributes the most bytes to the totals.
+The four apps contain 485,509 instructions. Each instruction starts with a two-byte header. Counts of three or more operands use an additional unsigned LEB128 field. All operands within an instruction share the smallest width that holds them: one, two or four bytes. Arithmetic inputs name distances from the latest value.
 
 | Part | Bytes | What it pays for |
 | --- | ---: | --- |
-| Operands | 4,926,156 | Values, indices, lengths and immediate data |
-| Headers | 2,254,668 | Operations, types and counts |
-| Everything else | 2,390,804 | Block parameters, declarations, pools, resources and other records |
+| Instruction headers | 971,018 | Operations, types, widths and short counts |
+| Extended counts | 159,225 | Operand counts of three or more |
+| Operands | 1,693,487 | Values, indices, lengths and immediate data |
+| Other records | 2,288,686 | Function and block fields, padding, declarations, pools and resources |
 
-The previous layout used 12 bytes for each of 57,171 `add.i32` instructions. Shrinking every one to 4 bytes would have saved at most 457,368 bytes. Some inputs need more room. Across **all** operations, 751,140 of 1,231,539 operand words fit in one byte and 1,214,150 fit in two. That is why the bigger opportunity is how we store all those numbers.
+### How a host opens an image
 
-### Compare the layouts
+A function’s byte length marks its boundary. A reader checks the header fields, operand widths, counts and record bounds, then restores the instruction’s value references. An eager reader retains decoded functions. A resident reader keeps the image bytes and can decode a function when it is needed. Both read the same portable encoding.
 
-These are measurements from the original design study. The first column is the previous layout. The final column, called **Nearby** in the study, uses the distance rule now in ZX01. The middle columns show how we chose it. The study added a length to each function and aligned each block. It checked that decoding recovered the original instructions. Only the compact layout described in the [rules](image.md#encoding) is valid today.
-
-| Stored bytes | Previous | Common | ULEB | Short | Nearby |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Four apps | 9,571,628 | 6,750,680 | 6,784,760 | 5,809,428 | 5,745,876 |
-| Explorer | 1,074,204 | 760,924 | 762,720 | 660,500 | 659,756 |
-| Kanban | 4,464,032 | 3,222,860 | 3,262,124 | 2,784,756 | 2,747,856 |
-| Terminal | 2,581,612 | 1,790,372 | 1,780,960 | 1,540,240 | 1,516,020 |
-| Workbook | 1,451,780 | 976,524 | 978,956 | 823,932 | 822,244 |
-| Library | 132 | 136 | 136 | 136 | 136 |
-| Hello | 1,372 | 1,096 | 1,084 | 980 | 980 |
-| Guest | 1,828 | 1,456 | 1,452 | 1,316 | 1,316 |
-
-| Gzip bytes | Previous | Common | ULEB | Short | Nearby |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Four apps | 2,308,984 | 2,137,204 | 2,144,167 | 2,093,450 | 1,953,064 |
-| Explorer | 256,497 | 236,791 | 237,405 | 230,691 | 227,512 |
-| Kanban | 1,075,908 | 996,634 | 1,001,007 | 981,103 | 908,216 |
-| Terminal | 655,496 | 607,495 | 608,226 | 591,581 | 534,237 |
-| Workbook | 321,083 | 296,284 | 297,529 | 290,075 | 283,099 |
-| Library | 52 | 54 | 54 | 54 | 54 |
-| Hello | 516 | 493 | 498 | 500 | 500 |
-| Guest | 638 | 621 | 625 | 624 | 624 |
-
-**Common** uses one width per instruction. The largest operand sets the width of every operand to one, two or four bytes. Keep the four-byte header. Two bits choose the width. A count of 16,383 or more uses an extra word. The example add takes 6 bytes before block padding.
-
-**ULEB** kept the previous header and writes each unsigned operand in groups of seven bits. Values below 128 take one byte. A full 32-bit word can take five. The example add also takes 6 bytes. A pair such as 1 and 65,536 needs only four operand bytes here and eight under Common.
-
-**Short** also uses one width per instruction. It squeezes the header into two bytes, allowing seven bits for the operation, five for the type and two each for width and count. Counts of three or more need an extra variable-length field. The example add takes 4 bytes. The study also considered an escape for larger codes. ZX01 reserves width code 3 and rejects it.
-
-**Nearby** uses Short and changes the two inputs to arithmetic operations 12 through 26. Each input gives the distance back from the latest value. The number of four-byte integer adds rose from **11,239 to 38,773 out of 57,171**. The other 18,398 each took six bytes. The [distance study](https://git.waozi.xyz/ziran/ziran/src/commit/431845409b8b3f250b63bd9be0f6f79497ce0e29/tests/benchmarks/zx01/distance.py) checked that every decoded block matched the original, including values defined later in the file.
-
-### Why the ranking changes
-
-Gzip already compresses the repeated zeros in wide fields. Short saves 3,762,200 stored bytes across the four apps, but only 215,534 compressed bytes. On Hello, Common beats Short after compression. On the tiny library, there are no operands to shrink and the added function length makes every proposal larger.
-
-The storage study compressed each file separately with gzip level 9 and zlib 1.3.1, then added the sizes. See below for a separate experiment that timed the reader. The [benchmark and reproduction steps](https://git.waozi.xyz/ziran/ziran/src/commit/c50d002f4ab4bc517a97c83306f1c008516f1342/tests/benchmarks/zx01) include the [original input hashes](https://git.waozi.xyz/ziran/ziran/src/commit/c50d002f4ab4bc517a97c83306f1c008516f1342/tests/benchmarks/suites/zx01-instruction-size.json) and [per-file measurements](https://git.waozi.xyz/ziran/ziran/src/commit/c50d002f4ab4bc517a97c83306f1c008516f1342/tests/benchmarks/suites/zx01-storage.json).
-
-### Does a smaller file open faster?
-
-**The original prototype had a trade-off.** Nearby saved 40% of the space on disk and 15% after gzip across the four apps. Reading less data helps. Unpacking it takes time, too.
-
-Imagine opening a book. You can read every page now, or find each chapter and read it when you need it. The Linux study tried both ways with a prototype reader. These timings describe that reader, not a speed guarantee for a current build. The table shows how much time the compact reader added or saved when the file was already in memory.
-
-| App | Decode everything | Find functions first | Peak memory saved when decoding everything |
-| --- | ---: | ---: | ---: |
-| Explorer | +0.19 ms | −0.19 ms | 500 KiB |
-| Kanban | +0.90 ms | +0.01 ms | 1,652 KiB |
-| Terminal | +0.57 ms | −0.40 ms | 1,328 KiB |
-| Workbook | +0.26 ms | −0.34 ms | 676 KiB |
-
-**A minus sign means faster.** Decoding everything took about 4% longer. Finding functions first saved time in three apps. Two differences were too close to call for this run. Those were Explorer with full decoding and Kanban with functions found first.
-
-The test loaded those four apps without running them. Four smaller programs returned the expected answers. A counter opened and responded to clicks, with no clear change in either time. The experiment changed both the instruction bytes and the way the reader finds functions. We still need to measure each change by itself and check real app startup on phones.
-
-The [Linux study](https://git.waozi.xyz/ziran/ziran/src/commit/0fc762578e5d3e5c94d966b8144f658c8b8b6de9/tests/benchmarks/zx01/load) used 32 pairs of runs per condition. Each cell gives the median of the 32 paired differences. The [recorded results](https://git.waozi.xyz/ziran/ziran/src/commit/0fc762578e5d3e5c94d966b8144f658c8b8b6de9/tests/benchmarks/zx01/load/results.json) include the uncertainty intervals and cold loads.
+File size, time to validate and decode, and peak loaded memory are separate measurements. Startup also includes initialization, host services and the first visible frame. A useful performance comparison runs the same program and inputs on the same device and reports these costs separately.
 
 ## What to simplify first
 

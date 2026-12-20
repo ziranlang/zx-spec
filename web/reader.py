@@ -63,8 +63,8 @@ def check_storage_tables(doc):
         if tuple(row.td.text for row in rows) != names:
             raise ValueError('Mismatched storage inputs')
         data = [amounts(row) for row in rows]
-        if any(len(row) != 5 or min(row) <= 0 for row in data):
-            raise ValueError('Each image needs five byte counts')
+        if any(len(row) != 1 or min(row) <= 0 for row in data):
+            raise ValueError('Each image needs one current ZX01 byte count')
         if data[0] != tuple(map(sum, zip(*data[1:5]))):
             raise ValueError('Application sizes disagree with their total')
     parts = [int(row.find_all('td')[1].text.replace(',', ''))

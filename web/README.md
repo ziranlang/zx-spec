@@ -1,0 +1,35 @@
+# ZX01 web reader
+
+The shared print dependency for this reader is
+[ziran/print at 6098d14cbe550c1f84b0c1151d328c9b73caf9c3](https://git.waozi.xyz/ziran/print/src/commit/6098d14cbe550c1f84b0c1151d328c9b73caf9c3).
+Supply that checkout with `--print-module`. The build binds generated PDFs and
+previews to the exact bytes of its booklet.ts planner and tools/booklet.py CLI.
+
+Run from a clean checkout with Python 3.10+, Markdown, beautifulsoup4, Node supporting --experimental-strip-types with esbuild and playwright-core, Chromium (`CHROME` overrides `/usr/bin/chromium`), Poppler `pdftoppm` and a checkout of `ziran/print` with `tools/booklet.py` and its pypdf dependency. Keep that checkout at the same revision when checking outputs. These dependencies are build tools only.
+
+Pinned Python and Node build dependencies are recorded in requirements.txt and
+package-lock.json. Install them in this checkout (a Python virtual environment
+is recommended):
+
+```sh
+python3 -m pip install -r web/requirements.txt
+npm ci --prefix web
+```
+
+Then build from the repository root:
+
+```sh
+make -j1 check-reader
+python3 web/build.py --print-module /path/to/print
+python3 web/build.py --print-module /path/to/print --check
+node web/check.cjs
+```
+
+Open `build/web/zx.html`. It reads entirely from local assets. The source link records the exact Git commit. `--preview` permits uncommitted changes confined to `web/` and labels this standalone output. The SDK adapter requires a clean source tree. It supplies site navigation and an optional SDK example appendix. It uses the same renderer for both PDFs and the page.
+
+The browser check uses headless Chromium at 1280, 375 and 320 pixels in light
+and dark modes. It checks local assets/anchors, page overflow, byte stepping,
+opcode filtering, keyboard navigation, dialog focus and all three PDF previews.
+The standalone preview contains no SDK appendix or SDK compiler output.
+
+The reader builds ordinary A4 and A5 pages and asks the shared print module to impose the A5 PDF on landscape A4. The preview shows each actual PDF side rasterized by Poppler. The browser print action requires a PDF viewer with print support. Save PDF works independently. `--check` rebuilds the page in memory and checks every generated asset and the recorded digests of print inputs, PDFs and previews. It tolerates site asset version query strings.

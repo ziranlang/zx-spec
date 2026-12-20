@@ -17,6 +17,12 @@ regenerates indexes and binary examples from the canonical inputs; check-reader
 also builds the C99 checker and rejects stale sources, broken local navigation,
 invalid SVG structure and example disagreement. It requires no SDK or network.
 
+The [self-contained web reader](web/README.md) adds byte stepping, searchable
+navigation and opcodes, and print controls for A4, A5 and A5 booklets on A4.
+Its source and pinned build dependencies live in `web/`; generated pages,
+PDFs and preview images live under ignored `build/web/`. Rendering uses the
+existing shared print module supplied explicitly at build time.
+
 This package contains the evolving ZX01 specification, its canonical C99 wire
 headers and an independently buildable conformance CLI. It uses the exact files
 consumed by the SDK; there is no copied opcode schema or alternate image format.
@@ -49,6 +55,20 @@ To check existing real encoder output without compiling or executing it:
 ```sh
 python3 tests/conformance.py --reader build/zx01-check --oracle build/zx01-ssa-oracle --saved-image /absolute/path/to/application.zx
 ```
+
+Each of the six `tests/*_fixtures.py` CLIs can also compare the same bytes with
+an explicitly supplied production inspector, without discovering an SDK from
+its file location:
+
+```sh
+python3 tests/signature_fixtures.py --production /absolute/path/to/ziran-compile
+```
+
+The corresponding Python API is `check(executable, work, production=None)`.
+When supplied, `production` must be an absolute `pathlib.Path` to the compiler
+executable. The default runs only the independent reader. Both modes inspect
+fixtures without executing guest instructions. Linked SDK consumers must pass
+their compiler path explicitly.
 
 The JSON report includes fixture counts, an optional export inventory digest
 and SHA256/layout of each supplied saved image. Fixtures are binary files written

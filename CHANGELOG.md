@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Make optional production fixture comparisons use an explicit compiler path;
+  resolve standalone source roots correctly when fixture files are linked by
+  SDK consumers.
+
+- Include the web presentation, interactive byte walkthrough, searchable
+  reference and PDF/print controls in this repository. Generate A4/A5 PDFs,
+  imposed A5 booklets and previews through the shared print module. Pin build
+  dependencies and verify local assets and keyboard flows at phone widths.
+
 - Flatten standalone headers, documentation and tests into src/, docs/ and
   tests/; preserve original provenance and C API identifiers. Add a readable
   generated table covering every word of the first library.

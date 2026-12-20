@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --site-bg: light-dark(#f8faf7, #0f1b18);
+  --site-surface: light-dark(#fff, #152820);
+  --site-ink: light-dark(#182f29, #edf8ef);
+  --site-soft: light-dark(#eaf1eb, #213b32);
+  --site-muted: light-dark(#50655e, #bbd3ca);
+  --site-line: light-dark(#d8e3dc, #3d5b52);
+  --site-accent: light-dark(#12684f, #84dfb8);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    17px/1.6 system-ui,
+    sans-serif;
+  color: var(--site-ink);
+  background: var(--site-bg);
+}
+a {
+  color: var(--site-accent);
+}
+footer {
+  padding: 1rem;
+  text-align: center;
+}
+.skip-link:not(:focus) {
+  position: absolute;
+  left: -100vw;
+}

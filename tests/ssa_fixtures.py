@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 # Keep the invoking SDK root when this fixture is linked into its test suite.
-ROOT = Path(__file__).absolute().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 NONE = 0xffffffff
 
 
@@ -90,14 +90,16 @@ def fixtures():
         block([1], op(81, 0, 0, 1, NONE, 1, 0)), block([], op(82))], [1], 0)
 
 
-def check(executable, work, production=False):
+def check(executable, work, production=None):
+    if production is not None and (not isinstance(production, Path) or not production.is_absolute()):
+        raise ValueError('production must be an explicit absolute Path to the compiler executable')
     total = 0
     for name, valid, data in fixtures():
         saved = work / ('ssa-' + name + '.zx')
         saved.write_bytes(data)
         readers = [[str(executable), str(saved)]]
-        if production:
-            readers.append([str(ROOT / 'build/ziran-compile'), 'inspect', str(saved), '--graph'])
+        if production is not None:
+            readers.append([str(production), 'inspect', str(saved), '--graph'])
         for reader in readers:
             result = subprocess.run(reader, cwd=ROOT, capture_output=True,
                                     text=True, timeout=30)
@@ -109,7 +111,8 @@ def check(executable, work, production=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--production', action='store_true')
+    parser.add_argument('--production', type=lambda value: Path(value).resolve(),
+                        metavar='COMPILER', help='explicit compiler executable to check the same fixtures')
     args = parser.parse_args()
     cache = Path.home() / '.cache/ziran/tests'
     cache.mkdir(parents=True, exist_ok=True)

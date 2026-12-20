@@ -1,0 +1,10 @@
+{
+  "name": "zx01-reader-build",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Build tools only; reader runtime has no package dependencies",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}

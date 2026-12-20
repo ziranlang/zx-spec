@@ -1,0 +1,24 @@
+<button id="zx-print" type="button" aria-label="Print or save PDF" title="Print or save PDF" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/>
+  </svg>
+</button>
+<noscript><a href="zx01-specification.pdf">A4 PDF</a> · <a href="zx01-booklet.pdf">A5 booklet</a></noscript>
+<dialog aria-labelledby="zx-print-title" id="zx-print-dialog">
+  <form method="dialog"><h2 id="zx-print-title">Print the guide</h2><button aria-label="Close print settings">×</button></form>
+  <div class="zx-print-grid">
+    <div>
+      <fieldset><legend>Choose a layout</legend>
+        <label><input name="layout" type="radio" value="specification" checked> A4 pages</label>
+        <label><input name="layout" type="radio" value="a5"> A5 pages</label>
+        <label><input name="layout" type="radio" value="booklet"> A5 booklet on A4</label>
+      </fieldset>
+      <p id="zx-hint"></p>
+      <div class="zx-controls"><a download href="zx01-specification.pdf">Save PDF</a><button type="button">Print</button></div>
+    </div>
+    <div class="zx-preview">
+      <img alt="">
+      <div><button type="button" aria-label="Previous preview">←</button><output></output><button type="button" aria-label="Next preview">→</button></div>
+    </div>
+  </div>
+</dialog>

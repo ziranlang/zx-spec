@@ -33,7 +33,7 @@ def comparison_chart(table, block):
     """Link each byte count to the corresponding worked example."""
     rows = [(row.a, int(row.find_all('td')[1].text), row.find_all('td')[2].text)
             for row in table.select('tbody tr')]
-    length = len(block[16:20])
+    length = len(block[4:8])
     if rows[0][1] != length or any(n <= 0 for _, n, _ in rows):
         raise ValueError('Comparison length does not fit the checked addition')
     links = []
@@ -102,20 +102,20 @@ FIGURES = {
         (0, "Identify", "Read ZX01 and check the revision."),
         (8, "Measure", "Compare the declared size with the file length."),
         (56, "Resolve", "Look up text 0 to find the name m."),
-        (112, "Decode", "Check the return against the function’s void result.")]),
+        (104, "Decode", "Check the return against the function’s void result.")]),
     'execution': ("How the runtime finds the instruction", [
-        (120, "Entry", "The root is module 0."),
+        (112, "Entry", "The root is module 0."),
         (60, "Module 0", "Its initializer is function 0."),
         (100, "Function 0", "Start at block 0."),
-        (112, "Block 0", "Return without a value.")]),
+        (104, "Block 0", "Return without a value.")]),
     'layout': ("File order · library.zx", [
-        (0, "Header", "ZX01 · revision 1 · 136 bytes · compact instructions"),
+        (0, "Header", "ZX01 · revision 1 · 128 bytes · compact instructions, blocks and text"),
         (16, "Text", "One name, m"), (28, "Bytes", "No byte strings"),
         (32, "Signatures", "No parameters or result"),
         (None, "Descriptors", "Revision 2 only. This file skips the entire table."),
         (48, "Imports", "No host functions"), (52, "Modules", "Module 0 owns function 0"),
-        (76, "Functions", "One block with one instruction"), (116, "Resources", "None"),
-        (120, "Entry", "Root module 0, no program or view"), (132, "Locations", "None")]),
+        (76, "Functions", "One block with one instruction"), (108, "Resources", "None"),
+        (112, "Entry", "Root module 0, no program or view"), (124, "Locations", "None")]),
 }
 
 
@@ -159,9 +159,9 @@ def figure(name, vector):
     else:
         offset, labels = {
             'word': (8, ['× 1', '× 256', '× 65,536', '× 16,777,216']),
-            'instruction': (112, ['Return · no operands', 'Block padding'])
+            'instruction': (104, ['Prefix · 0 parameters, 1 instruction', 'Return · no operands'])
         }[name]
-        title = f'File size · {len(vector)} bytes' if name == 'word' else 'Two bytes to return, two to align'
+        title = f'File size · {len(vector)} bytes' if name == 'word' else 'Two prefix bytes, two bytes to return'
         cells = ''.join(f'<code>{byte:02x}</code>' for byte in vector[offset:offset + 4])
         meanings = ''.join(f'<span>{label}</span>' for label in labels)
         body = f'<a href="#byte-{offset}">Byte {offset}</a><div>{cells}{meanings}</div>'
@@ -280,13 +280,13 @@ class Reader:
                         name, read, add, end, total = (cell.get_text(strip=True) for cell in row.select('td'))
                         if int(add) != sizes[name] or int(total) != int(read) + int(add) + int(end):
                             raise ValueError(f'Inconsistent calculation size for {name}')
-                        if name == 'ZX01' and int(total) != len(block) - 17:
+                        if name == 'ZX01' and int(total) != len(block) - 5:
                             raise ValueError('Calculation differs from checked block')
                     table['class'] = 'zx-cost'
                     table['aria-label'] = 'Instruction bytes from two integer arguments to the returned sum'
                 elif headers == ['Header', 'First input', 'Second input']:
                     raw = bytes.fromhex(' '.join(c.text for c in table.select('tbody td')))
-                    if raw != block[16:20]:
+                    if raw != block[4:8]:
                         raise ValueError('Comparison differs from checked add instruction')
                     table['class'] = 'zx-encoding'
                 elif headers == ['Machine', 'Read', 'Do', 'Write']:

@@ -1,7 +1,7 @@
 # ZX01 specification and standalone reader
 
 Start with [Open a ZX01 file, one step at a time](docs/guide.md): a real
-136-byte file, original accessible diagrams, annotated layout, arithmetic example
+128-byte file, original accessible diagrams, annotated layout, arithmetic example
 and glossary. [Compare ZX01 with Dis, Uxn, Wasm, the JVM and Lua](docs/compare.md)
 using the same two numbers. Continue to the [canonical specification](docs/image.md),
 [opcode and exact algorithm reference](docs/reference.md), or

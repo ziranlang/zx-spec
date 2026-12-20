@@ -200,7 +200,7 @@ Compare fixed, compact instructions with wide operands on large functions. Keep 
 
 ## Real apps
 
-A ZX01 image contains the program’s typed instructions, declarations, constants and resources. These are the current Explorer, Kanban, Terminal and Workbook images, together with the three examples used in this guide. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
+A ZX01 image contains the program’s typed instructions, declarations, constants and resources. **Production measurement refresh pending:** the tables below retain the previous Explorer, Kanban, Terminal and Workbook measurements and example sizes. They have not yet been regenerated for the current compact block and text encoding. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
 
 | Stored bytes | ZX01 |
 | --- | ---: |
@@ -228,7 +228,7 @@ The [app images](https://git.waozi.xyz/ziran/ziran/src/commit/96d84cd14/site-kry
 
 ### Where the bytes go
 
-The four apps contain 485,509 instructions. Each instruction starts with a two-byte header. Counts of three or more operands use an additional unsigned LEB128 field. All operands within an instruction share the smallest width that holds them: one, two or four bytes. Arithmetic inputs name distances from the latest value.
+The previously measured four apps contain 485,509 instructions. Each instruction starts with a two-byte header. Counts of three or more operands use an additional unsigned LEB128 field. All operands within an instruction share the smallest width that holds them: one, two or four bytes. Arithmetic inputs name distances from the latest value.
 
 | Part | Bytes | What it pays for |
 | --- | ---: | --- |

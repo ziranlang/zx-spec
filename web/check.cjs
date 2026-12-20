@@ -75,7 +75,7 @@ const url = pathToFileURL(
         assert.deepEqual(state.missing, []);
         assert.deepEqual(state.broken, []);
         for (const filename of state.local) assert(fs.existsSync(filename), filename);
-        assert.equal(state.count, 34);
+        assert.equal(state.count, 32);
         assert(state.ops > 30);
 
         await page.locator("#zx-print").press("Enter");
@@ -368,9 +368,9 @@ const url = pathToFileURL(
         await page.keyboard.press("ArrowLeft");
         assert.equal(await selected.getAttribute("data-offset"), "72");
         assert(await map.locator('[href="#byte-52"]:focus').count());
-        await map.locator('[data-offset="112"]').click();
-        assert.equal(await selected.getAttribute("data-offset"), "112");
-        assert.match(await page.locator(".zx-step p").textContent(), /82/);
+        await map.locator('[data-offset="104"]').click();
+        assert.equal(await selected.getAttribute("data-offset"), "104");
+        assert.match(await page.locator(".zx-step p").textContent(), /52 00/);
         assert.equal(
           await map.locator("[aria-current]").getAttribute("href"),
           "#byte-76"
@@ -386,22 +386,22 @@ const url = pathToFileURL(
         await page.keyboard.press("End");
         assert.equal(
           await page.locator("[aria-current=step]").getAttribute("href"),
-          "#byte-132"
+          "#byte-124"
         );
-        assert.equal(await selected.getAttribute("data-offset"), "132");
+        assert.equal(await selected.getAttribute("data-offset"), "124");
         await page.keyboard.press("Home");
         await page.locator(".zx-controls button").last().click();
         assert.equal(
           await page.locator("[aria-current=step]").getAttribute("href"),
           "#byte-4"
         );
-        await page.goto(url + "#byte-112");
-        await page.waitForSelector("#byte-112 [aria-current=step]");
-        assert.match(await page.locator(".zx-step p").textContent(), /82/);
+        await page.goto(url + "#byte-104");
+        await page.waitForSelector("#byte-104 [aria-current=step]");
+        assert.match(await page.locator(".zx-step p").textContent(), /52 00/);
         const path = page.locator(".zx-execution a");
         assert.deepEqual(
           await path.evaluateAll((links) => links.map((link) => link.hash)),
-          ["#byte-120", "#byte-60", "#byte-100", "#byte-112"]
+          ["#byte-112", "#byte-60", "#byte-100", "#byte-104"]
         );
         for (const link of await path.all()) {
           const href = await link.getAttribute("href");
@@ -413,7 +413,7 @@ const url = pathToFileURL(
         const instruction = await page
           .locator(".zx-instruction code")
           .allTextContents();
-        assert.equal(instruction.join(" "), "52 00 00 00");
+        assert.equal(instruction.join(" "), "00 01 52 00");
         assert(
           await page
             .locator(".zx-figure, .zx-lab li small")

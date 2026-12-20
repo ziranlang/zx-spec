@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Update the public byte explorer, links and diagrams for the 128-byte
+  feature-7 library. Show the compact block prefix and return together, and
+  mark production size tables as awaiting fresh measurements.
+
 - Present the current ZX01 encoding and app measurements in the comparison
   and printable guide. Remove superseded layouts, shrinkage claims and
   prototype-reader timings from the public reader.

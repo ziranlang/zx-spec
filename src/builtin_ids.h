@@ -1,6 +1,8 @@
 #ifndef ZIRAN_ZX_BUILTIN_IDS_H
 #define ZIRAN_ZX_BUILTIN_IDS_H
 
+#include <stdint.h>
+
 /* Exact current builtin IDs extracted from runtime.h. Existing
  * compatibility debt, not new neutral operations. Preserve retired holes
  * when adapters remove entries; do not renumber remaining IDs. */
@@ -121,10 +123,8 @@ enum {
   ZX_BUILTIN_OBJECT_VALUES,
   ZX_BUILTIN_OBJECT_NAMES,
   ZX_BUILTIN_OBJECT_ENTRIES,
-  ZX_BUILTIN_OBJECT_FROM_ENTRIES,
-  ZX_BUILTIN_OBJECT_IS,
-  ZX_BUILTIN_OBJECT_HAS_OWN,
-  ZX_BUILTIN_OBJECT_GROUP_BY,
+  /* Retired slots 139 through 141 stay unassigned. */
+  ZX_BUILTIN_OBJECT_GROUP_BY = 142,
   ZX_BUILTIN_OBJECT_ASSIGN,
   ZX_BUILTIN_OBJECT,
   ZX_BUILTIN_OBJECT_DESCRIPTOR,
@@ -216,5 +216,10 @@ enum {
   ZX_BUILTIN_AS_LITERAL_BYTES,
   ZX_BUILTIN_COUNT
 };
+
+/* Table capacity includes holes. Check before decoding or dispatching a slot. */
+static inline int zx_wire_builtin_valid(uint32_t id) {
+  return id < ZX_BUILTIN_COUNT && id != 23 && id != 24 && (id < 139 || id > 141);
+}
 
 #endif

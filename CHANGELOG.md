@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Reject retired builtin slots 139–141 in both ZX01 revisions. Keep every
+  other ID fixed and test both boundaries in the standalone checker.
+
 - Explain how to read built-in C names and why numeric IDs must stay stable.
 
 - Make optional production fixture comparisons use an explicit compiler path;

@@ -307,8 +307,13 @@ lists. This list describes the current semantic operation space.
 | 72, 73 | `CALL_SPREAD, METHOD_SPREAD`  | `v` or `v s` followed by repeated `v v` groups                             |
 | 74     | `GUARDED`                     | `selector callee arg…` where the callee and each argument are `dyn` values |
 
-The current portable builtin table has 227 slots (`0..226`); reserved slots
-remain rejected. Builtin `197` is the private ordered-map protocol, with two
+The portable builtin table has 227 slots (`0..226`). Readers reject retired
+slots `23`, `24`, `139`, `140` and `141`. The last three formerly selected
+`Object.fromEntries`, `Object.is` and `Object.hasOwn`, respectively. Rebuild
+images that use them with the ECMAScript adapter. The surrounding IDs stay
+fixed at `138` for `Object.entries` and `142` for `Object.groupBy`.
+
+Builtin `197` is the private ordered-map protocol, with two
 arguments: an integer operation and a plain payload array. Both the native and
 portable readers use this same table boundary. C99 reaches it through
 `__zxv_mapping`; no legacy builtin mapping is accepted.
@@ -419,7 +424,7 @@ spread-object groups have three; call-spread has a callee then two-input groups;
 method-spread has callee and text name then two-input groups. VARARGS ID 44 has
 one immediate mode and dyn result; this reader imposes no mode range. It does
 not establish language-level meaning. BUILTIN accepts IDs below
-ZX_BUILTIN_COUNT except retired holes 23 and 24. Full numeric declarations and
+`ZX_BUILTIN_COUNT` except `23`, `24` and `139` through `141`. Full numeric declarations and
 all frame predicates are included in [the exact algorithms](reference.md#exact-reader-algorithms).
 
 ## Verification and errors

@@ -75,7 +75,7 @@ static inline int zx_wire_intrinsic_shape(ZxWireIntrinsic schema, uint32_t count
   case ZX01_COMPAT_GUARDED:
     return count == zx_wire_guard_count(selector);
   case ZX01_COMPAT_BUILTIN:
-    return selector < ZX_BUILTIN_COUNT && selector != 23 && selector != 24;
+    return zx_wire_builtin_valid(selector);
   case ZX01_COMPAT_OBJECT:
   case ZX01_COMPAT_SPREAD_ARRAY:
     return (count - 1) % 2 == 0;

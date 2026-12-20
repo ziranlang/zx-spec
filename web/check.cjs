@@ -261,6 +261,11 @@ const url = pathToFileURL(
         const encoding = page.locator('.zx-topic:has(#image-encoding)');
         const summary = encoding.locator('summary');
         assert(await encoding.evaluate(topic => topic.open));
+        await page.waitForFunction(() => {
+          const top = document.querySelector('#image-encoding').closest('summary').getBoundingClientRect().top;
+          const bottom = document.querySelector('.zx-tools').getBoundingClientRect().bottom;
+          return top >= bottom && top <= bottom + 24;
+        });
         assert(await encoding.evaluate(topic => {
           const outer = topic.getBoundingClientRect();
           const heading = topic.querySelector('h3').getBoundingClientRect();

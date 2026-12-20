@@ -1838,6 +1838,11 @@
   padding-right: 0.75em;
 }
 @media screen {
+  /* The reader has its own sticky tabs. Do not add the host page's masthead
+     clearance to the margins on fragment targets. */
+  html:has(main.zx01) {
+    scroll-padding-top: 0;
+  }
   .zx01 .zx-panel > .zx-book:first-child {
     margin-top: 0;
     padding-top: 0;
@@ -1883,13 +1888,13 @@
   .zx-topic[open] > summary::after {
     transform: translateY(0.125rem) rotate(225deg);
   }
-  .zx-topic > summary h3 {
+  .zx01 .zx-topic > summary h3 {
     margin: 0;
     font:
       600 1.05rem/1.4 system-ui,
       sans-serif;
     text-wrap: pretty;
-    scroll-margin-top: 8rem;
+    scroll-margin-top: 5rem;
   }
   .zx-topic > summary h3:target {
     background: transparent;
@@ -2002,6 +2007,9 @@
   }
   .zx01 [id] {
     scroll-margin-top: 7rem;
+  }
+  .zx01 .zx-topic > summary h3 {
+    scroll-margin-top: 7.25rem;
   }
   .zx-comparison a {
     grid-template-columns: 3.7em 1fr 4.6em;

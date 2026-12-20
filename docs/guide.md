@@ -167,6 +167,28 @@ Its interface, operation name, ABI version and signature must match. A valid
 declaration does not supply a provider or grant permission. The standalone
 checker checks declarations and never calls providers.
 
+## Why does the same name keep coming back?
+
+Look at `ZX_BUILTIN_TABLE_GET`. Read the three pieces from left to right.
+
+| `ZX` | `BUILTIN` | `TABLE_GET` |
+| --- | --- | --- |
+| Whose name is this? | Which list do we look in? | Which item do we want? |
+| ZX | Built-in operations | Read a value from a table |
+
+C puts these names in a shared space. The first two pieces keep the name
+apart from a different library's `TABLE_GET`. In the file, the instruction
+uses a **number** to pick the item. The computer never has to read that long
+C name to find the operation.
+
+Imagine a list with a number beside each name. If you remove an item, leave
+its number empty. Moving the next name up could make an older file ask for
+the wrong operation.
+
+Some names, such as `ZX_BUILTIN_REFLECT_GET`, still describe JavaScript
+rules. Those rules belong in the language's compatibility module. The
+[reference](reference.md#builtin_idsh) records the IDs readers encounter today.
+
 ## When a file is wrong
 
 Readers must reject broken sizes, nonzero padding, unknown operations, invalid

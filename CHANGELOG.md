@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Explain how to read built-in C names and why numeric IDs must stay stable.
+
 - Make optional production fixture comparisons use an explicit compiler path;
   resolve standalone source roots correctly when fixture files are linked by
   SDK consumers.

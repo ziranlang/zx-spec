@@ -383,8 +383,8 @@ class Reader:
             data = (SOURCE / paths[key]).read_bytes()
             examples.append((f'example-{key}', layout['title'], self.image_walk(key, data, layout)))
         options = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title, _ in examples)
-        return ('<div id="walk"><label class="zx-example-picker zx-interactive" hidden>'
-                'Example <select id="zx-example">' + options + '</select></label>'
+        return ('<div id="walk"><div class="zx-example-picker zx-interactive" hidden>'
+                '<label for="zx-example">Example</label><select id="zx-example">' + options + '</select></div>'
                 + ''.join(body for _, _, body in examples) + '</div>')
 
     def image_walk(self, key, data, layout):

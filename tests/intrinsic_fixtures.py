@@ -73,7 +73,7 @@ def fixtures():
             if selector in widths:
                 yield case(f'guard-short-{selector}', False, 74, operands[:-1])
                 yield case(f'guard-long-{selector}', False, 74, operands + [0])
-        for selector in (23, 24, 139, 140, 141, *range(198, 206),
+        for selector in (15, 16, 17, 23, 24, 139, 140, 141, *range(198, 206),
                          *range(207, 211), 212, 219, 221, 224, 226):
             yield case(f'reserved-builtin-{selector}', False, 24, [selector])
         # Exact current table has 248 slots; test the newly extracted suffix

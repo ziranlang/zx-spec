@@ -250,9 +250,9 @@ enum {
 
 /* Table capacity includes holes. Check before decoding or dispatching a slot. */
 static inline int zx_wire_builtin_valid(uint32_t id) {
-  return id < ZX_BUILTIN_COUNT && id != 23 && id != 24 && (id < 139 || id > 141) &&
-         (id < 198 || id > 205) && (id < 207 || id > 210) && id != 212 && id != 219 &&
-         id != 221 && id != 224 && id != 226;
+  return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
+         (id < 139 || id > 141) && (id < 198 || id > 205) && (id < 207 || id > 210) &&
+         id != 212 && id != 219 && id != 221 && id != 224 && id != 226;
 }
 
 #endif

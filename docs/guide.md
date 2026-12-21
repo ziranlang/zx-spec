@@ -33,7 +33,7 @@ at zero. All offsets in the following table are decimal.
 | 0 | `5a 58 30 31` | The letters ZX01 | This is a ZX01 container |
 | 4 | `01 00 00 00` | Revision 1 | There is no descriptor table |
 | 8 | `80 00 00 00` | Size 128 | Include every byte, even the header |
-| 12 | `07 00 00 00` | Required features 7 | Read compact instructions, blocks and text |
+| 12 | `07 00 00 00` | Required features 7 | Read typed instructions, block declarations and tagged text |
 | 16 | `01 00 00 00` | Text count 1 | Read one text record next |
 | 20 | `02 00 00 00` | Tagged count 2 | Read one ASCII unit |
 | 24 | `6d 00 00 00` | m, then three padding bytes | The name is m |

@@ -200,7 +200,7 @@ Compare fixed, compact instructions with wide operands on large functions. Keep 
 
 ## Real apps
 
-A ZX01 image contains the program’s typed instructions, declarations, constants and resources. These are freshly rebuilt Explorer, Kanban, Terminal and Workbook images and the three guide examples. All require feature mask 7 for compact instructions, blocks and text. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
+A ZX01 image contains the program’s typed instructions, declarations, constants and resources. These are freshly rebuilt Explorer, Kanban, Terminal and Workbook images and the three guide examples. All require feature mask 7 for the ZX01 format. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
 
 | Stored bytes | ZX01 |
 | --- | ---: |

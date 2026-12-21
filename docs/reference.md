@@ -152,6 +152,7 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid named type |
 | descriptors.h | invalid parameter count |
 | descriptors.h | invalid parameter flags |
+| descriptors.h | invalid promise descriptor |
 | descriptors.h | invalid record fields |
 | descriptors.h | invalid record name |
 | descriptors.h | invalid revision |
@@ -689,6 +690,9 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
     case ZX_TYPE_ARRAY:
       zx_descriptors_ref(d, "invalid descriptor element");
       break;
+    case ZX_TYPE_PROMISE:
+      zx_descriptors_ref(d, "invalid promise descriptor");
+      break;
     case ZX_TYPE_OBJECT: {
       uint32_t name = zx_descriptors_word(d), count = zx_descriptors_word(d);
       zx_descriptors_require(d, name == UINT32_MAX || name < texts,
@@ -1171,7 +1175,9 @@ enum {
      literal value: [tag, kind, value], where kind is 1 (number) or 3
      (string) and value is the string pool index of its exact text. */
   ZX_TYPE_ALIAS = 6,
-  ZX_TYPE_LITERAL = 7
+  ZX_TYPE_LITERAL = 7,
+  /* A typed promise preserves its resolved type: [tag, child offset]. */
+  ZX_TYPE_PROMISE = 8
 };
 
 #define ZX_TYPE_BYTES 12

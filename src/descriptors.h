@@ -100,6 +100,9 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
     case ZX_TYPE_ARRAY:
       zx_descriptors_ref(d, "invalid descriptor element");
       break;
+    case ZX_TYPE_PROMISE:
+      zx_descriptors_ref(d, "invalid promise descriptor");
+      break;
     case ZX_TYPE_OBJECT: {
       uint32_t name = zx_descriptors_word(d), count = zx_descriptors_word(d);
       zx_descriptors_require(d, name == UINT32_MAX || name < texts,

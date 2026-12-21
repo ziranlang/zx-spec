@@ -105,6 +105,13 @@ any record start in the completed table, or `none`.
 | 5 named | text name |
 | 6 alias | text name, target child offset |
 | 7 literal | kind (`1` number, `2` boolean, `3` string), text index of exact spelling |
+| 8 promise | offset of the earlier descriptor for the resolved value |
+
+A typed promise preserves its type argument in tag 8, including `unknown`,
+unions, objects and nested promises. Its child must name a completed earlier
+record, as every other child reference does. Scalar kind 11 remains an opaque
+promise with an unspecified result. It does not replace a known type argument.
+Writers, binary imports and generated declarations preserve this distinction.
 
 Function flags permit only bits 0, 1, 4 and 5. The optional mask uses bit `i` for
 parameter `i`; bits beyond the parameter count must be zero. The mask remains

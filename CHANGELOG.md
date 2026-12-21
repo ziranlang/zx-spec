@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Preserve typed promise results in public descriptor tag 8. Validate its
+  reference to an earlier descriptor with the shared C99 reader and retain
+  scalar kind 11 for promises whose result is unspecified. Keep the current
+  magic and revisions.
+
 - Explore the minimal library, console Hello World and visual SDK Hello World
   with checked compiler bytes, complete decoded fields and accessible selection.
 - Keep comparisons and measurement editions focused on the current format;

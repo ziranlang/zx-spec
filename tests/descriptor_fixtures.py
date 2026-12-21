@@ -34,7 +34,8 @@ def image(revision, records, export=NONE, count=None, byte_pool=False):
 def fixtures():
     records = [[0, 1], [1, 0], [2, NONE, 1, 0, 2, 3],
                [3, 1, 2, 0, 0x13, 1], [4, 2, 0, 4], [5, 0],
-               [6, 0, 4], [7, 1, 1], [7, 2, 2], [7, 3, 0]]
+               [6, 0, 4], [7, 1, 1], [7, 2, 2], [7, 3, 0],
+               [8, 0], [8, 34], [8, 4], [8, 10], [0, 15], [8, 42]]
     starts = []
     size = 0
     for record in records:
@@ -61,12 +62,13 @@ def fixtures():
         if offset not in starts:
             yield f'export-interior-{offset}', False, image(2, records, offset)
     # Every child-bearing shape must reject interior, self, forward and none.
-    for record, field in ((1, 1), (2, 4), (3, 2), (3, 3), (4, 2), (6, 2)):
+    for record, field in ((1, 1), (2, 4), (3, 2), (3, 3), (4, 2), (6, 2),
+                          (10, 1), (11, 1)):
         for ref in (1, starts[record], size, NONE):
             changed = [row[:] for row in records]
             changed[record][field] = ref
             yield f'reference-{record}-{field}-{ref}', False, image(2, changed)
-    for record, field, value in ((0, 0, 0x10000), (0, 0, 8), (0, 1, 16),
+    for record, field, value in ((0, 0, 0x10000), (0, 0, 9), (0, 1, 16),
                                   (2, 1, 3), (2, 3, 3), (2, 5, 4),
                                   (3, 1, NONE), (3, 4, 4), (3, 5, 2),
                                   (4, 1, NONE), (5, 1, 3), (6, 1, NONE),
@@ -90,6 +92,18 @@ def fixtures():
         struct.pack_into('<I', truncated, 8, len(truncated))
         yield f'truncated-{stop}', False, truncated
     yield from callable_properties()
+    yield from promise_types()
+
+
+def promise_types():
+    # Typed results and legacy unspecified promises remain distinct records.
+    for kind in (0, 1, 2, 3, 11, 13, 15):
+        yield f'promise-scalar-{kind}', True, image(2, [[0, kind], [8, 0]], 2)
+    records = [[0, 3], [0, 2], [4, 2, 0, 2], [1, 4], [8, 8],
+               [8, 10], [1, 12], [2, NONE, 1, 0, 14, 0], [8, 16]]
+    yield 'promise-nested-union-array-object', True, image(2, records, 22)
+    # A following array also needs to recognize the promise record's length.
+    yield 'promise-followed-by-array', True, image(2, [[0, 3], [8, 0], [1, 2]], 4)
 
 
 def callable_properties():

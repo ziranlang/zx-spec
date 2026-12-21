@@ -30,7 +30,9 @@ enum {
      literal value: [tag, kind, value], where kind is 1 (number) or 3
      (string) and value is the string pool index of its exact text. */
   ZX_TYPE_ALIAS = 6,
-  ZX_TYPE_LITERAL = 7
+  ZX_TYPE_LITERAL = 7,
+  /* A typed promise preserves its resolved type: [tag, child offset]. */
+  ZX_TYPE_PROMISE = 8
 };
 
 #define ZX_TYPE_BYTES 12

@@ -410,8 +410,9 @@ enum {
      append one value, replace a run with the items of another array, copy a
      run, or find a value by SAME_VALUE equality. UNITS_FIND finds a run of
      code units forward or back. OWN_KEYS lists a plain record's own visible
-     string keys in insertion order. Starts and counts clamp like UNITS; any
-     other operand is an error: no conversion, getter, proxy or prototype. */
+     string keys: array-index keys ascending, then the others in insertion
+     order. Starts and counts clamp like UNITS; any other operand is an
+     error: no conversion, getter, proxy or prototype. */
   ZX_BUILTIN_ITEMS_APPEND,
   ZX_BUILTIN_ITEMS_SPLICE,
   ZX_BUILTIN_ITEMS_RANGE,

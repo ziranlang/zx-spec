@@ -5,8 +5,9 @@
 - Add neutral item and unit builtins: ITEMS_APPEND (232), ITEMS_SPLICE
   (233), ITEMS_RANGE (234) and ITEMS_FIND (235) work on a dense array as
   stored; UNITS_FIND (236) finds a run of code units forward or back;
-  OWN_KEYS (237) lists a plain record's own visible string keys in insertion
-  order. Starts and counts clamp like UNITS and other operands are errors.
+  OWN_KEYS (237) lists a plain record's own visible string keys, array-index
+  keys ascending and then the others in insertion order. Starts and counts
+  clamp like UNITS and other operands are errors.
   Add memory operations UNITS (16), which makes a string of 16-bit code
   units, and UNIT_DATA (17), which stores a string's code units, so modules
   run string algorithms in C. The builtin table now has 238 slots.

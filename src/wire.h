@@ -32,7 +32,13 @@ enum {
   ZX_TYPE_ALIAS = 6,
   ZX_TYPE_LITERAL = 7,
   /* A typed promise preserves its resolved type: [tag, child offset]. */
-  ZX_TYPE_PROMISE = 8
+  ZX_TYPE_PROMISE = 8,
+  /* A bound type variable carries its text name. A tuple preserves each
+     position. A generic signature binds earlier PARAMETER descriptors and
+     then names its earlier FUNCTION body. These are public types only. */
+  ZX_TYPE_PARAMETER = 9,
+  ZX_TYPE_TUPLE = 10,
+  ZX_TYPE_GENERIC = 11
 };
 
 #define ZX_TYPE_BYTES 12
@@ -203,18 +209,19 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 /* Operand count, operand types and result type of a memory operation. */
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
-  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3};
+  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1,
+                                         1, 1, 2, 1, 2, 2, 2, 2, 3};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
-  *result =
-      op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
-              op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
-          ? ZX01_VOID
-      : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES || op == ZX_MEMORY_ARRAY ||
-              op == ZX_MEMORY_BYTES || op == ZX_MEMORY_UNITS
-          ? ZX01_DYN
-          : ZX01_I32;
+  *result = op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
+                    op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
+                ? ZX01_VOID
+            : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES ||
+                    op == ZX_MEMORY_ARRAY || op == ZX_MEMORY_BYTES ||
+                    op == ZX_MEMORY_UNITS
+                ? ZX01_DYN
+                : ZX01_I32;
   if (op == ZX_MEMORY_DATA || op == ZX_MEMORY_UNIT_DATA) {
     operands[1] = ZX01_DYN;
   }

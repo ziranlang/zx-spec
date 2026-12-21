@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Describe bound type variables, required ordered tuples and generic function
+  signatures with public descriptor tags 9–11. Keep ZX01 magic and revisions.
+
 - Add neutral item and unit builtins: ITEMS_APPEND (232), ITEMS_SPLICE
   (233), ITEMS_RANGE (234) and ITEMS_FIND (235) work on a dense array as
   stored; UNITS_FIND (236) finds a run of code units forward or back;

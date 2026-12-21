@@ -153,9 +153,43 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       }
       break;
     }
+    case ZX_TYPE_PARAMETER:
     case ZX_TYPE_NAMED:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid named type");
       break;
+    case ZX_TYPE_TUPLE: {
+      uint32_t count = zx_descriptors_word(d);
+      zx_descriptors_require(d, count <= (length - d->at) / 4, "invalid tuple members");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        zx_descriptors_ref(d, "invalid tuple member");
+      }
+      break;
+    }
+    case ZX_TYPE_GENERIC: {
+      uint32_t count = zx_descriptors_word(d);
+      size_t parameters = d->at;
+      zx_descriptors_require(d, count && count <= 64 && count <= (length - d->at) / 4,
+                             "invalid generic parameters");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        uint32_t ref = zx_descriptors_word(d);
+        zx_descriptors_require(d,
+                               zx_descriptors_has(d, ref) &&
+                                   zx_image_word(d->data + d->begin +
+                                                 (size_t)ref * 4) == ZX_TYPE_PARAMETER,
+                               "invalid generic parameter");
+        for (uint32_t prior = 0; prior < k && !d->error; prior++) {
+          uint32_t previous = zx_image_word(d->data + parameters + (size_t)prior * 4);
+          zx_descriptors_require(d, previous != ref, "duplicate generic parameter");
+        }
+      }
+      uint32_t ref = zx_descriptors_word(d);
+      zx_descriptors_require(d,
+                             zx_descriptors_has(d, ref) &&
+                                 zx_image_word(d->data + d->begin + (size_t)ref * 4) ==
+                                     ZX_TYPE_FUNCTION,
+                             "invalid generic body");
+      break;
+    }
     case ZX_TYPE_ALIAS:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid alias name");
       zx_descriptors_ref(d, "invalid alias target");

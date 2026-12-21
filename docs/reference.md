@@ -134,6 +134,7 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | capabilities.h | out of memory |
 | capabilities.h | truncated import |
 | capabilities.h | unsupported host ABI |
+| descriptors.h | duplicate generic parameter |
 | descriptors.h | invalid alias name |
 | descriptors.h | invalid alias target |
 | descriptors.h | invalid descriptor count |
@@ -147,6 +148,9 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid function descriptor |
 | descriptors.h | invalid function flags |
 | descriptors.h | invalid function properties |
+| descriptors.h | invalid generic body |
+| descriptors.h | invalid generic parameter |
+| descriptors.h | invalid generic parameters |
 | descriptors.h | invalid literal kind |
 | descriptors.h | invalid literal value |
 | descriptors.h | invalid named type |
@@ -156,6 +160,8 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid record fields |
 | descriptors.h | invalid record name |
 | descriptors.h | invalid revision |
+| descriptors.h | invalid tuple member |
+| descriptors.h | invalid tuple members |
 | descriptors.h | invalid union member |
 | descriptors.h | invalid union members |
 | descriptors.h | out of memory |
@@ -766,9 +772,43 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       }
       break;
     }
+    case ZX_TYPE_PARAMETER:
     case ZX_TYPE_NAMED:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid named type");
       break;
+    case ZX_TYPE_TUPLE: {
+      uint32_t count = zx_descriptors_word(d);
+      zx_descriptors_require(d, count <= (length - d->at) / 4, "invalid tuple members");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        zx_descriptors_ref(d, "invalid tuple member");
+      }
+      break;
+    }
+    case ZX_TYPE_GENERIC: {
+      uint32_t count = zx_descriptors_word(d);
+      size_t parameters = d->at;
+      zx_descriptors_require(d, count && count <= 64 && count <= (length - d->at) / 4,
+                             "invalid generic parameters");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        uint32_t ref = zx_descriptors_word(d);
+        zx_descriptors_require(d,
+                               zx_descriptors_has(d, ref) &&
+                                   zx_image_word(d->data + d->begin +
+                                                 (size_t)ref * 4) == ZX_TYPE_PARAMETER,
+                               "invalid generic parameter");
+        for (uint32_t prior = 0; prior < k && !d->error; prior++) {
+          uint32_t previous = zx_image_word(d->data + parameters + (size_t)prior * 4);
+          zx_descriptors_require(d, previous != ref, "duplicate generic parameter");
+        }
+      }
+      uint32_t ref = zx_descriptors_word(d);
+      zx_descriptors_require(d,
+                             zx_descriptors_has(d, ref) &&
+                                 zx_image_word(d->data + d->begin + (size_t)ref * 4) ==
+                                     ZX_TYPE_FUNCTION,
+                             "invalid generic body");
+      break;
+    }
     case ZX_TYPE_ALIAS:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid alias name");
       zx_descriptors_ref(d, "invalid alias target");
@@ -1200,7 +1240,13 @@ enum {
   ZX_TYPE_ALIAS = 6,
   ZX_TYPE_LITERAL = 7,
   /* A typed promise preserves its resolved type: [tag, child offset]. */
-  ZX_TYPE_PROMISE = 8
+  ZX_TYPE_PROMISE = 8,
+  /* A bound type variable carries its text name. A tuple preserves each
+     position. A generic signature binds earlier PARAMETER descriptors and
+     then names its earlier FUNCTION body. These are public types only. */
+  ZX_TYPE_PARAMETER = 9,
+  ZX_TYPE_TUPLE = 10,
+  ZX_TYPE_GENERIC = 11
 };
 
 #define ZX_TYPE_BYTES 12
@@ -1371,18 +1417,19 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 /* Operand count, operand types and result type of a memory operation. */
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
-  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3};
+  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1,
+                                         1, 1, 2, 1, 2, 2, 2, 2, 3};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
-  *result =
-      op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
-              op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
-          ? ZX01_VOID
-      : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES || op == ZX_MEMORY_ARRAY ||
-              op == ZX_MEMORY_BYTES || op == ZX_MEMORY_UNITS
-          ? ZX01_DYN
-          : ZX01_I32;
+  *result = op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
+                    op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
+                ? ZX01_VOID
+            : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES ||
+                    op == ZX_MEMORY_ARRAY || op == ZX_MEMORY_BYTES ||
+                    op == ZX_MEMORY_UNITS
+                ? ZX01_DYN
+                : ZX01_I32;
   if (op == ZX_MEMORY_DATA || op == ZX_MEMORY_UNIT_DATA) {
     operands[1] = ZX01_DYN;
   }

@@ -106,6 +106,16 @@ any record start in the completed table, or `none`.
 | 6 alias | text name, target child offset |
 | 7 literal | kind (`1` number, `2` boolean, `3` string), text index of exact spelling |
 | 8 promise | offset of the earlier descriptor for the resolved value |
+| 9 parameter | text name of a bound type variable |
+| 10 tuple | position count, child descriptor offset per position |
+| 11 generic | parameter count (1–64), earlier tag-9 offset per parameter, earlier tag-3 body offset |
+
+A generic descriptor binds its variables independently for each use of its
+function body. A parameter reference inside that body denotes the corresponding
+binding, including inside tuples, arrays, callbacks and records. Tuple positions
+are required and ordered. These descriptors introduce no execution behavior.
+Constraints, defaults, optional tuple positions and variadic tuples are outside
+this representation; writers must not silently erase those distinctions.
 
 A typed promise preserves its type argument in tag 8, including `unknown`,
 unions, objects and nested promises. Its child must name a completed earlier

@@ -68,7 +68,7 @@ def fixtures():
             changed = [row[:] for row in records]
             changed[record][field] = ref
             yield f'reference-{record}-{field}-{ref}', False, image(2, changed)
-    for record, field, value in ((0, 0, 0x10000), (0, 0, 9), (0, 1, 16),
+    for record, field, value in ((0, 0, 0x10000), (0, 0, 12), (0, 1, 16),
                                   (2, 1, 3), (2, 3, 3), (2, 5, 4),
                                   (3, 1, NONE), (3, 4, 4), (3, 5, 2),
                                   (4, 1, NONE), (5, 1, 3), (6, 1, NONE),
@@ -93,6 +93,25 @@ def fixtures():
         yield f'truncated-{stop}', False, truncated
     yield from callable_properties()
     yield from promise_types()
+    yield from generic_types()
+
+
+def generic_types():
+    records = [[0, 1], [9, 0], [3, 1, 2, 2, 0], [10, 2, 2, 4],
+               [3, 1, 2, 9, 0], [11, 1, 2, 13]]
+    yield 'generic-callback-tuple', True, image(2, records, 18)
+    yield 'empty-tuple', True, image(2, [[10, 0]], 0)
+    for record, field, value in ((1, 1, 3), (3, 1, NONE), (3, 2, 3),
+                                  (5, 1, 0), (5, 1, NONE), (5, 2, 0),
+                                  (5, 2, 3), (5, 2, 18), (5, 3, 9),
+                                  (5, 3, NONE)):
+        changed = [row[:] for row in records]
+        changed[record][field] = value
+        yield f'generic-bad-{record}-{field}-{value}', False, image(2, changed, 18)
+    yield 'generic-duplicate-variable', False, image(
+        2, records[:-1] + [[11, 2, 2, 2, 13]], 18)
+    for offset in range(19, 22):
+        yield f'generic-export-interior-{offset}', False, image(2, records, offset)
 
 
 def promise_types():

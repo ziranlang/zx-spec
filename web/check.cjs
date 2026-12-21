@@ -283,8 +283,11 @@ const url = pathToFileURL(
         }
         await page.goBack();
         await page.waitForSelector("#compare-zx01-and-the-jvm:visible");
+        // A fragment change reuses the previous document's networkidle state.
+        // Load the deep link in a fresh document so reload waits for its assets.
+        await page.goto("about:blank");
         await page.goto(url + "#compare-zx01-and-uxn");
-        // Let deferred site assets finish before deliberately reloading.
+        await page.waitForSelector("#compare-zx01-and-uxn:visible");
         await page.waitForLoadState("networkidle");
         await page.reload();
         await page.waitForSelector("#compare-zx01-and-uxn:visible");

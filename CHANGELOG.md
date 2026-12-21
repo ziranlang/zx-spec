@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Test comparison links on a fresh page before reloading. This lets the
+  browser finish loading the page icon and other assets on a direct visit.
+
 - Preserve typed promise results in public descriptor tag 8. Validate its
   reference to an earlier descriptor with the shared C99 reader and retain
   scalar kind 11 for promises whose result is unspecified. Keep the current

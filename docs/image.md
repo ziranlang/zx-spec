@@ -451,6 +451,21 @@ loader and independent scanner: exact provider/ABI and packed signature,
 bounded references and unique nonempty operation names without NUL. This
 declaration check does not establish provider availability or grant host access.
 Preserve protected-call, stack-inspection and debug behavior during adaptation.
+
+`HANDLE_CALL(body, handler)` requires exactly two function operands, validated
+before invocation. It calls `body()` and returns `[true, result]`. On an
+exception, it calls `handler(exception)` exactly once before the failing
+frames unwind and returns `[false, handlerResult]`. If that handler throws,
+the result is `[false, newException]`. Values, including promises and arrays,
+cross this boundary unchanged; the operation does not unpack or await them.
+Invalid operands raise `HandledCallArgumentError`.
+
+The shared C engine implements this operation on every host using it.
+A runner without that engine recognizes the identifier and raises
+`SharedEngineRequired` before invoking either operand, with the message
+`HANDLE_CALL requires the shared C engine; this web runner does not include it`.
+Such a runner supports the operation once it uses the shared C engine.
+
 On a dynamic call, pack arguments once for convention 1. For convention 0,
 apply the public signature adapter and check the resulting argument types.
 The adapter maps a void result to undefined and boxes a typed result exactly

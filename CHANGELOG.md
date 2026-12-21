@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add HANDLE_CALL (268): run a body function with a handler function that
+  receives an exception before the failing frames unwind. The result is
+  [true, value] or [false, handlerResult], and both operands must be
+  functions. The builtin table now has 269 slots.
+
 - Add neutral fiber builtins: FIBER_NEW (263), FIBER_RESUME
   (264), FIBER_YIELD (265), FIBER_STATE (266) and FIBER_CURRENT
   (267). A fiber runs a function on its own execution stack and

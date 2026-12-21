@@ -484,6 +484,12 @@ enum {
   ZX_BUILTIN_FIBER_YIELD,
   ZX_BUILTIN_FIBER_STATE,
   ZX_BUILTIN_FIBER_CURRENT,
+  /* HANDLE_CALL(body, handler) invokes body() and returns [true, value].
+     On an exception, handler(error) runs exactly once before failing frames
+     unwind, and the result is [false, handlerResult]. If the handler throws,
+     the result is [false, newException]; this handler is not called again.
+     Both operands must be functions. Values cross unchanged. */
+  ZX_BUILTIN_HANDLE_CALL,
   ZX_BUILTIN_COUNT
 };
 

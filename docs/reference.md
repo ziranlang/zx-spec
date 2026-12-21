@@ -406,6 +406,18 @@ enum {
   ZX_BUILTIN_UNITS,
   ZX_BUILTIN_JOIN,
   ZX_BUILTIN_UNIT_STRING,
+  /* Neutral item and unit operations. Items are a dense array as stored:
+     append one value, replace a run with the items of another array, copy a
+     run, or find a value by SAME_VALUE equality. UNITS_FIND finds a run of
+     code units forward or back. OWN_KEYS lists a plain record's own visible
+     string keys in insertion order. Starts and counts clamp like UNITS; any
+     other operand is an error: no conversion, getter, proxy or prototype. */
+  ZX_BUILTIN_ITEMS_APPEND,
+  ZX_BUILTIN_ITEMS_SPLICE,
+  ZX_BUILTIN_ITEMS_RANGE,
+  ZX_BUILTIN_ITEMS_FIND,
+  ZX_BUILTIN_UNITS_FIND,
+  ZX_BUILTIN_OWN_KEYS,
   ZX_BUILTIN_COUNT
 };
 
@@ -1333,6 +1345,9 @@ enum {
   ZX_MEMORY_TEXT_BYTES, /* address bytes -> dyn text of exactly bytes of UTF-8 */
   ZX_MEMORY_ARRAY,      /* address count -> dyn array of count stored values */
   ZX_MEMORY_BYTES,      /* address bytes -> dyn byte string of exactly those bytes */
+  ZX_MEMORY_UNITS,      /* address count -> dyn string of count 16-bit code units */
+  ZX_MEMORY_UNIT_DATA,  /* address dyn-string capacity -> units, storing at most
+                           capacity of them as 16-bit words */
   ZX_MEMORY_OPERATIONS
 };
 
@@ -1355,7 +1370,7 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 /* Operand count, operand types and result type of a memory operation. */
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
-  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2};
+  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
@@ -1364,10 +1379,10 @@ static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
               op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
           ? ZX01_VOID
       : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES || op == ZX_MEMORY_ARRAY ||
-              op == ZX_MEMORY_BYTES
+              op == ZX_MEMORY_BYTES || op == ZX_MEMORY_UNITS
           ? ZX01_DYN
           : ZX01_I32;
-  if (op == ZX_MEMORY_DATA) {
+  if (op == ZX_MEMORY_DATA || op == ZX_MEMORY_UNIT_DATA) {
     operands[1] = ZX01_DYN;
   }
   if (op == ZX_MEMORY_UTF8) {

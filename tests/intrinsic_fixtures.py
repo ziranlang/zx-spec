@@ -75,10 +75,11 @@ def fixtures():
                 yield case(f'guard-long-{selector}', False, 74, operands + [0])
         for selector in (23, 24, 139, 140, 141):
             yield case(f'reserved-builtin-{selector}', False, 24, [selector])
-        # Exact current table has 232 slots; test the newly extracted suffix
+        # Exact current table has 238 slots; test the newly extracted suffix
         # and its upper boundary, without embedding builtin behavior here.
-        for selector in (0, 22, 25, 138, 142, 197, 198, 225, 226, 227, 231, 232, 233, NONE):
-            yield case(f'builtin-bound-{selector}', selector < 232,
+        for selector in (0, 22, 25, 138, 142, 197, 198, 225, 226, 227, 231, 232, 237,
+                         238, 239, NONE):
+            yield case(f'builtin-bound-{selector}', selector < 238,
                        24, [selector])
         yield case('empty-array', True, 20, [])
         yield case('empty-object', True, 21, [])

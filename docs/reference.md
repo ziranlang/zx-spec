@@ -331,23 +331,9 @@ enum {
   ZX_BUILTIN_OBJECT_FROZEN,
   ZX_BUILTIN_OBJECT_SEALED,
   ZX_BUILTIN_OBJECT_SET_PROTOTYPE,
-  ZX_BUILTIN_REFLECT_GET,
-  ZX_BUILTIN_REFLECT_SET,
-  ZX_BUILTIN_REFLECT_HAS,
-  ZX_BUILTIN_REFLECT_DESCRIPTOR,
-  ZX_BUILTIN_REFLECT_KEYS,
-  ZX_BUILTIN_REFLECT_DEFINE,
-  ZX_BUILTIN_REFLECT_DELETE,
-  ZX_BUILTIN_REFLECT_PROTOTYPE,
-  ZX_BUILTIN_REFLECT_SET_PROTOTYPE,
-  ZX_BUILTIN_REFLECT_EXTENSIBLE,
-  ZX_BUILTIN_REFLECT_PREVENT,
-  ZX_BUILTIN_REFLECT_APPLY,
-  ZX_BUILTIN_DELETE,
-  ZX_BUILTIN_REFLECT_CONSTRUCT,
-  ZX_BUILTIN_PROXY,
-  ZX_BUILTIN_REVOCABLE,
-  ZX_BUILTIN_INTL,
+  /* Retired slots 157 through 168 and 170 through 172 stay unassigned. */
+  ZX_BUILTIN_DELETE = 169,
+  ZX_BUILTIN_INTL = 173,
   ZX_BUILTIN_ATOMICS,
   ZX_BUILTIN_REGEXP,
   ZX_BUILTIN_REGEXP_ESCAPE,
@@ -372,46 +358,25 @@ enum {
   ZX_BUILTIN_ASYNC_RUN,
   ZX_BUILTIN_DELAY,
   ZX_BUILTIN_MAPPING,
-  /* Neutral value machinery for compatibility modules: raw tables, packs,
-     byte strings, metatable storage, tail requests and call inspection.
-     Language behavior stays in the modules; these wrap engine primitives. */
-  ZX_BUILTIN_TABLE_NEW,
-  ZX_BUILTIN_TABLE_GET,
-  ZX_BUILTIN_TABLE_SET,
-  ZX_BUILTIN_TABLE_LENGTH,
-  ZX_BUILTIN_TABLE_META,
-  ZX_BUILTIN_TABLE_SET_META,
-  ZX_BUILTIN_VALUE_META,
-  ZX_BUILTIN_VALUE_SET_META,
-  ZX_BUILTIN_SAME_VALUE,
-  ZX_BUILTIN_IS_PACK,
-  ZX_BUILTIN_MAKE_PACK,
-  ZX_BUILTIN_AS_BYTES,
-  ZX_BUILTIN_AS_TEXT,
-  ZX_BUILTIN_BYTES_OF,
-  ZX_BUILTIN_TAIL_REQUEST,
-  ZX_BUILTIN_INVOKE_VALUES,
+  /* Explicit value identity, calls and storage inspection. */
+  ZX_BUILTIN_SAME_VALUE = 206,
+  ZX_BUILTIN_BYTES_OF = 211,
+  ZX_BUILTIN_INVOKE_VALUES = 213,
   ZX_BUILTIN_VALUE_ID,
   ZX_BUILTIN_IS_CLOSURE,
   ZX_BUILTIN_CALL_WITH_RECEIVER,
   ZX_BUILTIN_PARAMETER_TYPE,
   ZX_BUILTIN_VALUE_TYPE,
-  ZX_BUILTIN_TABLE_ENTRY,
-  ZX_BUILTIN_IS_BYTES,
-  ZX_BUILTIN_FUNCTION_FIELD,
-  ZX_BUILTIN_USERDATA_STATE,
+  ZX_BUILTIN_IS_BYTES = 220,
+  ZX_BUILTIN_USERDATA_STATE = 222,
   ZX_BUILTIN_IS_ACCESSOR,
-  ZX_BUILTIN_SEQUENCE_LENGTH,
-  ZX_BUILTIN_USERDATA_CLASS,
-  /* Compiled Lua literals intern one source byte per unit, so their byte
-     string is the units themselves; only real-Unicode text re-encodes. */
-  ZX_BUILTIN_AS_LITERAL_BYTES,
+  ZX_BUILTIN_USERDATA_CLASS = 225,
   /* Neutral string storage for every module: the length of a string, array
      or numeric view, one code unit, a run of code units, the join of two
      strings and the string of one code unit. Strings stay as stored, byte
      strings keep their mark, and any other operand is an error: no
      conversion or property lookup. */
-  ZX_BUILTIN_LENGTH_OF,
+  ZX_BUILTIN_LENGTH_OF = 227,
   ZX_BUILTIN_UNIT_AT,
   ZX_BUILTIN_UNITS,
   ZX_BUILTIN_JOIN,
@@ -458,12 +423,87 @@ enum {
   ZX_BUILTIN_GC_COLLECT,
   ZX_BUILTIN_GC_COUNT,
   ZX_BUILTIN_GC_AUTOMATIC,
+  /* Strict object operations for compatibility modules and frontend
+     lowering. PROPERTY_GET (object, key, receiver) reads a property for a
+     receiver; PROPERTY_SET (object, key, value, receiver), PROPERTY_HAS
+     (object, key), PROPERTY_DEFINE (object, key, descriptor record) and
+     PROPERTY_DELETE (object, key) give 1 or 0; PROPERTY_KEYS (object)
+     lists every own string and symbol key in storage order; PARENT_SET
+     (object, parent or null) and EXTENSIONS_PREVENT (object) give 1 or 0;
+     CALL_THIS (function, this, arguments) calls with an explicit this;
+     CONSTRUCT (function, arguments, new target) constructs; IS_CONSTRUCTOR
+     (value) gives 1 or 0. Keys are strings or symbols, targets are objects
+     and argument lists are dense arrays; any other operand is an error with
+     no conversion. Calls and construction fail as the engine's own call and
+     new do. */
+  ZX_BUILTIN_PROPERTY_GET,
+  ZX_BUILTIN_PROPERTY_SET,
+  ZX_BUILTIN_PROPERTY_HAS,
+  ZX_BUILTIN_PROPERTY_DEFINE,
+  ZX_BUILTIN_PROPERTY_DELETE,
+  ZX_BUILTIN_PROPERTY_KEYS,
+  ZX_BUILTIN_PARENT_SET,
+  ZX_BUILTIN_EXTENSIONS_PREVENT,
+  ZX_BUILTIN_CALL_THIS,
+  ZX_BUILTIN_CONSTRUCT,
+  ZX_BUILTIN_IS_CONSTRUCTOR,
+  /* Delegating objects. EXOTIC_NEW (methods, state, kind, backing) makes an
+     object whose every ZX_OPERATION calls methods[operation] as
+     method(state, operands...); kind bit 1 makes it callable and bit 2
+     constructible, fixed at creation. A missing method is an engine error
+     at call time. The backing object, or undefined, is one the methods stay
+     consistent with; a host may check results against it. EXOTIC_STATE
+     (value) gives a delegating object's state and undefined for any other
+     value. */
+  ZX_BUILTIN_EXOTIC_NEW,
+  ZX_BUILTIN_EXOTIC_STATE,
+  /* RECEIVER_FUNCTION (function, context, name, length) makes a function
+     that cannot be constructed. Called with the receiver T and arguments A,
+     it runs function(context, [T, ...A]); a call without a receiver passes
+     undefined. It reports the given string as its name and the given
+     non-negative integer as its length. */
+  ZX_BUILTIN_RECEIVER_FUNCTION,
+  /* EXOTIC_REVOKE (object) ends a delegating object's operations: every
+     later object operation on it fails as the engine's own revoked-object
+     error, without calling a method, and a host carrier for it is revoked
+     too. Its kind and state stay readable. The module that made the object
+     decides when to revoke it. */
+  ZX_BUILTIN_EXOTIC_REVOKE,
   ZX_BUILTIN_COUNT
+};
+
+/* Object operations in their fixed table order, with their operands after
+   the object: GET (key, receiver), SET (key, value, receiver), HAS (key),
+   OWN_PROPERTY (key) giving a complete descriptor record or undefined,
+   OWN_KEYS () giving every own string and symbol key, DEFINE (key,
+   descriptor record), DELETE (key), PARENT (), SET_PARENT (object or null),
+   EXTENSIBLE (), PREVENT_EXTENSIONS (), CALL (this, arguments), CONSTRUCT
+   (arguments, new target) and VALUE_TYPE () giving the storage category the
+   object presents. Predicates and changes give 1 or 0. */
+enum {
+  ZX_OPERATION_GET,
+  ZX_OPERATION_SET,
+  ZX_OPERATION_HAS,
+  ZX_OPERATION_OWN_PROPERTY,
+  ZX_OPERATION_OWN_KEYS,
+  ZX_OPERATION_DEFINE,
+  ZX_OPERATION_DELETE,
+  ZX_OPERATION_PARENT,
+  ZX_OPERATION_SET_PARENT,
+  ZX_OPERATION_EXTENSIBLE,
+  ZX_OPERATION_PREVENT_EXTENSIONS,
+  ZX_OPERATION_CALL,
+  ZX_OPERATION_CONSTRUCT,
+  ZX_OPERATION_VALUE_TYPE,
+  ZX_OPERATION_COUNT
 };
 
 /* Table capacity includes holes. Check before decoding or dispatching a slot. */
 static inline int zx_wire_builtin_valid(uint32_t id) {
-  return id < ZX_BUILTIN_COUNT && id != 23 && id != 24 && (id < 139 || id > 141);
+  return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
+         (id < 139 || id > 141) && (id < 198 || id > 205) && (id < 207 || id > 210) &&
+         id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
+         (id < 157 || id > 168) && (id < 170 || id > 172);
 }
 
 #endif

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Retire the Reflect builtins 157 through 168 and 170 and the Proxy builtins
+  171 and 172; readers reject them as unassigned. Add strict object
+  operations PROPERTY_GET through IS_CONSTRUCTOR (248 through 258) for
+  compatibility modules and frontend lowering: explicit receivers, keys,
+  parents, new targets and dense argument lists, with no conversion. Add
+  delegating objects, EXOTIC_NEW (259) and EXOTIC_STATE (260), whose
+  object operations call a method table in the ZX_OPERATION order the
+  header now fixes, RECEIVER_FUNCTION (261), a function that passes its
+  call's receiver to a callback, and EXOTIC_REVOKE (262), which ends a
+  delegating object's operations and revokes its host carrier. The builtin
+  table now has 263 slots.
+
 - Add neutral collector builtins: GC_COLLECT (245) runs a full
   collection, GC_COUNT (246) reports the collector's heap estimate in
   KiB and GC_AUTOMATIC (247) turns collection at allocation

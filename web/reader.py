@@ -20,13 +20,26 @@ REPO = 'https://git.waozi.xyz/ziran/zx-spec'
 
 # The same chapter groups drive navigation, deep links and the print menu.
 CHAPTERS = {
-    'walk': ('Explore', ['walk']),
+    'explore': ('Explore', ['walk']),
     'guide': ('Guide', ['guide']),
     'compare': ('Compare', ['compare']),
-    'image': ('Rules', ['image']),
+    'rules': ('Rules', ['image']),
     'reference': ('Reference', ['reference']),
-    'audit': ('Appendix', ['audit', 'integration', 'library-layout']),
+    'appendix': ('Appendix', ['audit', 'integration', 'library-layout']),
 }
+# Every anchor is a route named after the tab that shows it, such as
+# #rules/encoding or #explore/hello-world/lua/byte-196.
+ROUTES = {'walk': 'explore', 'guide': 'guide', 'compare': 'compare', 'image': 'rules',
+          'reference': 'reference', 'audit': 'appendix', 'integration': 'appendix/integration',
+          'library-layout': 'appendix/library-layout'}
+LIBRARY = 'explore/library'
+EXAMPLES = SOURCE / 'examples'
+
+
+def example_asset(path):
+    """Downloads keep their place below examples/, so each example is one folder."""
+    return 'assets/zx-spec/' + (path.relative_to(EXAMPLES).as_posix()
+                                if path.is_relative_to(EXAMPLES) else path.name)
 
 
 def comparison_chart(table, block):
@@ -141,7 +154,7 @@ def file_map(fields, size):
         if first >= end or first % 4 or end % 4:
             raise ValueError('The illustrated group does not cover whole words')
         stripes = ''.join(f'<i data-offset="{n}"></i>' for n in range(first, end, 4))
-        groups.append(f'<a href="#byte-{first}" style="--words:{(end-first)//4}" '
+        groups.append(f'<a href="#{LIBRARY}/byte-{first}" style="--words:{(end-first)//4}" '
                       f'aria-label="{label}, bytes {first} to {end-1}. {question}" title="{question}">'
                       f'<span>{label}</span><span class="zx-stripes" aria-hidden="true">{stripes}</span>'
                       f'<small>{first}–{end-1}</small></a>')
@@ -153,7 +166,7 @@ def figure(name, vector):
         title, fields = FIGURES[name]
         parts = []
         for offset, label, note in fields:
-            marker = '—' if offset is None else f'<a href="#byte-{offset}">Byte {offset}</a>'
+            marker = '—' if offset is None else f'<a href="#{LIBRARY}/byte-{offset}">Byte {offset}</a>'
             parts.append(f'<li>{marker}<b>{label}</b><span>{note}</span></li>')
         body = '<ol>' + ''.join(parts) + '</ol>'
     else:
@@ -164,7 +177,7 @@ def figure(name, vector):
         title = f'File size · {len(vector)} bytes' if name == 'word' else 'Two prefix bytes, two bytes to return'
         cells = ''.join(f'<code>{byte:02x}</code>' for byte in vector[offset:offset + 4])
         meanings = ''.join(f'<span>{label}</span>' for label in labels)
-        body = f'<a href="#byte-{offset}">Byte {offset}</a><div>{cells}{meanings}</div>'
+        body = f'<a href="#{LIBRARY}/byte-{offset}">Byte {offset}</a><div>{cells}{meanings}</div>'
     return f'<figure class="zx-figure zx-{name}"><figcaption>{title}</figcaption>{body}</figure>'
 
 
@@ -192,9 +205,18 @@ class Reader:
         examples = self.contract['examples']
         for asset in [*self.contract['assets'], *examples.values()]:
             path = SOURCE / asset
-            self.assets[f'assets/zx-spec/{path.name}'] = path.read_bytes()
+            self.assets[example_asset(path)] = path.read_bytes()
+        self.explored = {}
+        for key, asset in examples.items():
+            if asset.endswith('/example.json'):
+                path = SOURCE / asset
+                self.explored[key] = json.loads(path.read_text())
+                for variant in self.explored[key]['variants']:
+                    image = path.parent / variant['file']
+                    self.assets[example_asset(image)] = image.read_bytes()
         self.books = {}
-        self.contents = [(1, 'walk', 'Inside library.zx'), (2, 'execution', 'How the library loads')]
+        self.contents = [(1, 'explore', 'Inside library.zx'),
+                         (2, f'{LIBRARY}/execution', 'How the library loads')]
         self.documents = {Path(name).stem: SOURCE / name for name in self.contract['documents'].values()}
         for book in self.documents:
             self.books[book] = self.render(book)
@@ -208,11 +230,11 @@ class Reader:
         if not path.is_file():
             raise ValueError(f'Missing public reader link: {href}')
         if path.parent == DOCS and path.stem in self.documents and path.suffix == '.md':
-            return '#' + path.stem + ('-' + url.fragment if url.fragment else '')
+            return '#' + ROUTES[path.stem] + ('/' + url.fragment if url.fragment else '')
         if path.suffix == '.h':
-            return '#reference-' + path.name.replace('.', '')
+            return '#reference/' + path.name.replace('.', '')
         if path.suffix in ('.zx', '.bin', '.svg', '.json'):
-            target = f'assets/zx-spec/{path.name}'
+            target = example_asset(path)
             self.assets[target] = path.read_bytes()
             return target
         return f'{REPO}/src/commit/{self.commit}/{relative}' + ('#' + url.fragment if url.fragment else '')
@@ -232,8 +254,9 @@ class Reader:
             for image in doc.select('p > img:only-child'):
                 name = Path(image['src']).stem
                 image.parent.replace_with(BeautifulSoup(figure(name, vector), 'html.parser'))
+        route = ROUTES[book]
         for node in doc.select('[id]'):
-            node['id'] = book + '-' + node['id']
+            node['id'] = route + '/' + node['id']
         for heading in doc.find_all(re.compile('^h[1-6]$')):
             level = int(heading.name[1])
             heading.name = f'h{min(6, level + 1)}'
@@ -295,16 +318,16 @@ class Reader:
             if book in ('guide', 'library-layout') and headers[0] == 'Offset':
                 table['class'] = 'zx-offsets'
                 for cell in table.select('tbody tr td:first-child'):
-                    cell.string.wrap(doc.new_tag('a', href='#byte-' + cell.get_text(strip=True)))
+                    cell.string.wrap(doc.new_tag('a', href=f'#{LIBRARY}/byte-' + cell.get_text(strip=True)))
             if book == 'guide' and headers == ['Word', 'Meaning']:
                 for row in table.select('tbody tr'):
-                    row['id'] = 'term-' + row.td.get_text(strip=True).lower().replace(' ', '-')
+                    row['id'] = 'guide/term-' + row.td.get_text(strip=True).lower().replace(' ', '-')
                     row.td.string.wrap(doc.new_tag('a', href='#' + row['id']))
             if book == 'reference' and headers[:2] == ['Decimal', 'Operation']:
                 table['class'] = 'zx01-ops'
                 for row in table.select('tbody tr'):
                     row['data-k'] = row.get_text(' ', strip=True).lower()
-                    row['id'] = 'opcode-' + row.td.get_text(strip=True)
+                    row['id'] = 'reference/opcode-' + row.td.get_text(strip=True)
                     link = doc.new_tag('a', href='#' + row['id'])
                     link.string = row.td.get_text(strip=True)
                     row.td.clear()
@@ -318,14 +341,14 @@ class Reader:
             check_storage_tables(doc)
         if book == 'reference' and len(doc.select('.zx01-ops')) != 1:
             raise ValueError('Expected one opcode table in the public reference')
-        return f'<article class="zx-book" id="{book}">{doc}</article>'
+        return f'<article class="zx-book" id="{route}">{doc}</article>'
 
     def navigation(self, printing, appendix=False):
         links = ''.join(f'<a class="level-{level}" href="#{key}">{escape(title)}</a>'
                         for level, key, title in self.contents if not printing or level <= 2)
         if printing:
             return f'<nav class="zx-contents">{links}</nav>'
-        examples = '<a href="#layout">SDK examples</a>' if appendix else ''
+        examples = '<a href="#appendix/sdk-layout">SDK examples</a>' if appendix else ''
         tabs = ''.join(f'<a id="tab-{key}" href="#{key}" aria-controls="panel-{key}">{title}</a>'
                        for key, (title, _) in CHAPTERS.items())
         return ('<div class="zx-tools"><nav class="zx-route" aria-label="Specification tabs">'
@@ -353,12 +376,12 @@ class Reader:
                 raise ValueError(f'Incorrect public annotation at byte {start}')
             label = escape(field['field'])
             meaning = escape(field['meaning'])
-            items.append(f'<li id="byte-{start}" data-offset="{start}"><a href="#byte-{start}"><small>{start} · {label}</small>'
-                         f'<code>{data.hex(" ")}</code></a><p>{meaning}</p></li>')
+            items.append(f'<li id="{LIBRARY}/byte-{start}" data-offset="{start}"><a href="#{LIBRARY}/byte-{start}">'
+                         f'<small>{start} · {label}</small><code>{data.hex(" ")}</code></a><p>{meaning}</p></li>')
             start = end
         if start != len(library):
             raise ValueError('The public walkthrough omits bytes')
-        library_walk = f'''<div id="example-library" data-example="library"><div class="zx-file-title"><h2>Inside library.zx</h2>
+        library_walk = f'''<div id="{LIBRARY}" data-example="library"><div class="zx-file-title"><h2>Inside library.zx</h2>
           <span>{len(library)} bytes · {len(items)} words</span></div>
           {file_map(layout['fields'], len(library))}
           <p class="zx-map-note">Each stripe holds four bytes. Choose a stripe or use the left and right arrows.</p>
@@ -367,35 +390,99 @@ class Reader:
           <div class="zx-step" hidden><div aria-live="polite" aria-atomic="true">
           <small></small><h3></h3><div class="zx-digits"></div><small class="zx-key"></small><p></p></div>
           <div class="zx-controls"><button type="button">← Back</button><button type="button">Next →</button></div>
-          <a href="#execution">Follow execution ↓</a> · <a href="#image-encoding">Encoding rules</a></div></div>
-          <div id="execution"><h3>What happens when the library loads?</h3>
+          <a href="#{LIBRARY}/execution">Follow execution ↓</a> · <a href="#rules/encoding">Encoding rules</a></div></div>
+          <div id="{LIBRARY}/execution" class="zx-loads"><h3>What happens when the library loads?</h3>
           <p>The checker reads the whole file and stops. A runtime that initializes the library
           follows these references. Each reference selects an item in a table. Item zero is the first one.</p>
           {figure('execution', vector)}
-          <p>At <a href="#byte-116">116</a> and <a href="#byte-120">120</a>,
+          <p>At <a href="#{LIBRARY}/byte-116">116</a> and <a href="#{LIBRARY}/byte-120">120</a>,
           <code>ff ff ff ff</code> means there is no program or view to launch.
           The library prints nothing and opens no window.</p></div>
           <p class="zx-interactive"><a href="assets/zx-spec/library.zx">Download library.zx · {len(library)} bytes</a> ·
-          <a href="#image-reference-vector">Check the original bytes</a> · <a href="#guide">Continue to the guide →</a></p></div>'''
-        examples = [('example-library', 'Minimal library', library_walk)]
-        for key in ('hello-world', 'hello'):
-            layout = json.loads((SOURCE / paths[key + '_layout']).read_text())
-            data = (SOURCE / paths[key]).read_bytes()
-            examples.append((f'example-{key}', layout['title'], self.image_walk(key, data, layout)))
+          <a href="#rules/reference-vector">Check the original bytes</a> · <a href="#guide">Continue to the guide →</a></p></div>'''
+        examples = [(LIBRARY, 'Minimal library', library_walk)]
+        for key, manifest in self.explored.items():
+            examples.append((f'explore/{key}', manifest['title'], self.example_walk(key, manifest)))
         options = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title, _ in examples)
-        return ('<div id="walk"><div class="zx-example-picker zx-interactive" hidden>'
+        return ('<div id="explore"><div class="zx-example-picker zx-interactive" hidden>'
                 '<label for="zx-example">Example</label><select id="zx-example">' + options + '</select></div>'
                 + ''.join(body for _, _, body in examples) + '</div>')
 
-    def image_walk(self, key, data, layout):
+    def example_walk(self, key, manifest):
+        """One example in every language: how their images compare, then each one."""
+        variants = manifest['variants']
+        route = f'explore/{key}'
+        rows, links, views = [], [], []
+        for index, variant in enumerate(variants):
+            data = (EXAMPLES / key / variant['file']).read_bytes()
+            if len(data) != variant['bytes'] or digest(data) != variant['sha256']:
+                raise ValueError(f'{key}/{variant["file"]} differs from its manifest')
+            at = f'{route}/{variant["key"]}'
+            differs = variant.get('differs')
+            if differs is None:
+                compared = '—'
+            elif differs:
+                compared = 'Differs in ' + ', '.join(differs)
+            else:
+                compared = 'Identical'
+            rows.append(f'<tr><th scope="row"><a href="#{at}">{escape(variant["language"])}</a></th>'
+                        f'<td><code>{escape(variant["source"]["name"])}</code></td>'
+                        f'<td>{variant["bytes"]:,}</td><td>{len(variant["modules"])}</td>'
+                        f'<td>{variant["functions"]}</td><td>{escape(compared)}</td></tr>')
+            links.append(f'<a href="#{at}">{escape(variant["language"])}</a>')
+            views.append(self.variant_walk(at, key, variant, data, index > 0))
+        summary = ''
+        if len(variants) > 1:
+            first = escape(variants[0]['language'])
+            summary = ('<div class="zx-scroll" tabindex="0"><table class="zx-languages-table">'
+                       '<thead><tr><th>Language</th><th>Source</th><th>Image bytes</th><th>Modules</th>'
+                       f'<th>Functions</th><th>Tables compared with {first}</th></tr></thead>'
+                       f'<tbody>{"".join(rows)}</tbody></table></div>'
+                       '<nav class="zx-languages zx-interactive" aria-label="Languages">'
+                       + ''.join(links) + '</nav>')
+        count = f'{len(variants)} languages' if len(variants) > 1 else f'{variants[0]["bytes"]} bytes'
+        return f'''<div id="{route}" data-example="{key}">
+          <div class="zx-file-title"><h2>{escape(manifest['title'])}</h2><span>{count}</span></div>
+          <p>{escape(manifest['description'])} <a href="{escape(manifest['source'])}">Sources in ziran/ziran</a></p>
+          {summary}{''.join(views)}</div>'''
+
+    def variant_walk(self, route, key, variant, data, secondary):
+        """A language's source, its table map and, for small images, every field."""
+        source = variant['source']
+        name = escape(variant['file'])
+        at = 0
+        for table in variant['tables']:
+            if table['offset'] != at or table['bytes'] <= 0:
+                raise ValueError(f'{route} tables leave a gap at byte {at}')
+            at += table['bytes']
+        if at != len(data):
+            raise ValueError(f'{route} tables omit bytes')
+        modules = ''
+        if len(variant['modules']) > 1:
+            modules = ('<p class="zx-modules">Modules: '
+                       + ', '.join(f'<code>{escape(module)}</code>' for module in variant['modules'])
+                       + '</p>')
+        head = f'''<section id="{route}" class="zx-variant" data-variant="{escape(variant['key'])}"
+          aria-label="{escape(variant['language'])}"><h3>{escape(variant['language'])} · <code>{escape(source['name'])}</code></h3>
+          <pre class="zx-source" tabindex="0"><code>{escape(source['text'])}</code></pre>
+          <p><a href="{escape(source['url'])}">{escape(source['name'])} in ziran/ziran</a> ·
+          <a href="assets/zx-spec/{escape(key)}/{name}">Download {name} · {len(data):,} bytes</a></p>{modules}'''
+        if 'fields' not in variant:
+            bars = ''.join(f'<span style="--words:{max(1, table["bytes"] // 4)}"><span>{escape(table["table"])}</span>'
+                           f'<span class="zx-stripes" aria-hidden="true"><i></i></span>'
+                           f'<small>{table["bytes"]:,} B</small></span>' for table in variant['tables'])
+            return (head + f'<div class="zx-map zx-example-map" role="img" aria-label="Table sizes in byte order">'
+                    f'{bars}</div><p class="zx-map-note">{len(data):,} bytes in '
+                    f'{len(variant["tables"])} tables. Check every field with '
+                    f'<code>zx01-check {name}</code>.</p></section>')
         items, groups = [], []
         start = 0
-        for field in layout['fields']:
+        for field in variant['fields']:
             end = start + field['bytes']
             raw = data[start:end]
             if field['offset'] != start or not raw or raw.hex() != field['hex']:
-                raise ValueError(f"Incorrect {key} annotation at {start}")
-            anchor = f'{key}-byte-{start}'
+                raise ValueError(f'Incorrect {route} annotation at {start}')
+            anchor = f'{route}/byte-{start}'
             items.append(f'<li id="{anchor}" data-offset="{start}"><a href="#{anchor}">'
                          f'<small>{start} · {escape(field["field"])}</small><code>{raw.hex(" ")}</code></a>'
                          f'<p>{escape(field["meaning"])}</p></li>')
@@ -403,23 +490,20 @@ class Reader:
                 groups.append((field['table'], []))
             groups[-1][1].append((start, end, anchor))
             start = end
-        if start != len(data) or layout['bytes'] != len(data):
-            raise ValueError(f'{key} walkthrough omits bytes')
+        if start != len(data):
+            raise ValueError(f'{route} walkthrough omits bytes')
         bars = []
-        for name, fields in groups:
-            stripes = ''.join(f'<i data-offset="{at}"></i>' for at, _, _ in fields)
+        for table, fields in groups:
+            stripes = ''.join(f'<i data-offset="{offset}"></i>' for offset, _, _ in fields)
+            dense = ' zx-dense' if len(fields) > 40 else ''
             bars.append(f'<a href="#{fields[0][2]}" style="--words:{len(fields)}">'
-                        f'<span>{escape(name)}</span><span class="zx-stripes" aria-hidden="true">{stripes}</span>'
+                        f'<span>{escape(table)}</span><span class="zx-stripes{dense}" aria-hidden="true">{stripes}</span>'
                         f'<small>{fields[0][0]}–{fields[-1][1]-1}</small></a>')
-        return f'''<div id="example-{key}" data-example="{key}">
-          <div class="zx-file-title"><h2>Inside {escape(layout['file'])}</h2><span>{len(data)} bytes · {len(items)} fields</span></div>
-          <p>{escape(layout['description'])}</p>
-          <nav class="zx-map zx-example-map" aria-label="File map in byte order">{''.join(bars)}</nav>
-          <p class="zx-map-note">Each stripe is one decoded field. Use the left and right arrows to step through every field.</p>
-          <div class="zx-lab"><ol>{''.join(items)}</ol>
+        lab = 'zx-lab zx-secondary' if secondary else 'zx-lab'
+        return head + f'''<nav class="zx-map zx-example-map" aria-label="File map in byte order">{''.join(bars)}</nav>
+          <p class="zx-map-note">{len(items)} fields. Each stripe is one decoded field. Use the left and right arrows to step through every field.</p>
+          <div class="{lab}"><ol>{''.join(items)}</ol>
           <div class="zx-step" hidden><div aria-live="polite" aria-atomic="true"><small></small><h3></h3>
           <div class="zx-digits"></div><small class="zx-key"></small><p></p></div>
           <div class="zx-controls"><button type="button">← Back</button><button type="button">Next →</button></div>
-          <a href="#image-encoding">Encoding rules</a></div></div>
-          <p><a href="assets/zx-spec/{escape(layout['file'])}">Download {escape(layout['file'])} · {len(data)} bytes</a></p>
-          </div>'''
+          <a href="#rules/encoding">Encoding rules</a></div></div></section>'''

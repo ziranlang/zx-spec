@@ -20,7 +20,7 @@ def chapters(reader, walk, extra):
     sections = {}
     for key, (title, names) in CHAPTERS.items():
         content = ''.join(books[name] for name in names)
-        if key == 'audit':
+        if key == 'appendix':
             content += extra
         sections[key] = (title, content)
     return sections
@@ -43,14 +43,14 @@ def comparisons(html):
         return ''.join(body)
     for anchor in doc.select('a[aria-label^="Link to "]'):
         anchor.decompose()
-    inside = topic(doc.find(id='compare-inside-the-zx01-add'))
-    for heading in doc.select('h3[id^="compare-zx01-and-"]'):
+    inside = topic(doc.find(id='compare/inside-the-zx01-add'))
+    # Print file names flatten the route: compare/zx01-and-dis prints as compare-zx01-and-dis.
+    for heading in doc.select('h3[id^="compare/zx01-and-"]'):
         title = heading.get_text(strip=True)
         intro = '<p>Start with 2 and 3. Both machines give 5. Count the addition once the inputs are ready.</p>'
-        yield heading['id'], (title, intro + topic(heading) + inside)
-    for key in ('compare-real-apps',):
-        heading = doc.find(id=key)
-        yield key, (heading.get_text(strip=True), topic(heading))
+        yield heading['id'].replace('/', '-'), (title, intro + topic(heading) + inside)
+    heading = doc.find(id='compare/real-apps')
+    yield 'compare-real-apps', (heading.get_text(strip=True), topic(heading))
 
 
 def print_documents(sections, contents, cover, header, source):

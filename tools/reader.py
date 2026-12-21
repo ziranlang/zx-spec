@@ -163,22 +163,29 @@ def main():
         offset = int(raw_offset)
         assert vector[offset:offset + 4] == bytes.fromhex(spelling), f'guide mismatch at byte {offset}'
     names = list(contract['documents'].values()) + contract['assets'] + list(contract['examples'].values())
+    # Each explored example is one folder: a manifest and one image per language.
+    for name in [name for name in contract['examples'].values() if name.endswith('/example.json')]:
+        folder = (ROOT / name).parent
+        manifest = json.loads((ROOT / name).read_text())
+        assert manifest['format'] == 1 and manifest['variants']
+        assert {p.name for p in folder.iterdir()} == {'example.json', *(v['file'] for v in manifest['variants'])}
+        for variant in manifest['variants']:
+            image = folder / variant['file']
+            names.append(image.relative_to(ROOT).as_posix())
+            data = image.read_bytes()
+            assert variant['bytes'] == len(data) and variant['sha256'] == hashlib.sha256(data).hexdigest()
+            for key in ('tables', 'fields'):
+                at = 0
+                for part in variant.get(key, []):
+                    assert part['offset'] == at and part['bytes'] > 0, (name, variant['key'], key, at)
+                    if 'hex' in part:
+                        assert data[at:at + part['bytes']] == bytes.fromhex(part['hex'])
+                    at += part['bytes']
+                assert key not in variant or at == len(data), (name, variant['key'], key)
+            if args.check:
+                subprocess.run([str(ROOT / 'build/zx01-check'), str(image)],
+                               capture_output=True, text=True, check=True)
     inventory = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in names}
-    for key in ('hello-world', 'hello'):
-        data = (ROOT / contract['examples'][key]).read_bytes()
-        annotation = json.loads((ROOT / contract['examples'][key + '_layout']).read_text())
-        assert annotation['format'] == 1 and annotation['bytes'] == len(data)
-        assert annotation['sha256'] == hashlib.sha256(data).hexdigest()
-        at = 0
-        for field in annotation['fields']:
-            assert field['offset'] == at and field['bytes'] > 0
-            end = at + field['bytes']
-            assert data[at:end] == bytes.fromhex(field['hex'])
-            at = end
-        assert at == len(data)
-        if args.check:
-            subprocess.run([str(ROOT / 'build/zx01-check'), str(ROOT / contract['examples'][key])],
-                           capture_output=True, text=True, check=True)
     if args.check:
         result = subprocess.run([str(ROOT / 'build/zx01-check'), str(ROOT / 'examples/library.zx')], capture_output=True, text=True, check=True)
         layout = json.loads(result.stdout)

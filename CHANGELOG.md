@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add neutral fiber builtins: FIBER_NEW (263), FIBER_RESUME
+  (264), FIBER_YIELD (265), FIBER_STATE (266) and FIBER_CURRENT
+  (267). A fiber runs a function on its own execution stack and
+  trades one value with its resumer at each yield; a language packs several
+  values in its own modules. FRAME_AT and FRAME_LOCAL read a suspended
+  fiber's frames. The builtin table now has 268 slots.
+
 - Retire the Reflect builtins 157 through 168 and 170 and the Proxy builtins
   171 and 172; readers reject them as unassigned. Add strict object
   operations PROPERTY_GET through IS_CONSTRUCTOR (248 through 258) for

@@ -213,7 +213,8 @@ enum {
      [name, value] of a capture and SET_CAPTURE stores into a shared capture
      cell, returning 1, or 0 when the capture is not a cell. FRAME_LOCAL and
      SET_FRAME_LOCAL do the same for the named locals of a frame's scope.
-     FIBER must be void, the running execution. Indexes count from 0.
+     FIBER is void for the running execution, or a suspended fiber (FIBER_NEW).
+     Indexes count from 0.
      Which frames and functions a language shows stays in its modules. */
   ZX_BUILTIN_FRAME_AT,
   ZX_BUILTIN_FUNCTION_INFO,
@@ -277,6 +278,20 @@ enum {
      too. Its kind and state stay readable. The module that made the object
      decides when to revoke it. */
   ZX_BUILTIN_EXOTIC_REVOKE,
+  /* Neutral fibers over the runtime's execution stacks. FIBER_NEW(function)
+     makes a fiber; the first FIBER_RESUME(fiber, value) calls
+     function(value). FIBER_YIELD(value) suspends the running fiber and its
+     resume returns [0, value]; the next resume's value is what FIBER_YIELD
+     returns. A body that returns R gives [1, R] and one that throws E gives
+     [2, E], and either finishes the fiber. FIBER_STATE is 0 suspended or not
+     started, 1 running, 2 resuming another fiber and 3 finished; resuming
+     any but a suspended fiber is an error. FIBER_CURRENT is the running
+     fiber, or void outside every fiber. Values cross as single values. */
+  ZX_BUILTIN_FIBER_NEW,
+  ZX_BUILTIN_FIBER_RESUME,
+  ZX_BUILTIN_FIBER_YIELD,
+  ZX_BUILTIN_FIBER_STATE,
+  ZX_BUILTIN_FIBER_CURRENT,
   ZX_BUILTIN_COUNT
 };
 

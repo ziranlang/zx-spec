@@ -82,11 +82,6 @@ Choose aligned frame offsets 32, 36 and 40. The operation takes one byte, the ad
 
 A Dis frame is a piece of memory. A caller can allocate it, fill arguments and arrange a place for a result before transferring control. A branch identifies a destination instruction. ZX01 describes a function by its signature and passes typed arguments to a destination block. At a merge, the block explicitly names the values that arrive. That makes it possible to check that both paths supply the right types.
 
-### What should ZX01 borrow?
-
-Dis separates its stored instructions from the representation used to run them. Its type descriptors also identify which words hold pointers. ZX01 stores narrow operands and restores direct value IDs while loading. Keep the existing typed edges. Adding arbitrary memory addressing to every arithmetic operation would also introduce aliasing, where two names can refer to the same storage.
-
-**Test it** with small and large frames. Measure file size, time to decode and peak memory when a large module calls just one function. Count the memory for both the file and expanded instructions while both are live.
 
 [Dis specification, sections 2 to 4](https://inferno-os.org/inferno/papers/dis.html) · [ZX01 function layout](image.md#encoding)
 
@@ -109,11 +104,6 @@ The one-byte `ADD` assumes its inputs are waiting. `#02 #03 ADD BRK` assembles t
 
 Uxn has a working stack and a return stack. A subroutine can keep its return address separate from its inputs. Branches change the program counter. Device reads and writes use ports, with the device contract supplied by the environment. A ROM for Varvara expects particular devices there. ZX01 declares named operations and signatures so a host can check them before starting the program.
 
-### What should ZX01 borrow?
-
-Give each primitive a short, precise input and output rule. Put screen, file and other device behavior behind explicit interfaces. A single instruction that secretly asks which language called it would defeat that separation.
-
-**Test it** with two tiny programs that do the same calculation. Only one requests a display. A headless host should accept the first and diagnose the missing display for the second before its initializer runs.
 
 [Uxntal opcodes and modes](https://wiki.xxiivv.com/site/uxntal_opcodes.html) · [Varvara devices](https://wiki.xxiivv.com/site/varvara.html)
 
@@ -136,11 +126,6 @@ For the square, insert `22 00 20 00 6c` before `0b`. The first two bytes write 5
 
 A Wasm branch names an enclosing label by depth. The validator knows what values the label expects. ZX01 edges name blocks and carry argument IDs. Both can reject a branch carrying the wrong type. ZX01 also has to establish that each value is available along every path where it is read.
 
-### What should ZX01 borrow?
-
-Wasm separates declarations from sized bodies. A loader can locate a later body without decoding all the earlier instructions. ZX01 now uses a byte length per function. Also test variable-length integers against the simpler policy of one width per instruction. Each extra byte of a variable-length integer adds a continuation decision for the decoder.
-
-**Test it** with the last body truncated and the first body containing an initializer. Detect the error before guest effects. Separately measure how many bytes a reader must inspect to locate the last function in a valid file.
 
 [Instructions](https://webassembly.github.io/spec/core/binary/instructions.html) · [Integer encoding](https://webassembly.github.io/spec/core/binary/values.html) · [Module layout](https://webassembly.github.io/spec/core/binary/modules.html) · [Validation](https://webassembly.github.io/spec/core/valid/instructions.html)
 
@@ -163,11 +148,6 @@ For the square, `1a 1b 60 59 68 ac` duplicates 5 with `59` and multiplies with `
 
 A method’s Code attribute gives limits for the stack and locals, the bytecode length, exception handlers and nested attributes. Branches use byte offsets. Stack map frames describe expected types at selected points. Symbolic references in a constant pool support linking. A JAR may compress the whole class entry, including all that repeated structure.
 
-### What should ZX01 borrow?
-
-Measure how often small operands occur before assigning special encodings. A shared width rule avoids a family of short opcodes for each operation. Keep the information needed for validation distinct from debug locations and packaging costs.
-
-**Test it** with and without locations and with repeated resources. Measure the file, the compressed transfer and peak loaded memory separately. Check that the same failed call still reports a useful location when debug information is present.
 
 [JVM instructions](https://docs.oracle.com/javase/specs/jvms/se24/html/jvms-6.html) · [Class file and verification](https://docs.oracle.com/javase/specs/jvms/se24/html/jvms-4.html) · [JAR specification](https://docs.oracle.com/en/java/javase/24/docs/specs/jar/jar.html)
 
@@ -190,11 +170,6 @@ For two unknown registers the compiler emits `ADD` followed by `MMBIN`. Ordinary
 
 Lua function prototypes include instructions, constants, nested functions and captured-variable information. Its binary loader checks the version, instruction and numeric sizes and test values for the integer and floating-point representations. ZX01 defines little-endian words independent of the host. A device-specific compiled cache can have different constraints from the portable source image.
 
-### What should ZX01 borrow?
-
-Compare fixed, compact instructions with wide operands on large functions. Keep the result implicit where it is already implied. Keep Lua’s operator lookup and multiple-result behavior in the compatibility module. A typed ZX01 add has no reason to inspect a Lua metatable.
-
-**Test it** with numeric operands, an object with a custom addition rule and an object whose rule raises an error. Check the value, callback count and error order on the interpreter, web and native executors. Plain integer addition must never trigger the callback.
 
 [Opcode layouts](https://www.lua.org/source/5.4/lopcodes.h.html) · [Compiler](https://www.lua.org/source/5.4/lcode.c.html) · [Execution](https://www.lua.org/source/5.4/lvm.c.html) · [Chunk reader](https://www.lua.org/source/5.4/lundump.c.html)
 
@@ -242,45 +217,3 @@ The four apps contain 475,842 instructions. Each instruction starts with a two-b
 A function’s byte length marks its boundary. A reader checks the header fields, operand widths, counts and record bounds, then restores the instruction’s value references. An eager reader retains decoded functions. A resident reader keeps the image bytes and can decode a function when it is needed. Both read the same portable encoding.
 
 File size, time to validate and decode, and peak loaded memory are separate measurements. Startup also includes initialization, host services and the first visible frame. A useful performance comparison runs the same program and inputs on the same device and reports these costs separately.
-
-## What to simplify first
-
-**Keep typed values. Remove work the program never uses.** A smaller file can still load more slowly or use more memory. The [ZX01 rules](image.md) define the shared encoding. The ideas below concern further improvements.
-
-### The same branch on six machines
-
-Imagine a game that adds one point on a win and keeps the old score on a loss. Both paths arrive at the same screen. How does each machine know where to find the score?
-
-| Machine | Where the paths meet | What a tool needs to know |
-| --- | --- | --- |
-| ZX01 | Each edge supplies a score to the next block. | Every incoming value exists and matches the parameter type. |
-| Dis | Both paths can write a known frame slot. | Which memory writes may reach the read, including through aliases. |
-| Uxn | Both paths can leave one score on top. | Both agree on stack depth and whether the score is one or two bytes. |
-| Wasm | A typed `if` can yield one `i32` on either path. | Each reachable arm supplies the required stack result. |
-| JVM | Branches meet at a bytecode offset. | The merged locals and stack must satisfy verification types. |
-| Lua 5.4 | Both paths can put the result into register A. | A later instruction may interpret the value according to its runtime type. |
-
-A ZX01 optimizer can remove a block parameter when every incoming path supplies the same available value. It must update every incoming edge. It must keep distinct scores when the paths disagree. Dropping an unused result must preserve calls, traps and writes that produced it.
-
-### Separate a small machine from a rich language
-
-A portable program is more than an opcode list. The runtime needs one rule for typed addition, calls, branches, memory and effects. The compiler and compatibility modules decide how a source expression gets there. For example, adding two numbers, joining two strings and invoking a Lua operator can all start with the same source symbol.
-
-| Question | Keep in the shared machine | Decide outside the machine |
-| --- | --- | --- |
-| What does an integer add do? | Width, wraparound and result type | String conversion and user-defined operators |
-| What happens on a call? | Signature, value transfer and control flow | Argument defaults, receiver lookup and language exceptions |
-| How does an app reach a file? | A declared operation and its signature | Device implementation, access policy and user consent |
-| Which bytes can be reused? | The same verified portable program | Target-specific decoded structures and native caches |
-
-The [current audit](audit.md#remaining-implementation-gaps) lists behavior still to extract or specify. A smaller header cannot solve those disagreements.
-
-### What should we measure next?
-
-1. **Improve the compiler first.** Compare before and after on identical sources. Count instructions, operand bytes, repeated constants and unused edge arguments. Run both outputs and compare values, errors and observable effects. These improvements can ship without changing the reader.
-2. **Measure the actual reader.** Use the same sources, devices and build options. Check the time spent unpacking instructions and the memory saved. Include large operands, long calls and tiny programs. Keep just one encoding for each instruction so that readers agree on which files are valid.
-3. **Separate finding code from running it.** Use the function lengths to skip cold code. Measure how quickly the reader locates a cold function, how long full validation takes and how much memory the index occupies. Reject invalid inputs before any guest effect.
-4. **Measure real startup and use.** On the same Linux and Android devices, alternate the baseline and candidate runs. Record cold and warm time to first frame, peak memory, code size, repeated execution and the slow cases. Report medians and tail latency per app. Use the same assets, features and input sequence.
-5. **Agree on the hard cases.** Check partial copies of dynamic values, text errors, conversions, allocation lifetimes and calls against independent implementations. Resolve the [open semantic decisions](audit.md#decisions-before-a-permanent-standard) before freezing the format.
-
-When measurements reveal a regression, profile the shared reader and fix the costly step. Keep the writer, readers, checked examples and specification in sync.

@@ -190,7 +190,8 @@ def publish(output, module, head='', header='', appendix=None):
         # Prune only obsolete generated pages, including one-sheet booklet parts.
         for path in (output / 'assets/zx-spec').rglob('*'):
             if (path.is_file() and path.relative_to(output).as_posix() not in artifacts
-                    and re.fullmatch(r'(?:(?:specification|a5|booklet)-[0-9]+[.]jpg|zx01-booklet-(?:fronts|backs)[.]pdf)', path.name)):
+                    and ('print' in path.relative_to(output / 'assets/zx-spec').parts
+                         or re.fullmatch(r'(?:(?:specification|a5|booklet)-[0-9]+[.]jpg|zx01-booklet-(?:fronts|backs)[.]pdf)', path.name))):
                 path.unlink()
     print(f'ziran/zx-spec {reader.commit} · {len(editions)} editions · {len(artifacts)} print files')
 

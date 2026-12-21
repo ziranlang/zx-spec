@@ -3,7 +3,10 @@ const assert = require("node:assert/strict");
 const { pathToFileURL, fileURLToPath } = require("node:url");
 const fs = require("node:fs");
 const url = pathToFileURL(
-  require("node:path").resolve(__dirname, "../build/web/zx.html")
+  require("node:path").resolve(
+    process.env.ZX_READER ||
+      require("node:path").join(__dirname, "../build/web/zx.html")
+  )
 ).href;
 (async () => {
   const browser = await chromium.launch({
@@ -55,7 +58,7 @@ const url = pathToFileURL(
             broken: [...document.images]
               .filter((i) => i.src && !i.naturalWidth)
               .map((i) => i.src),
-            count: document.querySelectorAll(".zx-lab li").length,
+            count: document.querySelectorAll("#example-library .zx-lab li").length,
             ops: document.querySelectorAll(".zx01-ops tbody tr").length
           };
         });
@@ -87,7 +90,7 @@ const url = pathToFileURL(
         assert(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
         const editions = dialog.locator("#zx-edition");
         assert.equal(await editions.inputValue(), "walk");
-        assert.equal(await editions.locator("option").count(), 14);
+        assert.equal(await editions.locator("option").count(), 13);
         await editions.selectOption("all");
         await waitForPreview();
         await dialog.locator("input:checked").focus();
@@ -315,10 +318,7 @@ const url = pathToFileURL(
         );
         await measurements.click();
         assert.equal(await page.locator(".zx-storage:visible").count(), 2);
-        for (const [i, key] of [
-          [1, "compare-real-apps"],
-          [2, "compare-what-to-simplify-first"]
-        ]) {
+        for (const [i, key] of [[1, "compare-real-apps"]]) {
           await studies.nth(i).click();
           await page.waitForSelector(`#${key}:visible`);
           assert.equal(await page.locator(".zx-study:visible").count(), 1);
@@ -340,7 +340,56 @@ const url = pathToFileURL(
         await page.keyboard.press("Escape");
         await page.locator("#tab-walk").click();
         await page.waitForSelector("#panel-walk:visible");
-        const map = page.locator(".zx-map");
+        const chooser = page.getByLabel("Example", { exact: true });
+        assert.deepEqual(await chooser.locator("option").allTextContents(), [
+          "Minimal library",
+          "Hello World · console",
+          "Hello World · window"
+        ]);
+        await chooser.focus();
+        await chooser.press("End");
+        await chooser.press("Enter");
+        assert.equal(await chooser.inputValue(), "example-hello");
+        assert.doesNotMatch(
+          await page.locator("#panel-compare").textContent(),
+          /What to simplify first|What should ZX01 borrow|What should we measure next/
+        );
+        for (const key of ["hello-world", "hello"]) {
+          await chooser.selectOption(`example-${key}`);
+          const view = page.locator(`#example-${key}`);
+          assert.equal(await page.locator("[data-example]:visible").count(), 1);
+          assert(await view.isVisible());
+          assert.match(await view.locator("h2").textContent(), new RegExp(`${key}.zx`));
+          const bytes = await view.locator(".zx-lab li code").allTextContents();
+          const download = view.getByRole("link", { name: /^Download/ });
+          const target = new URL(await download.getAttribute("href"), url);
+          assert.deepEqual(
+            Buffer.from(bytes.join(" ").replaceAll(" ", ""), "hex"),
+            fs.readFileSync(target)
+          );
+          const first = view.locator(".zx-lab li a").first();
+          await first.focus();
+          await page.keyboard.press("ArrowRight");
+          assert.match(
+            await view.locator(".zx-step small").first().textContent(),
+            /Step 2/
+          );
+          await page.keyboard.press("End");
+          assert(await view.locator(".zx-controls button").last().isDisabled());
+          await page.keyboard.press("Home");
+          assert(await view.locator(".zx-controls button").first().isDisabled());
+          await view.locator(".zx-controls button").last().click();
+          assert.match(await view.locator(".zx-step p").textContent(), /revision/);
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth
+            )
+          );
+          await page.goto(url + `#${key}-byte-0`);
+          assert.equal(await chooser.inputValue(), `example-${key}`);
+        }
+        await chooser.selectOption("example-library");
+        const map = page.locator("#example-library .zx-map");
         const selected = map.locator(".is-selected");
         const stripes = map.locator("[data-offset]");
         assert.deepEqual(
@@ -370,7 +419,10 @@ const url = pathToFileURL(
         assert(await map.locator('[href="#byte-52"]:focus').count());
         await map.locator('[data-offset="104"]').click();
         assert.equal(await selected.getAttribute("data-offset"), "104");
-        assert.match(await page.locator(".zx-step p").textContent(), /52 00/);
+        assert.match(
+          await page.locator("#example-library .zx-step p").textContent(),
+          /52 00/
+        );
         assert.equal(
           await map.locator("[aria-current]").getAttribute("href"),
           "#byte-76"
@@ -379,25 +431,34 @@ const url = pathToFileURL(
         await page.locator("#byte-0 a").focus();
         await page.keyboard.press("ArrowRight");
         assert.equal(
-          await page.locator("[aria-current=step]").getAttribute("href"),
+          await page
+            .locator("#example-library [aria-current=step]")
+            .getAttribute("href"),
           "#byte-4"
         );
         assert.equal(await selected.getAttribute("data-offset"), "4");
         await page.keyboard.press("End");
         assert.equal(
-          await page.locator("[aria-current=step]").getAttribute("href"),
+          await page
+            .locator("#example-library [aria-current=step]")
+            .getAttribute("href"),
           "#byte-124"
         );
         assert.equal(await selected.getAttribute("data-offset"), "124");
         await page.keyboard.press("Home");
-        await page.locator(".zx-controls button").last().click();
+        await page.locator("#example-library .zx-controls button").last().click();
         assert.equal(
-          await page.locator("[aria-current=step]").getAttribute("href"),
+          await page
+            .locator("#example-library [aria-current=step]")
+            .getAttribute("href"),
           "#byte-4"
         );
         await page.goto(url + "#byte-104");
         await page.waitForSelector("#byte-104 [aria-current=step]");
-        assert.match(await page.locator(".zx-step p").textContent(), /52 00/);
+        assert.match(
+          await page.locator("#example-library .zx-step p").textContent(),
+          /52 00/
+        );
         const path = page.locator(".zx-execution a");
         assert.deepEqual(
           await path.evaluateAll((links) => links.map((link) => link.hash)),

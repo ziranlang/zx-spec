@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Explore the minimal library, console Hello World and visual SDK Hello World
+  with checked compiler bytes, complete decoded fields and accessible selection.
+- Keep comparisons and measurement editions focused on the current format;
+  remove public design proposals and improvement backlog sections.
+
 - Refresh app and example storage tables from seven rebuilt feature-7 images,
   with exact input hashes in the production measurement record.
 

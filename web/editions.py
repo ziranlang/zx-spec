@@ -32,7 +32,7 @@ def screen(sections):
 
 
 def comparisons(html):
-    """Keep each machine, the measurements and the design review printable on their own."""
+    """Keep each machine, the measurements printable on their own."""
     doc = BeautifulSoup(html, 'html.parser')
     def topic(heading):
         body = [str(heading)]
@@ -48,7 +48,7 @@ def comparisons(html):
         title = heading.get_text(strip=True)
         intro = '<p>Start with 2 and 3. Both machines give 5. Count the addition once the inputs are ready.</p>'
         yield heading['id'], (title, intro + topic(heading) + inside)
-    for key in ('compare-real-apps', 'compare-what-to-simplify-first'):
+    for key in ('compare-real-apps',):
         heading = doc.find(id=key)
         yield key, (heading.get_text(strip=True), topic(heading))
 

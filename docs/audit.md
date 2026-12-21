@@ -9,7 +9,7 @@ or portable host implementation is claimed. ZX01 is the only format covered.
 
 | Subject | Authoritative input | Reader-facing coverage | Verification |
 | --- | --- | --- | --- |
-| Container, table and record layouts | [image.md](image.md#encoding) | Field order, counts, units, padding, sentinel and revisions | Binary framing corpus and generated 33-word layout |
+| Container, table and record layouts | [image.md](image.md#encoding) | Field order, counts, units, padding, sentinel and revisions | Binary framing corpus and generated 32-word layout |
 | Descriptor tags and offsets | [descriptors.h](../src/descriptors.h) and image.md | All eight tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
 | Register types and supported opcodes | [wire.h](../src/wire.h) | Generated numeric index labels supported subset separately | Generation rejects missing opcode documentation |
 | Operand semantics | [image.md](image.md#core-operations) | Core operations, terminators, memory, numeric modes and effects | Selected typed predicates; not complete general typing |
@@ -27,25 +27,6 @@ scanner, so every implemented predicate and API is available without an SDK or
 external website. This is generated presentation of the same source, not another
 hand-maintained declaration set. Historical upstream links in the formal text
 provide provenance; they do not replace the local wire rules or reader algorithms.
-
-## Findings reconciled in this milestone
-
-- Removed SDK-relative links that could not resolve in the standalone checkout.
-- Distinguished the formal operation space from the reader's recognized subset.
-- Documented memory operations 13 and 14 and the exact variable operand count;
-  the previous placeholder rule disagreed with `zx01_memory_shape`.
-- Added compatibility frame 44 (VARARGS), without inventing execution semantics
-  or imposing a mode range that the reader does not check.
-- Stated positional signature and packed-parameter restrictions, including the
-  current i64 box-proof restriction rather than hiding it behind generic prose.
-- Recorded the CLI's actual cursor/exit interface separately from the formal
-  diagnostic categories. The scanner is not a runtime or a full semantic verifier.
-
-The prose reconciliation was checked against local Ziran revision
-`15f532d44a5124d058fa9882b832861462820d56` (read only), including the runtime
-value-kind enum, compiler public-type records and shared wire headers. The seven
-headers matched the SDK's consumed files byte for byte. This milestone changes
-no SDK sources, public API identifiers or wire declarations.
 
 ## Remaining implementation gaps
 
@@ -95,29 +76,12 @@ compatibility module. Verify the linked executable as well as the source.
 These are criteria for demonstrating compatibility. The standalone scanner
 does not run these scenarios.
 
-## Decisions before a permanent standard
-
-Two readers can agree on every byte and still give different answers. These
-examples show where the execution rules need a precise answer and a shared
-test before an independent implementation can rely on them.
-
-| Example | What needs a decision? |
-| --- | --- |
-| A program copies three bytes of a four-byte dynamic value. | Does the destination carry a reference? Define partial copies, overlapping ranges and writes that leave the same bytes behind. |
-| A program converts a floating-point NaN to a different width. | Which bits survive? Specify the result separately from reinterpreting bits without conversion. |
-| A program resizes an allocation to zero bytes. | Define the result and the lifetime of the old address. Also define the outcome of access outside a live allocation. |
-| A program moves text between internal code units and UTF-8. | Define the treatment of malformed input and unpaired surrogates. Keep raw byte copies distinct from text conversion. |
-
-These questions do not introduce new encodings. Keep proposed answers separate
-from the [current rules](image.md#core-operations) until they have been agreed
-and tested on the same files across implementations.
-
 ## Repeatable evidence
 
 Run the [standalone contract](integration.md#reproduce-and-verify). The full
 conformance command reports per-family fixture counts and graph-oracle results.
 `check-reader` checks generated content, local links, anchor targets, SVG title/
-description/viewBox, all nine arithmetic words and library checker output.
+description/viewBox, the arithmetic block and library checker output.
 `build/zx-reader.json` records hashes for all website reader inputs.
 
 The arithmetic check is an encoding and modulo-arithmetic check, not runtime

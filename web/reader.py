@@ -353,12 +353,12 @@ class Reader:
                 raise ValueError(f'Incorrect public annotation at byte {start}')
             label = escape(field['field'])
             meaning = escape(field['meaning'])
-            items.append(f'<li id="byte-{start}"><a href="#byte-{start}"><small>{start} · {label}</small>'
+            items.append(f'<li id="byte-{start}" data-offset="{start}"><a href="#byte-{start}"><small>{start} · {label}</small>'
                          f'<code>{data.hex(" ")}</code></a><p>{meaning}</p></li>')
             start = end
         if start != len(library):
             raise ValueError('The public walkthrough omits bytes')
-        return f'''<div id="walk"><div class="zx-file-title"><h2>Inside library.zx</h2>
+        library_walk = f'''<div id="example-library" data-example="library"><div class="zx-file-title"><h2>Inside library.zx</h2>
           <span>{len(library)} bytes · {len(items)} words</span></div>
           {file_map(layout['fields'], len(library))}
           <p class="zx-map-note">Each stripe holds four bytes. Choose a stripe or use the left and right arrows.</p>
@@ -377,3 +377,49 @@ class Reader:
           The library prints nothing and opens no window.</p></div>
           <p class="zx-interactive"><a href="assets/zx-spec/library.zx">Download library.zx · {len(library)} bytes</a> ·
           <a href="#image-reference-vector">Check the original bytes</a> · <a href="#guide">Continue to the guide →</a></p></div>'''
+        examples = [('example-library', 'Minimal library', library_walk)]
+        for key in ('hello-world', 'hello'):
+            layout = json.loads((SOURCE / paths[key + '_layout']).read_text())
+            data = (SOURCE / paths[key]).read_bytes()
+            examples.append((f'example-{key}', layout['title'], self.image_walk(key, data, layout)))
+        options = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title, _ in examples)
+        return ('<div id="walk"><label class="zx-example-picker zx-interactive" hidden>'
+                'Example <select id="zx-example">' + options + '</select></label>'
+                + ''.join(body for _, _, body in examples) + '</div>')
+
+    def image_walk(self, key, data, layout):
+        items, groups = [], []
+        start = 0
+        for field in layout['fields']:
+            end = start + field['bytes']
+            raw = data[start:end]
+            if field['offset'] != start or not raw or raw.hex() != field['hex']:
+                raise ValueError(f"Incorrect {key} annotation at {start}")
+            anchor = f'{key}-byte-{start}'
+            items.append(f'<li id="{anchor}" data-offset="{start}"><a href="#{anchor}">'
+                         f'<small>{start} · {escape(field["field"])}</small><code>{raw.hex(" ")}</code></a>'
+                         f'<p>{escape(field["meaning"])}</p></li>')
+            if not groups or groups[-1][0] != field['table']:
+                groups.append((field['table'], []))
+            groups[-1][1].append((start, end, anchor))
+            start = end
+        if start != len(data) or layout['bytes'] != len(data):
+            raise ValueError(f'{key} walkthrough omits bytes')
+        bars = []
+        for name, fields in groups:
+            stripes = ''.join(f'<i data-offset="{at}"></i>' for at, _, _ in fields)
+            bars.append(f'<a href="#{fields[0][2]}" style="--words:{len(fields)}">'
+                        f'<span>{escape(name)}</span><span class="zx-stripes" aria-hidden="true">{stripes}</span>'
+                        f'<small>{fields[0][0]}–{fields[-1][1]-1}</small></a>')
+        return f'''<div id="example-{key}" data-example="{key}">
+          <div class="zx-file-title"><h2>Inside {escape(layout['file'])}</h2><span>{len(data)} bytes · {len(items)} fields</span></div>
+          <p>{escape(layout['description'])}</p>
+          <nav class="zx-map zx-example-map" aria-label="File map in byte order">{''.join(bars)}</nav>
+          <p class="zx-map-note">Each stripe is one decoded field. Use the left and right arrows to step through every field.</p>
+          <div class="zx-lab"><ol>{''.join(items)}</ol>
+          <div class="zx-step" hidden><div aria-live="polite" aria-atomic="true"><small></small><h3></h3>
+          <div class="zx-digits"></div><small class="zx-key"></small><p></p></div>
+          <div class="zx-controls"><button type="button">← Back</button><button type="button">Next →</button></div>
+          <a href="#image-encoding">Encoding rules</a></div></div>
+          <p><a href="assets/zx-spec/{escape(layout['file'])}">Download {escape(layout['file'])} · {len(data)} bytes</a></p>
+          </div>'''

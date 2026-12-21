@@ -37,8 +37,7 @@ a machine to see its worked example beside ZX01. The print icon selects the
 current tab or that individual comparison. Choose **Complete specification**
 in **Content** to include every chapter. A4, A5 and folded booklets use the
 same source. Each machine comparison includes its own ZX01 explanation. **Real apps**
-shows current image and gzip transfer sizes for seven checked inputs. **Design choices**
-explains which changes to test. Each can be printed independently. The charts
+shows current image and gzip transfer sizes for seven checked inputs. Each comparison and the measurements can be printed independently. The charts
 read the same tables used in the standalone Markdown and PDF editions.
 
 Choose **A5 booklet on A4** for a folded copy. Booklets with more than one

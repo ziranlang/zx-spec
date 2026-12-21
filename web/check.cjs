@@ -284,6 +284,8 @@ const url = pathToFileURL(
         await page.goBack();
         await page.waitForSelector("#compare-zx01-and-the-jvm:visible");
         await page.goto(url + "#compare-zx01-and-uxn");
+        // Let deferred site assets finish before deliberately reloading.
+        await page.waitForLoadState("networkidle");
         await page.reload();
         await page.waitForSelector("#compare-zx01-and-uxn:visible");
         const studies = page.locator(".zx-study-links a");

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Remove the retired Lua table, metatable, pack and conversion builtin selectors.
+  Preserve surviving wire IDs and reject the vacated slots during verification.
+
 - Describe bound type variables, required ordered tuples and generic function
   signatures with public descriptor tags 9–11. Keep ZX01 magic and revisions.
 

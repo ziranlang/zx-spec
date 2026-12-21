@@ -180,46 +180,25 @@ enum {
   ZX_BUILTIN_ASYNC_RUN,
   ZX_BUILTIN_DELAY,
   ZX_BUILTIN_MAPPING,
-  /* Neutral value machinery for compatibility modules: raw tables, packs,
-     byte strings, metatable storage, tail requests and call inspection.
-     Language behavior stays in the modules; these wrap engine primitives. */
-  ZX_BUILTIN_TABLE_NEW,
-  ZX_BUILTIN_TABLE_GET,
-  ZX_BUILTIN_TABLE_SET,
-  ZX_BUILTIN_TABLE_LENGTH,
-  ZX_BUILTIN_TABLE_META,
-  ZX_BUILTIN_TABLE_SET_META,
-  ZX_BUILTIN_VALUE_META,
-  ZX_BUILTIN_VALUE_SET_META,
-  ZX_BUILTIN_SAME_VALUE,
-  ZX_BUILTIN_IS_PACK,
-  ZX_BUILTIN_MAKE_PACK,
-  ZX_BUILTIN_AS_BYTES,
-  ZX_BUILTIN_AS_TEXT,
-  ZX_BUILTIN_BYTES_OF,
-  ZX_BUILTIN_TAIL_REQUEST,
-  ZX_BUILTIN_INVOKE_VALUES,
+  /* Explicit value identity, calls and storage inspection. */
+  ZX_BUILTIN_SAME_VALUE = 206,
+  ZX_BUILTIN_BYTES_OF = 211,
+  ZX_BUILTIN_INVOKE_VALUES = 213,
   ZX_BUILTIN_VALUE_ID,
   ZX_BUILTIN_IS_CLOSURE,
   ZX_BUILTIN_CALL_WITH_RECEIVER,
   ZX_BUILTIN_PARAMETER_TYPE,
   ZX_BUILTIN_VALUE_TYPE,
-  ZX_BUILTIN_TABLE_ENTRY,
-  ZX_BUILTIN_IS_BYTES,
-  ZX_BUILTIN_FUNCTION_FIELD,
-  ZX_BUILTIN_USERDATA_STATE,
+  ZX_BUILTIN_IS_BYTES = 220,
+  ZX_BUILTIN_USERDATA_STATE = 222,
   ZX_BUILTIN_IS_ACCESSOR,
-  ZX_BUILTIN_SEQUENCE_LENGTH,
-  ZX_BUILTIN_USERDATA_CLASS,
-  /* Compiled Lua literals intern one source byte per unit, so their byte
-     string is the units themselves; only real-Unicode text re-encodes. */
-  ZX_BUILTIN_AS_LITERAL_BYTES,
+  ZX_BUILTIN_USERDATA_CLASS = 225,
   /* Neutral string storage for every module: the length of a string, array
      or numeric view, one code unit, a run of code units, the join of two
      strings and the string of one code unit. Strings stay as stored, byte
      strings keep their mark, and any other operand is an error: no
      conversion or property lookup. */
-  ZX_BUILTIN_LENGTH_OF,
+  ZX_BUILTIN_LENGTH_OF = 227,
   ZX_BUILTIN_UNIT_AT,
   ZX_BUILTIN_UNITS,
   ZX_BUILTIN_JOIN,
@@ -242,7 +221,9 @@ enum {
 
 /* Table capacity includes holes. Check before decoding or dispatching a slot. */
 static inline int zx_wire_builtin_valid(uint32_t id) {
-  return id < ZX_BUILTIN_COUNT && id != 23 && id != 24 && (id < 139 || id > 141);
+  return id < ZX_BUILTIN_COUNT && id != 23 && id != 24 && (id < 139 || id > 141) &&
+         (id < 198 || id > 205) && (id < 207 || id > 210) && id != 212 && id != 219 &&
+         id != 221 && id != 224 && id != 226;
 }
 
 #endif

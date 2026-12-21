@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Add ordered callable overload descriptor tag 12 with distinct earlier
+  function or generic signature children. Preserve existing union semantics,
+  ZX01 magic and revisions; reject empty, duplicate and non-callable lists.
+
 - Remove the retired Lua table, metatable, pack and conversion builtin selectors.
   Preserve surviving wire IDs and reject the vacated slots during verification.
 

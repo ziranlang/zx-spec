@@ -38,7 +38,10 @@ enum {
      then names its earlier FUNCTION body. These are public types only. */
   ZX_TYPE_PARAMETER = 9,
   ZX_TYPE_TUPLE = 10,
-  ZX_TYPE_GENERIC = 11
+  ZX_TYPE_GENERIC = 11,
+  /* Ordered callable alternatives; unlike UNION, overloads select one
+     signature. Each child is a FUNCTION or independently bound GENERIC. */
+  ZX_TYPE_OVERLOAD = 12
 };
 
 #define ZX_TYPE_BYTES 12

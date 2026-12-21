@@ -153,6 +153,28 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       }
       break;
     }
+    case ZX_TYPE_OVERLOAD: {
+      uint32_t count = zx_descriptors_word(d);
+      size_t members = d->at;
+      zx_descriptors_require(d, count && count <= (length - d->at) / 4,
+                             "invalid overload members");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        uint32_t ref = zx_descriptors_word(d);
+        zx_descriptors_require(d, zx_descriptors_has(d, ref),
+                               "invalid overload member");
+        if (!d->error) {
+          uint32_t child = zx_image_word(d->data + d->begin + (size_t)ref * 4);
+          zx_descriptors_require(d,
+                                 child == ZX_TYPE_FUNCTION || child == ZX_TYPE_GENERIC,
+                                 "invalid overload signature");
+        }
+        for (uint32_t prior = 0; prior < k && !d->error; prior++) {
+          uint32_t previous = zx_image_word(d->data + members + (size_t)prior * 4);
+          zx_descriptors_require(d, previous != ref, "duplicate overload member");
+        }
+      }
+      break;
+    }
     case ZX_TYPE_PARAMETER:
     case ZX_TYPE_NAMED:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid named type");

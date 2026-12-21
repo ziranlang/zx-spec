@@ -94,6 +94,33 @@ def fixtures():
     yield from callable_properties()
     yield from promise_types()
     yield from generic_types()
+    yield from overload_types()
+
+
+def overload_types():
+    records = [[0, 1], [9, 0], [3, 1, 0, 0, 0],
+               [3, 1, 2, 2, 0], [11, 1, 2, 9]]
+    start = sum(map(len, records))
+    assert start == 18
+    for members in ([4], [14], [4, 14], [14, 4]):
+        yield 'overload-order-' + '-'.join(map(str, members)), True, image(
+            2, records + [[12, len(members), *members]], start)
+    for members in ([], [0], [2], [9, 9], [4, 4], [14, 14],
+                    [1], [18], [22], [NONE]):
+        yield 'overload-invalid-' + '-'.join(map(str, members)), False, image(
+            2, records + [[12, len(members), *members]], start)
+    yield 'overload-huge-count', False, image(
+        2, records + [[12, NONE, 4]], start)
+    yield 'overload-nested', False, image(
+        2, records + [[12, 1, 4], [12, 1, start]], start + 3)
+    for offset in range(start + 1, start + 4):
+        yield f'overload-export-interior-{offset}', False, image(
+            2, records + [[12, 2, 4, 14]], offset)
+    full = image(2, records + [[12, 2, 4, 14]], start)
+    for stop in range(72 + start * 4, 72 + (start + 4) * 4):
+        truncated = bytearray(full[:stop])
+        struct.pack_into('<I', truncated, 8, len(truncated))
+        yield f'overload-truncated-{stop}', False, truncated
 
 
 def generic_types():

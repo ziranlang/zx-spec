@@ -109,6 +109,13 @@ any record start in the completed table, or `none`.
 | 9 parameter | text name of a bound type variable |
 | 10 tuple | position count, child descriptor offset per position |
 | 11 generic | parameter count (1–64), earlier tag-9 offset per parameter, earlier tag-3 body offset |
+| 12 overload | nonzero signature count, earlier tag-3 or tag-11 offset per signature in selection order |
+
+A tag-12 descriptor preserves ordered callable overloads. Child offsets must be
+distinct; each generic child binds its parameters independently. A union remains
+a choice of values and must never be interpreted as an overload. Existing tags,
+magic and revision are unchanged. Current readers accept existing descriptors;
+older readers reject an unknown tag rather than guessing its meaning.
 
 A generic descriptor binds its variables independently for each use of its
 function body. A parameter reference inside that body denotes the corresponding

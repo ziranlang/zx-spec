@@ -135,6 +135,7 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | capabilities.h | truncated import |
 | capabilities.h | unsupported host ABI |
 | descriptors.h | duplicate generic parameter |
+| descriptors.h | duplicate overload member |
 | descriptors.h | invalid alias name |
 | descriptors.h | invalid alias target |
 | descriptors.h | invalid descriptor count |
@@ -154,6 +155,9 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid literal kind |
 | descriptors.h | invalid literal value |
 | descriptors.h | invalid named type |
+| descriptors.h | invalid overload member |
+| descriptors.h | invalid overload members |
+| descriptors.h | invalid overload signature |
 | descriptors.h | invalid parameter count |
 | descriptors.h | invalid parameter flags |
 | descriptors.h | invalid promise descriptor |
@@ -772,6 +776,28 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       }
       break;
     }
+    case ZX_TYPE_OVERLOAD: {
+      uint32_t count = zx_descriptors_word(d);
+      size_t members = d->at;
+      zx_descriptors_require(d, count && count <= (length - d->at) / 4,
+                             "invalid overload members");
+      for (uint32_t k = 0; k < count && !d->error; k++) {
+        uint32_t ref = zx_descriptors_word(d);
+        zx_descriptors_require(d, zx_descriptors_has(d, ref),
+                               "invalid overload member");
+        if (!d->error) {
+          uint32_t child = zx_image_word(d->data + d->begin + (size_t)ref * 4);
+          zx_descriptors_require(d,
+                                 child == ZX_TYPE_FUNCTION || child == ZX_TYPE_GENERIC,
+                                 "invalid overload signature");
+        }
+        for (uint32_t prior = 0; prior < k && !d->error; prior++) {
+          uint32_t previous = zx_image_word(d->data + members + (size_t)prior * 4);
+          zx_descriptors_require(d, previous != ref, "duplicate overload member");
+        }
+      }
+      break;
+    }
     case ZX_TYPE_PARAMETER:
     case ZX_TYPE_NAMED:
       zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid named type");
@@ -1246,7 +1272,10 @@ enum {
      then names its earlier FUNCTION body. These are public types only. */
   ZX_TYPE_PARAMETER = 9,
   ZX_TYPE_TUPLE = 10,
-  ZX_TYPE_GENERIC = 11
+  ZX_TYPE_GENERIC = 11,
+  /* Ordered callable alternatives; unlike UNION, overloads select one
+     signature. Each child is a FUNCTION or independently bound GENERIC. */
+  ZX_TYPE_OVERLOAD = 12
 };
 
 #define ZX_TYPE_BYTES 12

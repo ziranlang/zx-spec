@@ -36,6 +36,11 @@ LIBRARY = 'explore/library'
 EXAMPLES = SOURCE / 'examples'
 
 
+def listing(names):
+    """Join names as prose: A, B and C."""
+    return ', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]
+
+
 def example_asset(path):
     """Downloads keep their place below examples/, so each example is one folder."""
     return 'assets/zx-spec/' + (path.relative_to(EXAMPLES).as_posix()
@@ -419,12 +424,18 @@ class Reader:
                 raise ValueError(f'{key}/{variant["file"]} differs from its manifest')
             at = f'{route}/{variant["key"]}'
             differs = variant.get('differs')
+            tables = dict.fromkeys(t['table'] for t in [*variants[0]['tables'], *variant['tables']])
+            same = [table for table in tables if table not in (differs or [])]
             if differs is None:
                 compared = '—'
-            elif differs:
-                compared = 'Differs in ' + ', '.join(differs)
-            else:
+            elif not differs:
                 compared = 'Identical'
+            elif not same:
+                compared = 'Every table differs'
+            elif len(differs) <= len(same):
+                compared = 'Differs in ' + listing(differs)
+            else:
+                compared = 'Only ' + listing(same) + (' matches' if len(same) == 1 else ' match')
             rows.append(f'<tr><th scope="row"><a href="#{at}">{escape(variant["language"])}</a></th>'
                         f'<td><code>{escape(variant["source"]["name"])}</code></td>'
                         f'<td>{variant["bytes"]:,}</td><td>{len(variant["modules"])}</td>'

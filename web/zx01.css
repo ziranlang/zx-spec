@@ -2650,4 +2650,15 @@
   .zx-secondary {
     display: none;
   }
+  /* Paper has no sideways scrolling: wrap instead of shrinking the page. */
+  .zx-example-map {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .zx-languages-table :is(td, th) {
+    white-space: normal;
+  }
+  .zx-languages-table td:last-child {
+    min-width: 0;
+  }
 }

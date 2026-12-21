@@ -288,7 +288,7 @@ const url = pathToFileURL(
         const storage = page.locator(".zx-storage-chart");
         await storage.waitFor({ state: "visible" });
         const sizes = storage.locator(".zx-size-row b");
-        assert.deepEqual(await sizes.allTextContents(), ["5,112,416", "1,824,848"]);
+        assert.deepEqual(await sizes.allTextContents(), ["3,596,540", "1,575,151"]);
         assert.doesNotMatch(
           await storage.textContent(),
           /Previous layout|Design study|Baseline|% (?:larger|smaller)/
@@ -299,7 +299,7 @@ const url = pathToFileURL(
           assert(await storage.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
         }
         await storage.locator("select").selectOption("Library");
-        assert.deepEqual(await sizes.allTextContents(), ["136", "56"]);
+        assert.deepEqual(await sizes.allTextContents(), ["128", "59"]);
         assert.equal(
           await storage.locator(".zx-size-row small").last().textContent(),
           "gzip level 9"

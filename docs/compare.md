@@ -200,42 +200,42 @@ Compare fixed, compact instructions with wide operands on large functions. Keep 
 
 ## Real apps
 
-A ZX01 image contains the program’s typed instructions, declarations, constants and resources. **Production measurement refresh pending:** the tables below retain the previous Explorer, Kanban, Terminal and Workbook measurements and example sizes. They have not yet been regenerated for the current compact block and text encoding. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
+A ZX01 image contains the program’s typed instructions, declarations, constants and resources. These are freshly rebuilt Explorer, Kanban, Terminal and Workbook images and the three guide examples. All require feature mask 7 for compact instructions, blocks and text. Each gzip size compresses one complete file at level 9 with zlib 1.3.1. The total counts each app separately, including any shared library code.
 
 | Stored bytes | ZX01 |
 | --- | ---: |
-| Four apps | 5,112,416 |
-| Explorer | 654,952 |
-| Kanban | 2,550,136 |
-| Terminal | 1,253,500 |
-| Workbook | 653,828 |
-| Library | 136 |
-| Hello | 980 |
-| Guest | 1,316 |
+| Four apps | 3,596,540 |
+| Explorer | 465,868 |
+| Kanban | 1,812,436 |
+| Terminal | 850,556 |
+| Workbook | 467,680 |
+| Library | 128 |
+| Hello | 776 |
+| Guest | 1,020 |
 
 | Gzip bytes | ZX01 |
 | --- | ---: |
-| Four apps | 1,824,848 |
-| Explorer | 227,323 |
-| Kanban | 885,350 |
-| Terminal | 474,896 |
-| Workbook | 237,279 |
-| Library | 56 |
-| Hello | 499 |
-| Guest | 622 |
+| Four apps | 1,575,151 |
+| Explorer | 202,363 |
+| Kanban | 761,164 |
+| Terminal | 403,190 |
+| Workbook | 208,434 |
+| Library | 59 |
+| Hello | 456 |
+| Guest | 576 |
 
-The [app images](https://git.waozi.xyz/ziran/ziran/src/commit/96d84cd14/site-kryon/live) are the measured inputs. The [library](../examples/library.zx) is the checked reference vector. Hello and Guest are the compiled examples on the [Ziran specification page](https://ziran-lang.org/zx). File size measures the portable image; it does not include the host runtime or predict execution speed.
+The [measurement record](https://git.waozi.xyz/ziran/ziran/src/branch/master/tests/benchmarks/suites/zx01-production.json) identifies every measured image by SHA-256 and records compiler and repository revisions. The [library](../examples/library.zx) is the checked reference vector. Hello and Guest are the compiled examples on the [Ziran specification page](https://ziran-lang.org/zx). File size measures the portable image; it does not include the host runtime or predict execution speed.
 
 ### Where the bytes go
 
-The previously measured four apps contain 485,509 instructions. Each instruction starts with a two-byte header. Counts of three or more operands use an additional unsigned LEB128 field. All operands within an instruction share the smallest width that holds them: one, two or four bytes. Arithmetic inputs name distances from the latest value.
+The four apps contain 475,842 instructions. Each instruction starts with a two-byte header. Counts of three or more operands use an additional unsigned LEB128 field. All operands within an instruction share the smallest width that holds them: one, two or four bytes. Arithmetic inputs name distances from the latest value.
 
 | Part | Bytes | What it pays for |
 | --- | ---: | --- |
-| Instruction headers | 971,018 | Operations, types, widths and short counts |
-| Extended counts | 159,225 | Operand counts of three or more |
-| Operands | 1,693,487 | Values, indices, lengths and immediate data |
-| Other records | 2,288,686 | Function and block fields, padding, declarations, pools and resources |
+| Instruction headers | 951,684 | Operations, types, widths and short counts |
+| Extended counts | 158,931 | Operand counts of three or more |
+| Operands | 1,507,301 | Values, indices, lengths and immediate data |
+| Other records | 978,624 | Function and block fields, padding, declarations, pools and resources |
 
 ### How a host opens an image
 

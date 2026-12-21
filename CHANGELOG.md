@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Refresh app and example storage tables from seven rebuilt feature-7 images,
+  with exact input hashes in the production measurement record.
+
 - Check the worked addition’s prefix, instruction and total sizes against
   the binary fragment and its complete annotated guide walk.
 

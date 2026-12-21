@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add neutral string storage builtins for every module: LENGTH_OF (227),
+  UNIT_AT (228), UNITS (229), JOIN (230) and UNIT_STRING (231). They take
+  strings, arrays or numeric views as stored, keep byte strings marked and
+  convert nothing. Add memory operation BYTES (15), which makes a byte
+  string of exactly the given bytes. The builtin table now has 232 slots.
+
 - Test comparison links on a fresh page before reloading. This lets the
   browser finish loading the page icon and other assets on a direct visit.
 

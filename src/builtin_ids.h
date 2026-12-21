@@ -214,6 +214,16 @@ enum {
   /* Compiled Lua literals intern one source byte per unit, so their byte
      string is the units themselves; only real-Unicode text re-encodes. */
   ZX_BUILTIN_AS_LITERAL_BYTES,
+  /* Neutral string storage for every module: the length of a string, array
+     or numeric view, one code unit, a run of code units, the join of two
+     strings and the string of one code unit. Strings stay as stored, byte
+     strings keep their mark, and any other operand is an error: no
+     conversion or property lookup. */
+  ZX_BUILTIN_LENGTH_OF,
+  ZX_BUILTIN_UNIT_AT,
+  ZX_BUILTIN_UNITS,
+  ZX_BUILTIN_JOIN,
+  ZX_BUILTIN_UNIT_STRING,
   ZX_BUILTIN_COUNT
 };
 

@@ -177,6 +177,7 @@ enum {
   ZX_MEMORY_UTF8,       /* dyn text -> new NUL-terminated UTF-8 allocation */
   ZX_MEMORY_TEXT_BYTES, /* address bytes -> dyn text of exactly bytes of UTF-8 */
   ZX_MEMORY_ARRAY,      /* address count -> dyn array of count stored values */
+  ZX_MEMORY_BYTES,      /* address bytes -> dyn byte string of exactly those bytes */
   ZX_MEMORY_OPERATIONS
 };
 
@@ -199,7 +200,7 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 /* Operand count, operand types and result type of a memory operation. */
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
-  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2};
+  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
@@ -207,7 +208,8 @@ static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
       op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
               op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA
           ? ZX01_VOID
-      : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES || op == ZX_MEMORY_ARRAY
+      : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES || op == ZX_MEMORY_ARRAY ||
+              op == ZX_MEMORY_BYTES
           ? ZX01_DYN
           : ZX01_I32;
   if (op == ZX_MEMORY_DATA) {

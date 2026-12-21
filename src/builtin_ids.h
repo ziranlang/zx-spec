@@ -216,6 +216,35 @@ enum {
   ZX_BUILTIN_ITEMS_FIND,
   ZX_BUILTIN_UNITS_FIND,
   ZX_BUILTIN_OWN_KEYS,
+  /* Neutral reflection of running code. FRAME_AT(level, fiber) is the frame
+     LEVEL steps out from the one calling it, or void past the outermost:
+     [function, current line, kind, whether a host function runs on it].
+     Kind is 0 for a host function, 1 for compiled code without source
+     positions and 2 for code with them. FUNCTION_INFO(function) is [source,
+     first line, last line, kind, parameter count, capture count, name,
+     whether it is its module's entry]; FUNCTION_LINES(function) lists the
+     line of each line marker in code order. CAPTURE(function, index) is
+     [name, value] of a capture and SET_CAPTURE stores into a shared capture
+     cell, returning 1, or 0 when the capture is not a cell. FRAME_LOCAL and
+     SET_FRAME_LOCAL do the same for the named locals of a frame's scope.
+     FIBER must be void, the running execution. Indexes count from 0.
+     Which frames and functions a language shows stays in its modules. */
+  ZX_BUILTIN_FRAME_AT,
+  ZX_BUILTIN_FUNCTION_INFO,
+  ZX_BUILTIN_FUNCTION_LINES,
+  ZX_BUILTIN_CAPTURE,
+  ZX_BUILTIN_SET_CAPTURE,
+  ZX_BUILTIN_FRAME_LOCAL,
+  ZX_BUILTIN_SET_FRAME_LOCAL,
+  /* Neutral control of the collector. GC_COLLECT() runs a full collection.
+     GC_COUNT() is the collector's heap estimate in KiB: a heap header for
+     each object not yet collected and the payload bytes allocated since
+     the last collection. GC_AUTOMATIC(on) turns collection at allocation
+     safepoints on (1) or off (0) and returns the previous setting; a
+     collection GC_COLLECT asks for still runs. */
+  ZX_BUILTIN_GC_COLLECT,
+  ZX_BUILTIN_GC_COUNT,
+  ZX_BUILTIN_GC_AUTOMATIC,
   ZX_BUILTIN_COUNT
 };
 

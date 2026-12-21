@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- Add neutral collector builtins: GC_COLLECT (245) runs a full
+  collection, GC_COUNT (246) reports the collector's heap estimate in
+  KiB and GC_AUTOMATIC (247) turns collection at allocation
+  safepoints on or off, returning the previous setting. The builtin table
+  now has 248 slots.
+
+- Add neutral reflection builtins for running code: FRAME_AT (238) reads a
+  frame's function, current line, kind and whether a host function runs on
+  it; FUNCTION_INFO (239) a function's source, line range, kind, parameter
+  and capture counts, name and module-entry flag; FUNCTION_LINES (240) its
+  line markers; CAPTURE (241) and SET_CAPTURE (242) its captures by index;
+  and FRAME_LOCAL (243) and SET_FRAME_LOCAL (244) a frame's named
+  locals. Kinds separate host functions,
+  compiled code without source positions and code with them, so modules
+  decide which frames their language shows. The builtin table now has 245
+  slots.
+
 - Add ordered callable overload descriptor tag 12 with distinct earlier
   function or generic signature children. Preserve existing union semantics,
   ZX01 magic and revisions; reject empty, duplicate and non-callable lists.

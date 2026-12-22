@@ -59,6 +59,30 @@ accepts a Number that is a whole number from 0 to 4294967295. An `f64` accepts
 any Number, an `f32` any Number and rounds it, and the other types accept their
 own category only. Anything else is an error at the call.
 
+## Lazy members
+
+A function record may name one lazy member: a key, an initializer and the
+property's flags ([Encoding](image.md#encoding)). Every closure of that record
+has the property from its creation. Its value is computed by calling the
+initializer with the closure, at most once per closure, when the first of these
+touches the closure:
+
+- reading the key, also through a parent chain or by checking whether it is there;
+- listing the closure's own keys, or asking for the key's descriptor;
+- defining, assigning or deleting the key;
+- freezing, sealing or preventing extensions of the closure.
+
+The result is stored as an ordinary own property with the record's flags, and
+from then on the property is ordinary: deleting it removes it for good. In the
+closure's own keys it comes after the properties the closure had when it was
+created and before those added later.
+
+If the initializer throws, nothing is stored and the operation that touched the
+closure throws the same value; the next one calls the initializer again. An
+initializer that touches the same key of the same closure before it returns is
+an error. A runner calls no initializer for any other operation, and an image
+without lazy members behaves exactly as before. **R**
+
 ## Calls
 
 Operands are evaluated before the instruction that uses them, in the order the

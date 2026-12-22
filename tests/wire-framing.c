@@ -16,7 +16,7 @@ static ZxWireSignature *signature_views;
 
 typedef struct {
   uint32_t signature, captures;
-  int initializer;
+  int initializer, lazy_initializer;
 } FunctionView;
 
 typedef struct {
@@ -456,6 +456,7 @@ static void scan(void) {
     f->initializer = initializers[owner] == i;
     ZxWireSignature signature = signature_views[f->signature];
     require(!f->initializer || zx_signature_initializer(&signature, f->captures));
+    f->lazy_initializer = zx_signature_lazy_initializer(&signature, f->captures);
     SsaScan s = {0};
     s.signature = signature;
     s.captures = f->captures;
@@ -570,7 +571,6 @@ static void scan(void) {
     free(link->types);
   }
   free(links);
-  free(function_views);
   free(signature_views);
   uint32_t resources = vector(8);
   for (uint32_t i = 0; i < resources; i++) {
@@ -592,7 +592,21 @@ static void scan(void) {
       word();
     }
   }
+  if (zx_image_word(data + 12) & ZX01_FEATURE_LAZY_MEMBERS) {
+    uint32_t members = vector(16);
+    require(members > 0);
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < members; i++) {
+      uint32_t record = index_of(functions);
+      require(!i || record > previous);
+      previous = record;
+      index_of(texts);
+      require(function_views[index_of(functions)].lazy_initializer);
+      require(word() <= 7);
+    }
+  }
   require(at == length);
+  free(function_views);
   free(initializers);
   free(slots);
 }

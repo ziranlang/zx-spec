@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Lazy members: a function record may name one key whose value an initializer computes for each closure when it is first touched. Feature bit 3 marks images that have them.
 - `ARITH` (78) and `UNARY` (79) replace `BINARY` (13) and `UNARY` (14). They convert nothing: for other operands an image names a function.
 - `LOCALE` (288) reads locale data; `INTL` (173) is retired.
 - `MAP_GROUP_BY` (111) is retired.

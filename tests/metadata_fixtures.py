@@ -49,3 +49,39 @@ def fixtures():
             signatures=[([], 0, 0), (types, 0, 0)],
             functions=[(0, 0, [block([], op(82))]),
                        (1, 0, [block(types, op(82))])])
+    yield from lazy_fixtures()
+
+
+def lazy(members, signature=([8], 8, 0), captures=0, feature=15):
+    """An image with a lazy members table; function 1 is the initializer."""
+    parameters = signature[0]
+    base = image(signatures=[([], 0, 0), signature],
+                 functions=[(0, 0, [block([], op(82))]),
+                            (1, captures, [block(parameters, op(82, 0, 0) if parameters else op(82))])])
+    body = base[16:]
+    if members is not None:
+        body += words(len(members))
+        for member in members:
+            body += words(*member)
+    data = bytearray(envelope(1, body))
+    data[12:16] = words(feature)
+    return bytes(data)
+
+
+def lazy_fixtures():
+    yield 'lazy-one', True, lazy([(0, 0, 1, 1)])
+    yield 'lazy-every-flag', True, lazy([(0, 0, 1, 7)])
+    yield 'lazy-two-records', True, lazy([(0, 0, 1, 0), (1, 0, 1, 5)])
+    yield 'lazy-unknown-flag', False, lazy([(0, 0, 1, 8)])
+    yield 'lazy-empty-table', False, lazy([])
+    yield 'lazy-missing-table', False, lazy(None)
+    yield 'lazy-table-without-bit', False, lazy([(0, 0, 1, 1)], feature=7)
+    yield 'lazy-same-record-twice', False, lazy([(0, 0, 1, 0), (0, 0, 1, 1)])
+    yield 'lazy-unsorted', False, lazy([(1, 0, 1, 0), (0, 0, 1, 0)])
+    yield 'lazy-record-out-of-range', False, lazy([(2, 0, 1, 0)])
+    yield 'lazy-key-out-of-range', False, lazy([(0, 9, 1, 0)])
+    yield 'lazy-initializer-out-of-range', False, lazy([(0, 0, 2, 0)])
+    yield 'lazy-initializer-takes-nothing', False, lazy([(0, 0, 0, 0)])
+    yield 'lazy-initializer-returns-number', False, lazy([(0, 0, 1, 0)], signature=([8], 7, 0))
+    yield 'lazy-initializer-packed', False, lazy([(0, 0, 1, 0)], signature=([8], 8, 1))
+    yield 'lazy-initializer-captures', False, lazy([(0, 0, 1, 0)], captures=1)

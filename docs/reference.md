@@ -587,7 +587,9 @@ enum {
      another answer: 4 gives the text of each group, undefined for an unset
      one, and then the start of the match; 8 gives the offsets of all matches,
      one after the other in one array, where the search goes on a character
-     later after an empty match; 16 gives true or false. Callouts in the pattern
+     later after an empty match; 4 and 8 together give one array of texts and
+     start per match, 8 and 32 the text of each match; 16 gives true or false.
+     Callouts in the pattern
      fail the current path: (?C1) when the group closed last is empty; (?C2)
      before START, and with option bit 1 anywhere but START; (?C'U<a>-<b>')
      unless the text's own code unit there is from a to b; (?C'G<n>,<m>...')
@@ -645,8 +647,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
-         (id < 94 || id > 102) && id != 111 &&
-         id != 113 && id != 135 && id != 186 &&
+         (id < 94 || id > 102) && id != 111 && id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;
 }
 
@@ -1596,6 +1597,13 @@ static inline int zx_signature_initializer(const ZxWireSignature *s,
   return !captures && !s->arity && !s->result && !s->convention;
 }
 
+/* A lazy member's initializer receives the closure and returns the value. */
+static inline int zx_signature_lazy_initializer(const ZxWireSignature *s,
+                                                uint32_t captures) {
+  return !captures && s->arity == 1 && zx_image_word(s->types) == ZX01_DYN &&
+         s->result == ZX01_DYN && !s->convention;
+}
+
 #endif
 ```
 
@@ -1779,6 +1787,8 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 
 #define ZX_IMAGE_MAGIC "ZX01"
 #define ZX01_FEATURES 7u
+/* Optional: the image ends with a table of lazy members. */
+#define ZX01_FEATURE_LAZY_MEMBERS 8u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
    their exports. Both revisions require compact instructions, blocks and text. */
@@ -2455,7 +2465,8 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   }
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
-         zx_image_word(p + 8) == size && zx_image_word(p + 12) == ZX01_FEATURES;
+         zx_image_word(p + 8) == size &&
+         (zx_image_word(p + 12) & ~ZX01_FEATURE_LAZY_MEMBERS) == ZX01_FEATURES;
 }
 
 #endif
@@ -2482,7 +2493,7 @@ static ZxWireSignature *signature_views;
 
 typedef struct {
   uint32_t signature, captures;
-  int initializer;
+  int initializer, lazy_initializer;
 } FunctionView;
 
 typedef struct {
@@ -2922,6 +2933,7 @@ static void scan(void) {
     f->initializer = initializers[owner] == i;
     ZxWireSignature signature = signature_views[f->signature];
     require(!f->initializer || zx_signature_initializer(&signature, f->captures));
+    f->lazy_initializer = zx_signature_lazy_initializer(&signature, f->captures);
     SsaScan s = {0};
     s.signature = signature;
     s.captures = f->captures;
@@ -3036,7 +3048,6 @@ static void scan(void) {
     free(link->types);
   }
   free(links);
-  free(function_views);
   free(signature_views);
   uint32_t resources = vector(8);
   for (uint32_t i = 0; i < resources; i++) {
@@ -3058,7 +3069,21 @@ static void scan(void) {
       word();
     }
   }
+  if (zx_image_word(data + 12) & ZX01_FEATURE_LAZY_MEMBERS) {
+    uint32_t members = vector(16);
+    require(members > 0);
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < members; i++) {
+      uint32_t record = index_of(functions);
+      require(!i || record > previous);
+      previous = record;
+      index_of(texts);
+      require(function_views[index_of(functions)].lazy_initializer);
+      require(word() <= 7);
+    }
+  }
   require(at == length);
+  free(function_views);
   free(initializers);
   free(slots);
 }

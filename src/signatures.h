@@ -76,4 +76,11 @@ static inline int zx_signature_initializer(const ZxWireSignature *s,
   return !captures && !s->arity && !s->result && !s->convention;
 }
 
+/* A lazy member's initializer receives the closure and returns the value. */
+static inline int zx_signature_lazy_initializer(const ZxWireSignature *s,
+                                                uint32_t captures) {
+  return !captures && s->arity == 1 && zx_image_word(s->types) == ZX01_DYN &&
+         s->result == ZX01_DYN && !s->convention;
+}
+
 #endif

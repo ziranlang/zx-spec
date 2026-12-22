@@ -11,6 +11,8 @@
 
 #define ZX_IMAGE_MAGIC "ZX01"
 #define ZX01_FEATURES 7u
+/* Optional: the image ends with a table of lazy members. */
+#define ZX01_FEATURE_LAZY_MEMBERS 8u
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
    their exports. Both revisions require compact instructions, blocks and text. */
@@ -687,7 +689,8 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   }
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
-         zx_image_word(p + 8) == size && zx_image_word(p + 12) == ZX01_FEATURES;
+         zx_image_word(p + 8) == size &&
+         (zx_image_word(p + 12) & ~ZX01_FEATURE_LAZY_MEMBERS) == ZX01_FEATURES;
 }
 
 #endif

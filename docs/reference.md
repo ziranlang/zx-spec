@@ -572,9 +572,9 @@ enum {
   /* PATTERN_COMPILE(text, options) compiles a pattern in the default syntax
      of PCRE2 10.49 over UTF-16 code units, without \C. Option bits: 1
      ignores case; 2 matches Unicode code points, where a lone surrogate in
-     a text reads as U+FFFD; 4 lets a back reference to an unset group match
-     the empty text; 8 says the caller ignores a group that was set in an
-     earlier repetition of a group around it, so a match may leave it unset.
+     a text reads as U+FFFD; 4 says the caller ignores a group that was set
+     in an earlier repetition of a group around it, so a match may leave it
+     unset.
      It gives a pattern, or the reason as text when the pattern does not
      compile or this runner cannot match it exactly. Any other operand is
      an error. */

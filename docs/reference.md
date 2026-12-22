@@ -583,7 +583,11 @@ enum {
      or after code unit START. It gives a start and an end offset per group
      from group 0, -1 twice for an unset one, or null when there is no match
      or START is past the end. Option bit 1 matches at START only; bit 2
-     searches from 0 and leaves START to callout 2. Callouts in the pattern
+     searches from 0 and leaves START to callout 2. Bits 4, 8 and 16 choose
+     another answer: 4 gives the text of each group, undefined for an unset
+     one, and then the start of the match; 8 gives the offsets of all matches,
+     one after the other in one array, where the search goes on a character
+     later after an empty match; 16 gives true or false. Callouts in the pattern
      fail the current path: (?C1) when the group closed last is empty; (?C2)
      before START, and with option bit 1 anywhere but START; (?C'U<a>-<b>')
      unless the text's own code unit there is from a to b; (?C'G<n>,<m>...')

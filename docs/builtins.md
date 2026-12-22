@@ -109,12 +109,12 @@ the operation one of those in the second.
 | 283 | `BIND` | function, receiver, array | A function that calls the function with that receiver and the array's items before its own arguments. Constructing it constructs the function with them, and an instance test asks the function. It has no own name or length |
 | 284 | `PATTERN_COMPILE` | text, option bits | A pattern in the default syntax of PCRE2 10.49 over code units, without `\C`; the reason as text when it does not compile or the runner cannot match it exactly. Bits: 1 ignores case, 2 matches code points (a lone surrogate reads as U+FFFD), 4 lets a back reference to an unset group match the empty text, 8 allows a group set only in an earlier repetition to be left unset |
 | 285 | `PATTERN_MATCH` | pattern, text, start, option bits | The first match at or after start, as a start and end offset per group (-1 for an unset one), or null. Bit 1 matches at start only; bit 2 searches from 0 and leaves start to callout 2. The [callouts](#pattern-callouts) check what a pattern cannot say. A matcher limit reached is an error |
-| 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each. Gives undefined |
+| 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each or one text that lists several. Gives undefined |
 | 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
 
 ### Methods of plain values
 
-A number has no methods of its own. The image names each one it uses with
+A number or text has no methods of its own. The image names each one it uses with
 `METHOD_DEFINE`, before the first `METHOD` that needs it:
 
 - `core` is the operation below that the method runs.
@@ -123,6 +123,10 @@ A number has no methods of its own. The image names each one it uses with
   array of the arguments and the method itself when the operation does not cover
   the arguments. With undefined, the function registered before stays; without
   any, such a call is an error.
+
+A single text operand registers methods without `other` in less space. For each
+method it holds the name, whose code units are below 256, then the unit 256 +
+`core` and the unit 256 + `length`. An incomplete list is an error.
 
 | Core | Receiver | Argument | Result |
 | --- | --- | --- | --- |
@@ -134,6 +138,42 @@ A number has no methods of its own. The image names each one it uses with
 
 An argument that is not a Number or undefined goes to `other`. A Number outside
 the range is a range error.
+
+The receiver of the operations from 64 is a text, and positions count its UTF-16
+code units. A position is a Number, of which the integer part counts. Left out or
+undefined, it has the value given after `=`. Positions beyond an end mean that
+end, unless the result says otherwise.
+
+| Core | Arguments | Result |
+| --- | --- | --- |
+| 64 | – | None: every call goes to `other` |
+| 65 | any, ignored | The text itself |
+| 66 | at = 0 | The code unit there as a Number, NaN outside |
+| 67 | at = 0 | The code point that starts there, undefined outside |
+| 68 | at = 0 | The code unit there as a text, empty outside |
+| 69 | at = 0 | The same, from the end when negative, undefined outside |
+| 70 | start = 0, end = length | The part between them. Negative positions count from the end |
+| 71 | start = 0, end = length | The part between them in either order |
+| 72 | start = 0, count = rest | That many units. A negative start counts from the end |
+| 73 | part, from = 0 | The first position of the part, or -1 |
+| 74 | part, from = length | Its last position no later than `from`, or -1. NaN means the length |
+| 75 | part, from = 0 | Whether the part occurs |
+| 76 | part, at = 0 | Whether the part starts there |
+| 77 | part, end = length | Whether the part ends there |
+| 78 | any number of texts, Numbers, Booleans, nulls or undefined | All of them joined |
+| 79 | count = 0 | The text that many times. A negative or infinite count is a range error |
+| 80, 81 | length = 0, filler = one space | Filled to that length at the start (80) or the end (81) |
+| 82, 83, 84 | any, ignored | Without white space at both ends, the start or the end |
+| 85, 86 | any, ignored | In lower case (85) or upper case (86), the same in every language |
+| 87, 88 | language tag? | The same by the rules of that language |
+| 89 | any, ignored | Whether every surrogate has its pair |
+| 90 | any, ignored | Each lone surrogate replaced by U+FFFD |
+| 91 | separator?, limit = 2³²-1 | An array of the parts, single units for an empty separator, the whole text without one |
+| 92, 93 | part, text or function | With the first (92) or every (93) occurrence replaced. `$$`, `$&`, `` $` `` and `$'` have their meaning in the text; the function gets the part, its position and the whole text |
+| 94, 95, 96 | – | None: match, match all and search belong to the source language |
+
+Any other argument, and any other receiver, goes to `other`. For a text receiver
+of 91 to 96 the runner still applies ECMAScript's pattern rules itself.
 
 ### Pattern callouts
 

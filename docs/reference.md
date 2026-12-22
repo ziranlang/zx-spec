@@ -595,8 +595,10 @@ enum {
      values. METHOD runs the core operation of that number for operands it
      covers and calls other(receiver, arguments, method) for the rest, where
      method runs this same method whatever its name leads to by then. An
-     undefined `other` keeps the one already registered. The number before
-     this one is not given out yet. */
+     undefined `other` keeps the one already registered. A single text lists
+     methods without a function of their own: each name, then its core number
+     and its length as code units from 256 up. The number before this one is
+     not given out yet. */
   ZX_BUILTIN_METHOD_DEFINE = 287,
   /* LOCALE(operation, operands) reads the host's locale data: tags, patterns,
      number, date and list text, plural forms, names, order, text boundaries

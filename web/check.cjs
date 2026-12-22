@@ -394,7 +394,7 @@ const url = pathToFileURL(
             .locator("[data-variant]")
             .evaluateAll((nodes) => nodes.map((node) => node.id));
           assert.equal(routes.length, entries.length);
-          // Every language's file shows at once, byte for byte as compiled.
+          // One tab per language shows that file, byte for byte as compiled.
           const manifest = JSON.parse(
             fs.readFileSync(`${__dirname}/../examples/${key}/example.json`)
           );
@@ -402,10 +402,19 @@ const url = pathToFileURL(
             manifest.variants.map((variant) => variant.source.name),
             entries.map((entry) => `main.${entry}`)
           );
+          const tabs = view.locator('.zx-code-tabs [role="tab"]');
           assert.deepEqual(
-            await view.locator(".zx-code:visible pre").allTextContents(),
-            manifest.variants.map((variant) => variant.source.text)
+            await tabs.allTextContents(),
+            manifest.variants.map((variant) => variant.language)
           );
+          for (const [index, variant] of manifest.variants.entries()) {
+            await tabs.nth(index).click();
+            assert.equal(await tabs.nth(index).getAttribute("aria-selected"), "true");
+            assert.deepEqual(await view.locator(".zx-code:visible pre").allTextContents(), [
+              variant.source.text,
+            ]);
+          }
+          await tabs.first().click();
           for (const route of routes) {
             await page.goto(url + "#" + route);
             const variant = page.locator(`[id="${route}"]`);

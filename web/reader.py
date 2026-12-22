@@ -424,7 +424,7 @@ class Reader:
         """One example: its source in every language, how the images compare, then each image."""
         variants = manifest['variants']
         route = f'explore/{key}'
-        rows, links, views, sources = [], [], [], []
+        rows, links, views, sources, tabs = [], [], [], [], []
         for index, variant in enumerate(variants):
             data = (EXAMPLES / key / variant['file']).read_bytes()
             if len(data) != variant['bytes'] or digest(data) != variant['sha256']:
@@ -450,11 +450,16 @@ class Reader:
             links.append(f'<a href="#{at}">{escape(variant["language"])}</a>')
             views.append(self.variant_walk(at, key, variant, data, index > 0))
             source = variant['source']
-            wide = max(map(len, source['text'].splitlines())) > SOURCE_COLUMNS
-            sources.append(f'<figure class="zx-code{" zx-wide" if wide else ""}"><figcaption>'
-                           f'<b>{escape(variant["language"])}</b> '
-                           f'<a href="{escape(source["url"])}">{escape(source["name"])}</a></figcaption>'
-                           f'<pre tabindex="0"><code>{escape(source["text"])}</code></pre></figure>')
+            tab = f'{route}/source-{variant["key"]}'
+            tabs.append(f'<button type="button" role="tab" id="{tab}-tab" aria-controls="{tab}" '
+                        f'aria-selected="{"true" if index == 0 else "false"}" '
+                        f'tabindex="{0 if index == 0 else -1}" data-language="{escape(variant["key"])}">'
+                        f'{escape(variant["language"])}</button>')
+            sources.append(f'<div role="tabpanel" id="{tab}" aria-labelledby="{tab}-tab" '
+                           f'class="zx-code"{"" if index == 0 else " hidden"}>'
+                           f'<p class="zx-code-file"><a href="{escape(source["url"])}">'
+                           f'{escape(source["name"])}</a></p>'
+                           f'<pre tabindex="0"><code>{escape(source["text"])}</code></pre></div>')
         summary = ''
         if len(variants) > 1:
             first = escape(variants[0]['language'])
@@ -467,8 +472,8 @@ class Reader:
         count = f'{len(variants)} languages' if len(variants) > 1 else f'{variants[0]["bytes"]} bytes'
         return f'''<div id="{route}" data-example="{key}">
           <div class="zx-file-title"><h2>{escape(manifest['title'])}</h2><span>{count}</span></div>
-          <p>{escape(manifest['description'])} <a href="{escape(manifest['source'])}">Sources in ziran/ziran</a></p>
-          <h3>Source code</h3><div class="zx-sources">{''.join(sources)}</div>
+          <p>{escape(manifest['description'])}</p>
+          <div class="zx-sources"><div class="zx-code-tabs" role="tablist" aria-label="Language">{''.join(tabs)}</div>{''.join(sources)}</div>
           <h3>Compiled {'images' if len(variants) > 1 else 'image'}</h3>{summary}{''.join(views)}</div>'''
 
     def variant_walk(self, route, key, variant, data, secondary):

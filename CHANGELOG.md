@@ -28,6 +28,7 @@
 - `Iterator.from` and the question whether a value is one of the runner's iterators are retired from the runner too; `ITERATOR_OPEN` (134) opens any iterable.
 - `METHOD_DEFINE` (287) names the methods of numbers, texts, arrays and numeric arrays and their core operations; the runner knows no such names itself. `NUMERIC_ARRAY` operations 6 to 8 tell the kind and length of a numeric array.
 - `PATTERN_COMPILE` and `PATTERN_MATCH` (284–285) compile and run PCRE2 patterns for every language.
+- `PATTERN_MATCH` can give the texts of the groups, all matches at once, or only whether there is a match.
 - `BIND` (283) makes a function with a fixed receiver and leading arguments, which can also be constructed.
 - `BOXED_VALUE`, `KEY_DESCRIPTION` and `DIGITS` (280–282) read the plain value inside an object, a unique key's description and a big integer's digits for every language.
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.

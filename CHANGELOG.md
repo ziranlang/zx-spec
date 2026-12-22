@@ -16,6 +16,7 @@
 
 ### Builtins and types
 
+- Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.
 - Builtins 0–28 have names in `builtin_ids.h`. Their numbers did not change.
 - `RESULT_TYPE` (269) gives the result type that a closure declares.

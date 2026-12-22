@@ -95,7 +95,7 @@ An error leaves each active function until something catches it. These do:
 | `TRY(body, catch, finally)` | Calls `body()`. After an error, calls `catch(error)` when `catch` is a function; otherwise the error continues. Then calls `finally()` when it is a function, on every path. Its result is ignored, but an error from it replaces the outcome before it. **R** |
 | `PROTECT(body, x…)` | Calls `body(x…)` and returns `[true, result]` or `[false, error]`. |
 | `HANDLE_CALL(body, handler)` | Like `PROTECT`, but calls `handler(error)` first, while the failing functions are still active, and returns `[false, handlerResult]`. **R** |
-| A promise | An error in an async body, a promise callback or a promise constructor's function rejects that promise. |
+| An async body | An error in it fails the body's awaitable. An error in a reaction or a queued call is one that nothing handles. |
 | `FIBER_RESUME` | An error that leaves a fiber's body finishes the fiber and returns `[2, error]`. **R** |
 
 `TRY` returns `[tag, value, mark]`, where `mark` is the Number 2052674642
@@ -167,8 +167,6 @@ One queue holds the bodies and callbacks that are ready to continue:
 - `DELAY(ms)` returns a promise that settles once the time has passed. Delays
   settle by deadline, and equal deadlines in the order of registration. The
   queue is emptied between two delays. **R**
-- Resolving a promise with an object that has a callable `then` calls that
-  function in a separate item.
 
 Pending work is anything in the queue, an unfinished delay, a suspended body or
 an operation the host has not finished. A callback registered on a promise that

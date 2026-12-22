@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 276 slots (0 to
-275): 236 are in use and [40 are retired](#retired-numbers). A reader rejects a
+275): 224 are in use and [52 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 276 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -120,9 +120,9 @@ the operation one of those in the second.
 | 273 | `AWAITABLE_PARENT` | object or null | Sets where the calling module [looks up members](execution.md#awaitables-without-a-parent-object) of awaitables. Undefined |
 | 274 | `JOB_ENQUEUE` | function, array | Calls the function with the array's items, as a queue item. Undefined |
 | 275 | `TASK_FINISH` | function | When the running async body ends without an error, the function gets the awaitable and the result, and the runner does not settle it. Undefined |
-| 196 | `DELAY` | integer 0–2147483647 | A promise that settles with undefined after that many milliseconds |
-| 62 | `PROMISE_INFO` | value | `[status, value]` of a promise; undefined for anything else |
-| 63 | `TASK_PROMISE` | | The promise of the async body that is running; undefined outside one |
+| 196 | `DELAY` | integer 0–2147483647 | An awaitable that settles with undefined after that many milliseconds |
+| 62 | `AWAITABLE_INFO` | value | `[status, value]` of an awaitable, where the status is `"pending"`, `"fulfilled"` or `"rejected"`; undefined for anything else |
+| 63 | `TASK_AWAITABLE` | | The awaitable of the async body that is running; undefined outside one |
 | 194 | `ASYNC_GET` | record | The value that `ASYNC_RUN` set for this key around the current work; undefined without one |
 | 195 | `ASYNC_RUN` | record, value, function, array | Calls the function with the array's items. During the call, and in work it starts, `ASYNC_GET(key)` gives the value |
 
@@ -294,10 +294,6 @@ operations.
 | ID | Name | Behaves as |
 | ---: | --- | --- |
 | 32 | `NUMBER` | `Number(…)` |
-| 58 | `PROMISE` | `new Promise(…)` |
-| 59 | `PROMISE_RESOLVE` | `Promise.resolve` |
-| 60 | `PROMISE_REJECT` | `Promise.reject` |
-| 61 | `PROMISE_WITH_RESOLVERS` | `Promise.withResolvers` |
 | 83 | `PARSE_FLOAT` | `parseFloat` |
 | 84 | `PARSE_INT` | `parseInt` |
 | 85 | `ARRAY_FROM` | `Array.from` |
@@ -306,11 +302,6 @@ operations.
 | 95 | `DATE_PARSE` | `Date.parse` |
 | 96 | `DATE_UTC` | `Date.UTC` |
 | 97 | `DATE_STRING` | `Date()` |
-| 98 | `PROMISE_ALL` | `Promise.all` |
-| 99 | `PROMISE_ALL_SETTLED` | `Promise.allSettled` |
-| 100 | `PROMISE_ANY` | `Promise.any` |
-| 101 | `PROMISE_RACE` | `Promise.race` |
-| 102 | `PROMISE_TRY` | `Promise.try` |
 | 103 | `GET_PROTOTYPE_OF` | `Object.getPrototypeOf` |
 | 105 | `MAP` | `new Map(…)` |
 | 106 | `SET` | `new Set(…)` |
@@ -320,7 +311,6 @@ operations.
 | 110 | `FINALIZATION_REGISTRY` | `new FinalizationRegistry(…)` |
 | 111 | `MAP_GROUP_BY` | `Map.groupBy` |
 | 112 | `ARRAY` | `Array(…)` |
-| 113 | `ARRAY_FROM_ASYNC` | `Array.fromAsync` |
 | 114 | `BIGINT` | `BigInt(…)` |
 | 115 | `BIGINT_AS_INT_N` | `BigInt.asIntN` |
 | 116 | `BIGINT_AS_UINT_N` | `BigInt.asUintN` |
@@ -368,8 +358,6 @@ operations.
 | 181 | `ENCODE_COMPONENT` | `encodeURIComponent` |
 | 182 | `DECODE_URI` | `decodeURI` |
 | 183 | `DECODE_COMPONENT` | `decodeURIComponent` |
-| 186 | `DISPOSABLE_STACK` | `DisposableStack`, which is an error to call without `CONSTRUCT` |
-| 187 | `ASYNC_DISPOSABLE_STACK` | `AsyncDisposableStack`, likewise |
 | 188 | `STRING_RAW` | `String.raw` |
 | 190 | `TEMPORAL` | Gives the `Temporal` object; takes no operands |
 
@@ -396,6 +384,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These forty slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 139 to 141, 157 to 168, 170 to 172, 198 to 205,
-207 to 210, 212, 219, 221, 224 and 226.
+These 52 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 98 to 102, 113, 139 to 141, 157 to 168,
+170 to 172, 186, 187, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.

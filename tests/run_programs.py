@@ -22,12 +22,19 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                ITEMS_RANGE=234, ITEMS_FIND=235, UNITS_FIND=236, OWN_KEYS=237, PROTECT=64,
                FIBER_NEW=263, FIBER_RESUME=264, FIBER_YIELD=265, FIBER_STATE=266,
                FIBER_CURRENT=267, HANDLE_CALL=268, RESULT_TYPE=269, DELAY=196,
-               PROMISE_RESOLVE=59, INVOKE_VALUES=213, GC_COLLECT=245,
-               GC_AUTOMATIC=247, BYTES_OF=211, IS_BYTES=220, IS_CLOSURE=215, PROMISE_INFO=62,
+               INVOKE_VALUES=213, GC_COLLECT=245,
+               GC_AUTOMATIC=247, BYTES_OF=211, IS_BYTES=220, IS_CLOSURE=215, AWAITABLE_INFO=62,
                FROM_CHAR_CODE=22, FLOOR=5, CEIL=6, MINIMUM=10, MAXIMUM=11, POW=38, ROUND=43,
                SIGN=44, HYPOT=46, CLZ32=69, IMUL=77, IS_FINITE=79, IS_NAN=81,
                AWAITABLE_NEW=270, AWAITABLE_SETTLE=271, AWAITABLE_REACT=272,
                AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275)
+
+
+def settled(function, value):
+    """An awaitable that has VALUE already."""
+    awaitable = function.builtin('AWAITABLE_NEW')
+    function.builtin('AWAITABLE_SETTLE', awaitable, value, function.number(0))
+    return awaitable
 
 
 class Function:
@@ -826,7 +833,7 @@ def tasks_run_in_order(p):
         t = p.function([], DYN, convention=3)
         t.say(name + ' starts')
         t.print(t.string(name), t.intrinsic(67, t.number(1)))
-        t.print(t.string(name), t.intrinsic(67, t.builtin('PROMISE_RESOLVE', t.number(2))))
+        t.print(t.string(name), t.intrinsic(67, settled(t, t.number(2))))
         t.ret(t.undefined())
         tasks.append(t)
     f = p.main
@@ -843,7 +850,7 @@ def settled_values_are_awaited_anywhere(p):
     """
     f = p.main
     f.print(f.intrinsic(67, f.number(1)),
-            f.intrinsic(67, f.builtin('PROMISE_RESOLVE', f.number(2))))
+            f.intrinsic(67, settled(f, f.number(2))))
     f.ret()
 
 
@@ -1115,8 +1122,8 @@ def builtin_results(p):
     removed = call('ITEMS_SPLICE', items, n(1), n(2), f.undefined())
     f.print(call('LENGTH_OF', items), call('STRING', removed))
     f.print(call('IS_FINITE', n(1)), call('IS_FINITE', text('1')), call('IS_NAN', n(float('nan'))))
-    info = call('PROMISE_INFO', call('PROMISE_RESOLVE', n(4)))
-    f.print(f.item(info, 0), f.item(info, 1), call('PROMISE_INFO', n(4)))
+    info = call('AWAITABLE_INFO', settled(f, n(4)))
+    f.print(f.item(info, 0), f.item(info, 1), call('AWAITABLE_INFO', n(4)))
     f.print(call('FROM_CHAR_CODE', n(65536 + 65)), call('VALUE_TYPE', call('STRING')))
     f.ret()
 

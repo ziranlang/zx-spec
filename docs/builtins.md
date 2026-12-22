@@ -171,7 +171,7 @@ gives 1 or 0.
 | 259 | `EXOTIC_NEW` | methods, state, kind, backing | An object that calls `methods[operation](state, operands…)` for every operation below. Bit 0 of the kind makes it callable and bit 1 constructible |
 | 260 | `EXOTIC_STATE` | value | The state of such an object; undefined for any other value |
 | 262 | `EXOTIC_REVOKE` | object | Ends its operations. Each later one is an error and calls no method |
-| 276 | `STATE_SET` | object, key, name, value | Gives an ordinary object a hidden state and the class name it reports. The key is an object, compared by identity; a second key is an error |
+| 276 | `STATE_SET` | object, key, name, value, parent? | Gives an ordinary object a hidden state and the class name it reports. The key is an object, compared by identity; a second key is an error. With a parent, `object` is undefined and the result is a new object with that parent and state |
 | 277 | `STATE_GET` | value, key | The hidden state; undefined when the value has none under this key |
 
 The methods of `EXOTIC_NEW` are an array in this order:

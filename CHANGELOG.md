@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `STATE_SET` (276) can make the object, with a parent and its state in one step.
 ### The specification
 
 - A call beyond the depth limit throws a `RangeError`.

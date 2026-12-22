@@ -156,11 +156,11 @@ def verify_facts():
         retired |= set(range(int(low), int(high) + 1))
     text = (ROOT / 'docs/builtins.md').read_text()
     operations = text.split('The methods of `EXOTIC_NEW`', 1)[1].split('\n## ', 1)[0]
-    kinds = text.split('### Numeric arrays', 1)[1].split('\n## ', 1)[0]
-    methods = text.split('### Methods of plain values', 1)[1].split('\n#', 1)[0]
+    parts = re.split(r'\n(?!\|)', text)
+    tables = '\n'.join(part for part in parts if re.match(r'\n*\| ID ', part))
     rows = {}
     for columns in (3, 4):
-        found = table_ids(text.replace(operations, '').replace(kinds, '').replace(methods, ''), columns)
+        found = table_ids(tables, columns)
         assert not rows.keys() & found.keys(), rows.keys() & found.keys()
         rows.update(found)
     assert rows.keys() == set(range(count)) - retired, rows.keys() ^ (set(range(count)) - retired)

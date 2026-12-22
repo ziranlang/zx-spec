@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 288 slots (0 to
-287): 227 are in use, [60 are retired](#retired-numbers), and 286 is not given out
-yet. A reader rejects a retired number, 286 and any number from 288 up.
+that is taken out of use is never given out again. There are 289 slots (0 to
+288): 227 are in use, [61 are retired](#retired-numbers), and 286 is not given out
+yet. A reader rejects a retired number, 286 and any number from 289 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -110,6 +110,7 @@ the operation one of those in the second.
 | 284 | `PATTERN_COMPILE` | text, option bits | A pattern in the default syntax of PCRE2 10.49 over code units, without `\C`; the reason as text when it does not compile or the runner cannot match it exactly. Bits: 1 ignores case, 2 matches code points (a lone surrogate reads as U+FFFD), 4 lets a back reference to an unset group match the empty text, 8 allows a group set only in an earlier repetition to be left unset |
 | 285 | `PATTERN_MATCH` | pattern, text, start, option bits | The first match at or after start, as a start and end offset per group (-1 for an unset one), or null. Bit 1 matches at start only; bit 2 searches from 0 and leaves start to callout 2. The [callouts](#pattern-callouts) check what a pattern cannot say. A matcher limit reached is an error |
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each. Gives undefined |
+| 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
 
 ### Methods of plain values
 
@@ -326,6 +327,52 @@ happens on a host that lacks one.
 | 92 | `C_ENVIRONMENT` | name | The environment variable as a string; undefined without one |
 | 93 | `C_SYSTEM` | command or null | Runs the command in the system shell. Its status, or −1 without a shell. With null, nonzero when there is a shell |
 
+### Locale data
+
+`LOCALE` gives a language module the host's locale data. Tags are BCP 47
+language tags. An operand that the data rejects, such as a malformed tag, gives
+undefined; an operand of the wrong type is an error. So is every operation but
+0 and 5 on a host without locale data.
+
+| No. | Operands | Result |
+| ---: | --- | --- |
+| 0 | | The host's own object for formatting, where the host has one, as a browser does; else undefined |
+| 1 | text, language?, script?, region?, array of keys and types? | The canonical tag, with those parts replaced |
+| 2 | tag, part | A part of the tag: 0 the tag without keys, 1 language, 2 script, 3 region, or the type of a key such as `"nu"`. Undefined without one |
+| 3 | tag, 0 or 1 | The tag with its likely parts removed (0) or added (1) |
+| 4 | tag | The tag without keys, or the nearest parent of it, that has data; undefined without one |
+| 5 | tag? | `[tag, digits, calendar]`: the defaults of the locale, or of the host |
+| 6 | kind | Every code in code unit order: 0 calendars, 1 collations, 2 currencies, 3 time zones, 4 digits |
+| 7 | currency | The number of digits after its decimal separator |
+| 8 | zone? | The canonical name of the time zone, or of the host's |
+| 9 | tag, number skeleton, value, value? | Formatted text of a number or a range |
+| 10 | tag, date skeleton | The locale's date pattern with those fields |
+| 11 | tag, date, time | The date pattern of a style from 0 (full) to 3 (short), or −1 for none |
+| 12 | date pattern | Its skeleton |
+| 13 | tag, date pattern, zone, milliseconds | Formatted text of a date |
+| 14 | tag, date skeleton, zone, milliseconds, milliseconds | Formatted text of a range of dates |
+| 15 | tag, kind, width, array of strings | Formatted text of a list: 0 and, 1 or, 2 units |
+| 16 | tag, width, unit, amount, 0 or 1 | Formatted text of a relative time. Units go from 0 (years) through quarters, months, weeks, days, hours and minutes to 7 (seconds). 1 allows words such as "tomorrow" |
+| 17 | tag, kind, number skeleton, value, value? | The plural form of the number or range: kind 0 cardinal, 1 ordinal |
+| 18 | tag, kind | An array of the forms that 17 can give |
+| 19 | tag, kind, code, width, 0 or 1 | The name of a region (0), script (1), language (2), calendar (3), currency (4) or date field (5). 1 selects the standard form of a language's name |
+| 20 | tag, string, string, strength, digits, first case, punctuation | The order as −1, 0 or 1. Strength: 0 letters, 1 accents, 2 case, 3 letters and case. Digits: 1 compares them as numbers. First case: 0 none, 1 upper, 2 lower. Punctuation: 1 skips it. −1 keeps the locale's rule for each |
+| 21 | tag, kind, string, index | `[start, end, word]` around the index: 0 characters, 1 words, 2 sentences. `word` is 1 for letters or digits. Undefined outside the string |
+| 22 | form, string | The normal form: 0 NFC, 1 NFD, 2 NFKC, 3 NFKD |
+
+Skeletons and patterns are those of Unicode's locale data. A number is a Number,
+or a string of decimal digits. A width is 0 (wide), 1 (short) or 2 (narrow).
+
+Formatted text is `[string, runs]`. Runs hold three numbers for each part of the
+string, in order: its end, its field and its side of a range (0 both, 1 start,
+2 end). Fields are 0 literal, 1 integer, 2 fraction, 3 decimal separator,
+4 exponent symbol, 5 exponent sign, 6 exponent, 7 grouping separator,
+8 currency, 9 percent, 10 per mille, 11 sign, 12 unit, 13 compact,
+14 approximately, 15 plus sign, 16 infinity, 17 not a number, 18 list element,
+19 era, 20 year, 21 month, 22 day, 23 weekday, 24 hour, 25 minute, 26 second,
+27 fraction of a second, 28 part of the day, 29 time zone, 30 related year and
+31 year name.
+
 ## ECMAScript compatibility
 
 Each builtin below behaves as the named function of
@@ -385,7 +432,6 @@ operations.
 | 154 | `OBJECT_FROZEN` | `Object.isFrozen` |
 | 155 | `OBJECT_SEALED` | `Object.isSealed` |
 | 156 | `OBJECT_SET_PROTOTYPE` | `Object.setPrototypeOf` |
-| 173 | `INTL` | Gives the `Intl` object; takes no operands |
 | 174 | `ATOMICS` | Gives the `Atomics` object; takes no operands |
 | 175 | `REGEXP` | `RegExp(…)` |
 | 176 | `REGEXP_ESCAPE` | `RegExp.escape` |
@@ -421,6 +467,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 60 slots once held functions that now live in language modules. A reader
+These 61 slots once held functions that now live in language modules. A reader
 rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 135, 139 to 141,
-157 to 168, 170 to 172, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+157 to 168, 170 to 173, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

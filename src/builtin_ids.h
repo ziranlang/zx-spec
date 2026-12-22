@@ -153,10 +153,9 @@ enum {
   ZX_BUILTIN_OBJECT_FROZEN,
   ZX_BUILTIN_OBJECT_SEALED,
   ZX_BUILTIN_OBJECT_SET_PROTOTYPE,
-  /* Retired slots 157 through 168 and 170 through 172 stay unassigned. */
+  /* Retired slots 157 through 168 and 170 through 173 stay unassigned. */
   ZX_BUILTIN_DELETE = 169,
-  ZX_BUILTIN_INTL = 173,
-  ZX_BUILTIN_ATOMICS,
+  ZX_BUILTIN_ATOMICS = 174,
   ZX_BUILTIN_REGEXP,
   ZX_BUILTIN_REGEXP_ESCAPE,
   ZX_BUILTIN_BOOLEAN,
@@ -393,6 +392,10 @@ enum {
      undefined `other` keeps the one already registered. The number before
      this one is not given out yet. */
   ZX_BUILTIN_METHOD_DEFINE = 287,
+  /* LOCALE(operation, operands) reads the host's locale data: tags, patterns,
+     number, date and list text, plural forms, names, order, text boundaries
+     and normal forms. builtins.md lists the operations. */
+  ZX_BUILTIN_LOCALE,
   ZX_BUILTIN_COUNT
 };
 
@@ -427,7 +430,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
   return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
-         (id < 157 || id > 168) && (id < 170 || id > 172) && (id < 58 || id > 61) &&
+         (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
          (id < 94 || id > 102) && id != 286 && id != 111 &&
          id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;

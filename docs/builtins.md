@@ -591,7 +591,7 @@ them for a part of the language.
 | ---: | --- | --- | --- |
 | 19 | `TYPE_NAME` | value | The result of `typeof` as a string |
 | 20 | `IS_ARRAY` | value | `Array.isArray` for the language's arrays |
-| 104 | `PROTOTYPE` | name or kind, value… | With a Number, the [parent of that kind of value](execution.md#parents) in the current realm, or null. With a name, the prototype object of a builtin class, such as `"Array"`. `"PropertyKey"` converts a value to a property key, `"ClassPrototype"` gives the prototype object that a class extending the given one inherits from, and `"ShadowRealm"` links two realms for the proposal of that name |
+| 104 | `PROTOTYPE` | name or kind, value… | With a Number, the [parent of that kind of value](execution.md#parents) in the current realm, or null when the image has no record for it. With a name, the prototype object of a builtin class, such as `"Array"`. `"PropertyKey"` converts a value to a property key, `"ClassPrototype"` gives the prototype object that a class extending the given one inherits from, and `"ShadowRealm"` links two realms for the proposal of that name |
 | 117 | `PRIVATE_RECEIVER` | value | Undefined. A TypeError when the object cannot hold private fields |
 | 127 | `IS_ERROR` | value, class? | Whether the value is an error, or one made by that error class |
 | 131 | `WELL_KNOWN_SYMBOL` | name | The symbol, such as `Symbol.iterator` for `"iterator"` |

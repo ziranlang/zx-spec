@@ -645,9 +645,9 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
   return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
-         (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 && (id < 58 || id > 61) &&
-         (id < 94 || id > 102) && id != 111 && id != 113 && id != 135 && id != 186 &&
-         id != 187 && id != 190;
+         (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 &&
+         (id < 58 || id > 61) && (id < 94 || id > 102) && id != 111 && id != 113 &&
+         id != 135 && id != 186 && id != 187 && id != 190;
 }
 
 #endif
@@ -1795,8 +1795,8 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 
 /* The kinds of values that can have a parent of their own. */
 static inline int zx_parent_kind_valid(uint32_t kind) {
-  return (kind >= 1 && kind <= 10) || (kind >= 16 && kind <= 21) ||
-         (kind >= 33 && kind <= 47) || (kind >= 64 && kind <= 72);
+  return (kind >= 1 && kind <= 17) || (kind >= 20 && kind <= 23) ||
+         (kind >= 32 && kind <= 37) || (kind >= 49 && kind <= 72);
 }
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
@@ -3092,14 +3092,19 @@ static void scan(void) {
     }
   }
   if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
-    uint32_t parents = vector(12);
+    uint32_t parents = vector(16);
     require(parents > 0);
     uint32_t previous = 0;
+    unsigned char recorded[73] = {0};
     for (uint32_t i = 0; i < parents; i++) {
       uint32_t kind = word();
       require(zx_parent_kind_valid(kind) && kind > previous);
       previous = kind;
+      recorded[kind] = 1;
       require(function_views[index_of(functions)].lazy_initializer);
+      /* A base comes earlier in the table, so no parent can lead to itself. */
+      uint32_t base = word();
+      require(!base || (base < kind && recorded[base]));
       uint32_t names = vector(4), last = 0;
       for (uint32_t j = 0; j < names; j++) {
         uint32_t name = index_of(texts);

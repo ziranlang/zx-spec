@@ -94,41 +94,49 @@ that makes the parent of their whole kind:
 | --- | --- |
 | 1 | Records |
 | 2 | Arrays |
-| 3 | Functions |
+| 3 | Functions, also those that construct |
 | 4 | Functions with the result async |
-| 5 | Booleans |
-| 6 | Numbers |
-| 7 | Strings |
-| 8 | Big integers |
-| 9 | Symbols |
-| 10 | Awaitables |
-| 16 – 21 | Keyed tables, by the number of the function that makes them less 89: 105 (`MAP`) to 110 |
-| 33 – 47 | Buffers and numeric arrays, by their kind in `NUMERIC_ARRAY` plus 32 |
+| 7 | Booleans |
+| 8 | Numbers |
+| 9 | Strings |
+| 10 | Big integers |
+| 11 | Symbols |
+| 12 | Awaitables |
+| 20 – 23 | Iterators that the runner makes for an array (20), a string (21), a map (22) and a set (23) |
+| 32 – 37 | Keyed tables, by the number of the function that makes them less 73: 105 (`MAP`) to 110 |
+| 49 – 63 | Buffers and numeric arrays, by their kind in `NUMERIC_ARRAY` plus 48 |
 | 64 – 72 | Errors that the runner throws itself, by the number of their class less 54: 118 (`ERROR`) to 126 |
+
+The runner gives no value the kinds 5, 6 and 13 to 17. They are parents that
+others share, and that compiled code gives its own values: of generator functions
+(5) and async generator functions (6), of iterators (13), async iterators (14),
+generators (15) and async generators (16), and of all numeric arrays (17).
 
 A kind without a record in the image has no parent: a key that the value does
 not have is undefined when read and absent when checked, and a write adds it
 where the value can hold it. An image that names no parents therefore has none.
 
 The initializer is called with the kind as a Number and returns the parent, an
-object, or null for none. It runs at most once per kind and realm, when the
-first of these needs the parent:
+object. The runner then gives that object the parent of the record's base kind,
+which it makes first if needed, or none without a base. The initializer runs at
+most once per kind and realm, when the first of these needs the parent:
 
-- a read, a write or a check for a key that is in the record's names, or is a
-  symbol, and that the value and the parents before this one do not have;
+- a read, a write or a check that comes to the parent with a key in the record's
+  names or with a symbol;
 - asking for the parent, for example with operation 7 or `PROTOTYPE`, listing
   keys through the parents, or following them to compare objects.
 
-Any other text key passes over a parent that does not exist yet, as if that
-parent and its own parents did not have the key. The names must therefore hold
-every text key that the new parent has or gets from its own parents; a new
-parent with another own text key is an error. Defining, deleting and listing a
-value's own keys never need the parent.
+Any other text key passes over a parent that does not exist yet and goes on at
+the parent of its base kind by the same rule, without making the first. A key
+added later to the parent of records is thus found through an array whose own
+parent was never needed. The names must hold every own text key that the
+initializer gives the parent; another one is an error. Defining, deleting and
+listing a value's own keys never need the parent.
 
 From then on the parent is an ordinary object. Changes to it are seen by every
-value of the kind in that realm that has no parent of its own. A parent made for
-records does not have itself as its parent: it has none unless the initializer
-gave it one. A parent whose own parents lead back to itself is an error.
+value of the kind in that realm that has no parent of its own. Its parent can be
+changed like that of any object, except that a parent without a base keeps
+having none: `PARENT_SET` gives 0 for it.
 
 If the initializer throws, nothing is stored and the operation throws the same
 value; the next one calls the initializer again. An initializer that needs the

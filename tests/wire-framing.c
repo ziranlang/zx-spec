@@ -606,14 +606,19 @@ static void scan(void) {
     }
   }
   if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
-    uint32_t parents = vector(12);
+    uint32_t parents = vector(16);
     require(parents > 0);
     uint32_t previous = 0;
+    unsigned char recorded[73] = {0};
     for (uint32_t i = 0; i < parents; i++) {
       uint32_t kind = word();
       require(zx_parent_kind_valid(kind) && kind > previous);
       previous = kind;
+      recorded[kind] = 1;
       require(function_views[index_of(functions)].lazy_initializer);
+      /* A base comes earlier in the table, so no parent can lead to itself. */
+      uint32_t base = word();
+      require(!base || (base < kind && recorded[base]));
       uint32_t names = vector(4), last = 0;
       for (uint32_t j = 0; j < names; j++) {
         uint32_t name = index_of(texts);

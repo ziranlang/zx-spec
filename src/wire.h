@@ -19,8 +19,8 @@
 
 /* The kinds of values that can have a parent of their own. */
 static inline int zx_parent_kind_valid(uint32_t kind) {
-  return (kind >= 1 && kind <= 10) || (kind >= 16 && kind <= 21) ||
-         (kind >= 33 && kind <= 47) || (kind >= 64 && kind <= 72);
+  return (kind >= 1 && kind <= 17) || (kind >= 20 && kind <= 23) ||
+         (kind >= 32 && kind <= 37) || (kind >= 49 && kind <= 72);
 }
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside

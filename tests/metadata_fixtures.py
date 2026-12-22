@@ -95,33 +95,39 @@ def parents(records, signature=([8], 8, 0), captures=0, feature=23, members=None
         data[16:] = words(2) + data[20:28] + text('extra') + data[28:]
     if records is not None:
         data += words(len(records))
-        for kind, initializer, names in records:
-            data += words(kind, initializer, len(names), *names)
+        for kind, initializer, base, names in records:
+            data += words(kind, initializer, base, len(names), *names)
     data[8:16] = words(len(data), feature)
     return bytes(data)
 
 
 def parent_fixtures():
-    yield 'parent-one', True, parents([(1, 1, [0])])
-    yield 'parent-no-names', True, parents([(1, 1, [])])
-    yield 'parent-two-names', True, parents([(1, 1, [0, 1])], texts=2)
-    yield 'parent-after-lazy-members', True, parents([(2, 1, [0])], feature=31, members=[(0, 0, 1, 1)])
-    every = [*range(1, 11), *range(16, 22), *range(33, 48), *range(64, 73)]
-    yield 'parent-every-kind', True, parents([(kind, 1, [0]) for kind in every])
-    for kind in (0, 11, 15, 22, 32, 48, 63, 73, 0xffffffff):
-        yield f'parent-unknown-kind-{kind}', False, parents([(kind, 1, [0])])
+    yield 'parent-one', True, parents([(1, 1, 0, [0])])
+    yield 'parent-no-names', True, parents([(1, 1, 0, [])])
+    yield 'parent-two-names', True, parents([(1, 1, 0, [0, 1])], texts=2)
+    yield 'parent-after-lazy-members', True, parents([(2, 1, 0, [0])], feature=31, members=[(0, 0, 1, 1)])
+    every = [*range(1, 18), *range(20, 24), *range(32, 38), *range(49, 73)]
+    yield 'parent-every-kind', True, parents([(kind, 1, 0, [0]) for kind in every])
+    for kind in (0, 18, 19, 24, 31, 38, 48, 73, 0xffffffff):
+        yield f'parent-unknown-kind-{kind}', False, parents([(kind, 1, 0, [0])])
     yield 'parent-empty-table', False, parents([])
     yield 'parent-missing-table', False, parents(None)
-    yield 'parent-table-without-bit', False, parents([(1, 1, [0])], feature=7)
-    yield 'parent-read-as-lazy-members', False, parents([(1, 1, [0])], feature=15)
-    yield 'parent-same-kind-twice', False, parents([(1, 1, []), (1, 1, [])])
-    yield 'parent-unsorted', False, parents([(2, 1, []), (1, 1, [])])
-    yield 'parent-same-name-twice', False, parents([(1, 1, [0, 0])])
-    yield 'parent-names-unsorted', False, parents([(1, 1, [1, 0])], texts=2)
-    yield 'parent-name-out-of-range', False, parents([(1, 1, [9])])
-    yield 'parent-initializer-out-of-range', False, parents([(1, 2, [0])])
-    yield 'parent-initializer-takes-nothing', False, parents([(1, 0, [0])])
-    yield 'parent-initializer-returns-number', False, parents([(1, 1, [0])], signature=([8], 7, 0))
-    yield 'parent-initializer-packed', False, parents([(1, 1, [0])], signature=([8], 8, 1))
-    yield 'parent-initializer-captures', False, parents([(1, 1, [0])], captures=1)
-    yield 'feature-bit-5', False, parents([(1, 1, [0])], feature=55)
+    yield 'parent-table-without-bit', False, parents([(1, 1, 0, [0])], feature=7)
+    yield 'parent-read-as-lazy-members', False, parents([(1, 1, 0, [0])], feature=15)
+    yield 'parent-same-kind-twice', False, parents([(1, 1, 0, []), (1, 1, 0, [])])
+    yield 'parent-unsorted', False, parents([(2, 1, 0, []), (1, 1, 0, [])])
+    yield 'parent-base', True, parents([(1, 1, 0, [0]), (2, 1, 1, [0])])
+    yield 'parent-base-chain', True, parents([(1, 1, 0, []), (3, 1, 1, []), (5, 1, 3, [0])])
+    yield 'parent-base-without-record', False, parents([(1, 1, 0, []), (3, 1, 2, [])])
+    yield 'parent-base-is-itself', False, parents([(1, 1, 1, [])])
+    yield 'parent-base-comes-later', False, parents([(1, 1, 2, []), (2, 1, 0, [])])
+    yield 'parent-base-unknown', False, parents([(1, 1, 0, []), (2, 1, 0xffffffff, [])])
+    yield 'parent-same-name-twice', False, parents([(1, 1, 0, [0, 0])])
+    yield 'parent-names-unsorted', False, parents([(1, 1, 0, [1, 0])], texts=2)
+    yield 'parent-name-out-of-range', False, parents([(1, 1, 0, [9])])
+    yield 'parent-initializer-out-of-range', False, parents([(1, 2, 0, [0])])
+    yield 'parent-initializer-takes-nothing', False, parents([(1, 0, 0, [0])])
+    yield 'parent-initializer-returns-number', False, parents([(1, 1, 0, [0])], signature=([8], 7, 0))
+    yield 'parent-initializer-packed', False, parents([(1, 1, 0, [0])], signature=([8], 8, 1))
+    yield 'parent-initializer-captures', False, parents([(1, 1, 0, [0])], captures=1)
+    yield 'feature-bit-5', False, parents([(1, 1, 0, [0])], feature=55)

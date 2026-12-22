@@ -359,12 +359,11 @@ enum {
   ZX_BUILTIN_OBJECT_FROZEN,
   ZX_BUILTIN_OBJECT_SEALED,
   ZX_BUILTIN_OBJECT_SET_PROTOTYPE,
-  /* Retired slots 157 through 168 and 170 through 173 stay unassigned. */
+  /* Retired slots 157 through 168, 170 through 173, 175 and 176 stay
+     unassigned. */
   ZX_BUILTIN_DELETE = 169,
   ZX_BUILTIN_ATOMICS = 174,
-  ZX_BUILTIN_REGEXP,
-  ZX_BUILTIN_REGEXP_ESCAPE,
-  ZX_BUILTIN_BOOLEAN,
+  ZX_BUILTIN_BOOLEAN = 177,
   ZX_BUILTIN_GLOBAL_NAN,
   ZX_BUILTIN_GLOBAL_FINITE,
   ZX_BUILTIN_ENCODE_URI,
@@ -646,7 +645,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
   return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
-         (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
+         (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 && (id < 58 || id > 61) &&
          (id < 94 || id > 102) && id != 111 && id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;
 }

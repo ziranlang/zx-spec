@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 289 slots (0 to
-288): 228 are in use and [61 are retired](#retired-numbers). A reader rejects a
+288): 226 are in use and [63 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 289 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -575,8 +575,6 @@ operations.
 | 155 | `OBJECT_SEALED` | `Object.isSealed` |
 | 156 | `OBJECT_SET_PROTOTYPE` | `Object.setPrototypeOf` |
 | 174 | `ATOMICS` | Gives the `Atomics` object; takes no operands |
-| 175 | `REGEXP` | `RegExp(…)` |
-| 176 | `REGEXP_ESCAPE` | `RegExp.escape` |
 | 177 | `BOOLEAN` | `Boolean(…)` |
 | 178 | `GLOBAL_NAN` | `isNaN`, which converts its operand |
 | 179 | `GLOBAL_FINITE` | `isFinite`, which converts its operand |
@@ -609,6 +607,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 61 slots once held functions that now live in language modules. A reader
+These 63 slots once held functions that now live in language modules. A reader
 rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 135, 139 to 141,
-157 to 168, 170 to 173, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+157 to 168, 170 to 173, 175, 176, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

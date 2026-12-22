@@ -4,6 +4,7 @@
 
 ### The specification
 
+- `BOXED_IS` also answers for big integers and symbols; any other kind is an error.
 - New chapters define how a program runs, every builtin function, the host interface and the canonical form of an image.
 - An access outside linear memory traps: the program ends and no handler runs. Allocation returns zero when memory cannot grow.
 - An error from a `finally` function replaces the outcome before it.

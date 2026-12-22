@@ -387,7 +387,7 @@ them for a part of the language.
 | 133 | `JSX_BINDING` | function, value | A property of an interface element that is computed again when a signal changes |
 | 135 | `IS_ITERATOR` | value | Whether the value is one of the runner's own iterators |
 | 169 | `DELETE` | object, key | The `delete` operator |
-| 184 | `BOXED_IS` | value, kind | Whether the value is a String object (kind 2), Number object (32) or Boolean object (177) |
+| 184 | `BOXED_IS` | value, kind | Whether the value is an object that wraps a string (kind 2), number (32), big integer (114), symbol (128) or boolean (177). It reads the wrapped value itself, so no property or prototype changes the result. Any other kind is an error |
 | 185 | `FUNCTION_WRAP` | closure, receiver?, new target?, mode | A function with JavaScript's `this`, `new.target` and `arguments`. The [mode](image.md#typed-compatibility-intrinsics) selects the arguments object |
 | 189 | `TEMPLATE_OBJECT` | array, array | The strings of a tagged template: cooked and raw |
 | 191 | `CREATE_REALM` | | A separate set of builtin objects |

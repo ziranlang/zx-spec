@@ -157,7 +157,7 @@ neutral execution effect. Neither bit substitutes for the signature convention.
 
 - A binding is `text name, value`. Names at a location describe the visible bindings until the next location in that block. Lines and columns start at one, columns count UTF-16 units. Locations sort by unique `(function, block, instruction)`. Keep binding data when required by reflection or the debug library. Files use reproducible module-relative names.
 - Deduplicate identical text, bytes and signatures. Preserve UTF-16 units exactly. Identity, import and export names are nonempty and contain no NUL. Require unique module identities, export names within a module and import triples. String equality uses exact code units. Do not normalize names at load time.
-- A module identity names the module for linking and diagnostics. Dependencies use module indices, not identities. A linker that combines images keeps one module per identity, and runtimes print the identity in error locations and tracebacks. Compilers write the source path relative to the entry folder, such as `main.ts`, or `package://` with the package name and path for package sources, such as `package://ziran/lua/base.c`. The file extension keeps sibling sources such as `bars.ts` and `bars.c` distinct. An identity never records a host path or the SDK location.
+- A module identity names the module for linking. Dependencies use module indices. A linker that combines images keeps one module per identity. The entry source uses its path relative to the entry folder without the final extension. The stem preserves the spelling and case of the entry filename. Other sources keep their extensions so siblings such as `bars.ts` and `bars.c` remain distinct. Package sources use `package://` with the package name and path, such as `package://ziran/lua/base.c`. An identity never records a host path or the SDK location.
 - Modules are in initialization order. Link dependency components before their importers. Within a cycle use source dependency order in depth-first postorder, starting at root, visiting a module once. Emit only reachable modules. Allocate all slots before initialization. A read of an uninitialized slot traps unless the frontend has explicitly initialized it to a language value. The root may be a library with neither entry. A present entry references a callable export. Launch arguments and UI entry behavior follow the existing host interfaces.
 - Convention `0` is exact positional parameters, convention `1` receives a single `dyn` argument pack and returns `dyn`. Convention `2` takes the same pack for single-result variadic callbacks. Convention `3` takes positional parameters and produces a promise for the async body. The pack holds the actual count and values, including zero arguments. Frontends implement missing parameters, extra arguments, Lua result expansion and default arguments explicitly. Initializers are capture-free, convention 0, `() → void`. They publish exports through slots. Lua chunk results bind the default export. The linker inserts entry adapters when signatures differ. A provider must match interface, operation, ABI version and signature exactly.
 - A module may read another module's declared exported slots. Only the owner writes its slots. Exports with a callable signature hold a `fn` checked against that signature when bound. Typed direct links require matching parameter, result and convention records. Bindings that can be replaced must remain observable.
@@ -480,12 +480,15 @@ name appears to describe a read. Unrecognized primitives fail verification.
 
 ## Current reader profile
 
-**Source locations.** The current compiler writes a zero count for the
-Locations vector. The checked execution reader requires this count to be zero
-and the image to end there. The record layout above describes a richer table
-that the standalone scanner can inspect. Writers targeting the current runtime
-must leave it empty. The `line`, `debug.info` and `debug.scope` instructions
-are separate from this table.
+**Source locations.** The execution reader accepts a module source location
+at block zero, instruction zero of the initializer, with line and column one
+and no bindings. Records are strictly ordered by function index. The file
+names the source for diagnostic frames throughout that module, including
+reflected functions. Modules without a distinct source location use their
+identity as their diagnostic label. The compiler records the actual relative
+filename when a language adapter needs it. Literal output with no observable
+source frames needs no location record. The `line`, `debug.info` and
+`debug.scope` instructions remain separate from this table.
 
 The formal operation space includes operations not currently recognized by the
 standalone consumer. The generated [opcode index](reference.md#opcode-index)

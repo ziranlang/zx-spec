@@ -41,7 +41,23 @@ enum {
   ZX_TYPE_GENERIC = 11,
   /* Ordered callable alternatives; unlike UNION, overloads select one
      signature. Each child is a FUNCTION or independently bound GENERIC. */
-  ZX_TYPE_OVERLOAD = 12
+  ZX_TYPE_OVERLOAD = 12,
+  /* A named declaration with type parameters: [tag, name, count, parameters,
+     body]. APPLICATION names one and gives its arguments: [tag, name, count,
+     arguments]. Neither writes the applied type out, so recursion ends. */
+  ZX_TYPE_TEMPLATE = 13,
+  ZX_TYPE_APPLICATION = 14,
+  /* A PARAMETER with a constraint, a default or both, in the binding list of a
+     GENERIC or TEMPLATE: [tag, parameter, flags, constraint, default]. */
+  ZX_TYPE_VARIABLE = 15,
+  /* A value that has all of its members' types. */
+  ZX_TYPE_INTERSECTION = 16,
+  /* The table's last record: named types a library exports although no
+     exported value mentions them. */
+  ZX_TYPE_PUBLIC = 17,
+  /* What else is known about a type: [tag, type, kind, text or none]. A reader
+     that does not know the kind reads the type alone. */
+  ZX_TYPE_NOTE = 18
 };
 
 #define ZX_TYPE_BYTES 12
@@ -51,6 +67,45 @@ enum {
    type `unknown`, distinct from the dynamic boundary 13. */
 #define ZX_TYPE_UNDEFINED 14
 #define ZX_TYPE_TOP 15
+#define ZX_TYPE_BIGINT 16
+/* No value at all, any value that is not a primitive, and any symbol. */
+#define ZX_TYPE_NEVER 17
+#define ZX_TYPE_NON_PRIMITIVE 18
+#define ZX_TYPE_SYMBOL 19
+
+/* The kinds of NOTE. Only the first is written so far; the others are reserved:
+   the text names a tuple position, the position is optional, it collects the
+   rest, and the type is the receiver's own. A program that records an imported
+   type again may drop the kinds it does not know. */
+#define ZX_TYPE_NOTE_READONLY 0
+#define ZX_TYPE_NOTE_LABEL 1
+#define ZX_TYPE_NOTE_OPTIONAL 2
+#define ZX_TYPE_NOTE_REST 3
+#define ZX_TYPE_NOTE_THIS 4
+
+#define ZX_TYPE_VARIABLE_CONSTRAINT 0x1u
+#define ZX_TYPE_VARIABLE_DEFAULT 0x2u
+
+/* Bounds on public types, so that no reader recurses or prints without end.
+   Depth counts nested records. Size counts the records a type writes out,
+   where a named type inside another counts once. */
+#define ZX_TYPE_MAX_DEPTH 1024u
+#define ZX_TYPE_MAX_SIZE 1048576u
+#define ZX_TYPE_MAX_OVERLOADS 1024u
+/* The members a union or an intersection has once those within it are written out,
+   and the positions of a tuple or a signature. */
+#define ZX_TYPE_MAX_MEMBERS 4096u
+#define ZX_TYPE_MAX_FIELDS 16384u
+/* A generic signature or declaration is read as a whole each time it is used. */
+#define ZX_TYPE_MAX_GENERIC_DEPTH 128u
+#define ZX_TYPE_MAX_GENERIC_SIZE 65536u
+/* UTF-16 units in the name of a type or a type parameter. */
+#define ZX_TYPE_MAX_NAME 1024u
+
+/* Function descriptor flags bit 0: the last parameter collects every further
+   argument and is an array of their type. It excludes bit 1, which accepts
+   arguments of any count and type. */
+#define ZX_TYPE_FN_REST 0x1u
 
 /* Function descriptor flags bit 4: a word of per-parameter optional bits
    (one bit per parameter, set for optional, trailing parameters first)
@@ -60,6 +115,17 @@ enum {
 /* Bit 5 appends one earlier OBJECT descriptor reference after any optional
    parameter mask, preserving both the callable signature and its fields. */
 #define ZX_TYPE_FN_PROPERTIES 0x20u
+
+/* Bit 6 appends what a call proves about one argument, after the other
+   optional words: the parameter's index, 0 when a true result proves it or 1
+   when returning does, and its type, or none for "is truthy" with 1. */
+#define ZX_TYPE_FN_GUARD 0x40u
+
+/* The words after the flags word that FLAGS announces. */
+static inline uint32_t zx_type_function_extra(uint32_t flags) {
+  return !!(flags & ZX_TYPE_FN_PARAM_FLAGS) + !!(flags & ZX_TYPE_FN_PROPERTIES) +
+         3 * !!(flags & ZX_TYPE_FN_GUARD);
+}
 
 #define ZX01_TYPES(X)                                                                  \
   X(VOID, 0, "void")                                                                   \

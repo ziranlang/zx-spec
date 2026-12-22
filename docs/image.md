@@ -104,10 +104,10 @@ any record start in the completed table, or `none`.
 
 | Tag | Words after tag |
 | --- | --- |
-| 0 scalar | kind, in the existing public value-kind range 0 through 15 |
+| 0 scalar | kind, in the existing public value-kind range 0 through 19 |
 | 1 array | child descriptor offset |
 | 2 object | text name or `none`, field count, then `(text name, child offset, flags)` per field |
-| 3 function | parameter count, child offset per parameter, result child offset, flags, optional mask if flag `0x10` is set, properties child offset if flag `0x20` is set |
+| 3 function | parameter count, child offset per parameter, result child offset, flags, optional mask if flag `0x10` is set, properties child offset if flag `0x20` is set, `parameter, kind, type` if flag `0x40` is set |
 | 4 union | member count, child offset per member |
 | 5 named | text name |
 | 6 alias | text name, target child offset |
@@ -115,8 +115,14 @@ any record start in the completed table, or `none`.
 | 8 promise | offset of the earlier descriptor for the resolved value |
 | 9 parameter | text name of a bound type variable |
 | 10 tuple | position count, child descriptor offset per position |
-| 11 generic | parameter count (1–64), earlier tag-9 offset per parameter, earlier tag-3 body offset |
-| 12 overload | nonzero signature count, earlier tag-3 or tag-11 offset per signature in selection order |
+| 11 generic | parameter count (1–64), earlier tag-9 or tag-15 offset per parameter, earlier tag-3 body offset |
+| 12 overload | nonzero signature count, earlier tag-3 or tag-11 offset per signature in selection order, at most 1024 |
+| 13 declaration | text name, parameter count (1–64), earlier tag-9 or tag-15 offset per parameter, body offset |
+| 14 application | text name of a generic declaration, argument count (0–64), child offset per argument |
+| 15 variable | tag-9 offset, flags, constraint offset if flag `1` is set, default offset if flag `2` is set |
+| 16 intersection | member count (at least 2), child offset per member |
+| 17 public | nonzero count, offset per named type in ascending order |
+| 18 note | child offset, kind, text or `none` |
 
 A tag-12 descriptor preserves ordered callable overloads. Child offsets must be
 distinct; each generic child binds its parameters independently. A union remains
@@ -128,8 +134,57 @@ A generic descriptor binds its variables independently for each use of its
 function body. A parameter reference inside that body denotes the corresponding
 binding, including inside tuples, arrays, callbacks and records. Tuple positions
 are required and ordered. These descriptors introduce no execution behavior.
-Constraints, defaults, optional tuple positions and variadic tuples are outside
-this representation; writers must not silently erase those distinctions.
+
+A tag-13 descriptor declares a named type with parameters and a tag-14 descriptor
+applies one, as `Box<T>` and `Box<number>` do in TypeScript. The declaration is
+written once with its parameters open. It is not a type itself, so only tag 17
+refers to it. An application gives its arguments by position and leaves the rest
+to the defaults. It refers by name, so a declaration can apply itself without
+being written out again. A name with no declaration in the table is a type of the
+source language or its host, such as `Map` or `Element`; a reader that does not
+know it treats the application as unknown dynamic. A tag-15 descriptor adds a
+constraint, a default or both to a parameter. It appears only in the parameter
+list of a tag-11 or tag-13 descriptor, where at least one flag is set.
+
+A tag-16 descriptor is a value that has the type of every member.
+
+A tag-18 descriptor adds to what is known of its child. Kind 0 is a readonly list;
+its child has tag 1 or 10 and it has no text. Kinds 1 to 4 are reserved: the name of
+a tuple position in the text, an optional position, a position that collects the
+rest, and the receiver's own type. A reader that does not know a kind reads the child
+alone, so later kinds do not make an image unreadable. A compiler that records an
+imported type again, as for a library that exports it once more, may drop the notes
+whose kind it does not know. Writers do not yet record the
+reserved kinds: a tuple with optional or collecting positions is written as an array,
+and the receiver's own type as unknown dynamic.
+
+Tag 17 lists the named types a library exports that none of its exported values
+lead to. It is the last record and nothing refers to it. Each offset names a tag-2
+record with a name, a tag-6 record or a tag-13 record. An image keeps only the
+records its own exports and this list lead to: the types of modules within it
+are not public.
+
+Readers refuse a type nested deeper than 1024 records and one that writes out more
+than 1048576 records, where a named type inside another counts once. Without
+these bounds a short table could describe a type too large to visit. For the same
+reason they refuse more than:
+
+- 4096 members in a union or an intersection, counting those of a union directly
+  within a union, or of an intersection within an intersection, as its own;
+- 4096 positions in a tuple or parameters in a function, and 16384 fields in a record;
+- 128 nested records or 65536 written out in a tag-11 or tag-13 descriptor, which is
+  read as a whole wherever it is used.
+
+Names and literals are printed into other languages, so readers check them. The name
+of a record, an alias, a declaration, an application or a tag-5 reference is one or
+more identifiers joined by dots, and that of a parameter is one identifier. An
+identifier consists of ASCII letters, digits, `_`, `$` and letters outside ASCII, and
+does not start with a digit. Outside ASCII, readers refuse spaces, controls, general
+punctuation and unpaired surrogates. A name has at most 1024 UTF-16 units. The
+parameters of one descriptor have different names, compared by their text. The text of
+a number literal is an optional minus sign, digits, and an optional fraction and
+exponent. That of a boolean literal is `true` or `false`. The names of fields and
+exports are free, so whoever prints them has to quote them.
 
 A typed promise preserves its type argument in tag 8, including `unknown`,
 unions, objects and nested promises. Its child must name a completed earlier
@@ -137,7 +192,13 @@ record, as every other child reference does. Scalar kind 11 remains an opaque
 promise with an unspecified result. It does not replace a known type argument.
 Writers, binary imports and generated declarations preserve this distinction.
 
-Function flags permit only bits 0, 1, 4 and 5. The optional mask uses bit `i` for
+Function flags permit only bits 0, 1, 4, 5 and 6. Bit 0 (`0x1`) marks the last
+parameter as a rest parameter: it collects every further argument, and its record
+must have tag 1 (array) of the type each of them has, or tag 9 for a type
+variable that stands for all of them. It requires at least one
+parameter and excludes bit 1, which accepts arguments of any count and type. It
+adds no word. `...values: number[]` in TypeScript, `*values: float` in Python and
+an equal parameter in any other language give the same record. The optional mask uses bit `i` for
 parameter `i`; bits beyond the parameter count must be zero. The mask remains
 one word for arities of 32 or greater; no extra mask words are implied.
 Bit 5 (`0x20`) preserves properties of a callable value alongside its parameter
@@ -149,18 +210,30 @@ itself, a later record or `none` is invalid. Both trailing words occur when both
 flags are set, in mask-then-properties order. With bit 5 clear, the function
 record has exactly its previous encoding. This metadata introduces no runtime
 operation, property lookup rule or source-language behavior.
+
+Bit 6 (`0x40`) records what a call proves about one argument. After the other
+trailing words come the parameter index, a kind and a type. Kind 0 proves the
+type when the result is true, as `value is T` does. Kind 1 proves it when the
+call returns, as `asserts value is T` does; its type may be `none`, which proves
+that the argument is truthy.
+
+A value that makes instances is an object with a member named `new`, whose type
+is a function, a generic function or an overload. The remaining members are its
+own properties, such as the static ones of a class. When the value can also be
+called, `new` is among the properties bit 5 names. A property that only happens
+to be called `new` has a union of one member instead.
 Descriptor text references use the text pool, excluding the bytes pool.
 
 Descriptor scalar kinds are a separate number space from instruction register
 types: `0 void, 1 number, 2 boolean, 3 string, 4 array, 5 object, 6 function,
 7 null, 8 cell, 9 userdata, 10 table, 11 promise, 12 bytes, 13 unknown dynamic
-boundary, 14 undefined, 15 top`. For example descriptor scalar 4 means array,
-whereas register type 4 means i32. Kinds 12–15 are public descriptor extensions.
+boundary, 14 undefined, 15 top, 16 bigint, 17 never, 18 non-primitive,
+19 symbol`. For example descriptor scalar 4 means array,
+whereas register type 4 means i32. Kinds 12–19 are public descriptor extensions.
 This mapping follows the runtime value-kind enum and wire.h extensions; it does
 not allow these kinds in a signature unless the register-type rules allow them.
 Function flag bit 1 (`2`) denotes packed arguments in current type metadata.
-Bit 0 is accepted legacy metadata without an additional wire tail or a specified
-neutral execution effect. Neither bit substitutes for the signature convention.
+Neither it nor bit 0 substitutes for the signature convention.
 
 - A binding is `text name, value`. Names at a location describe the visible bindings until the next location in that block. Lines and columns start at one, columns count UTF-16 units. Locations sort by unique `(function, block, instruction)`. Keep binding data when required by reflection or the debug library. Files use reproducible module-relative names.
 - Store equal text, bytes and signatures once, as [canonical images](encoding.md#the-tables) require. Preserve UTF-16 units exactly. Identity, import and export names are nonempty and contain no NUL. Require unique module identities, export names within a module and import triples. String equality uses exact code units. Do not normalize names at load time.

@@ -12,7 +12,7 @@ or portable host implementation is claimed. ZX01 is the only format covered.
 | Subject | Authoritative input | Reader-facing coverage | Verification |
 | --- | --- | --- | --- |
 | Container, table and record layouts | [image.md](image.md#encoding) | Field order, counts, units, padding, sentinel and revisions | Binary framing corpus and generated 32-word layout |
-| Descriptor tags and offsets | [descriptors.h](../src/descriptors.h) and image.md | All 13 tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
+| Descriptor tags and offsets | [descriptors.h](../src/descriptors.h) and image.md | All 19 tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
 | Register types and supported opcodes | [wire.h](../src/wire.h) | Generated numeric index labels supported subset separately | Generation rejects missing opcode documentation |
 | Operand semantics | [image.md](image.md#core-operations) | Core operations, terminators, 18 memory operations, numeric modes and effects | Selected typed predicates; not complete general typing |
 | Running a program | [execution.md](execution.md) | Order, values, errors, traps, tasks, fibers and limits | Programs with known results, run in each runner |

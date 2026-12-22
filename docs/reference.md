@@ -77,6 +77,10 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 63 | debug.scope | `line position (name cell)…` | Report the current line and source instruction position to the debug hook. Pairs bind text names to mutable local cells. Line zero denotes call entry | supported |
 | 64 | env.cell | none | `cell` for the initializer's implicit environment. At most once in an initializer entry block. It aliases the implicit environment on the initializer closure and leaves the public `() → void` signature unchanged | supported |
 | 65 | memory | `operation operands…` | Linear memory operation from the rules below. Exactly the operation's required operands follow; no unused operands | supported |
+| 66 | floor | `x` | `F → F`, exact or rounded once | supported |
+| 67 | ceil | `x` | `F → F`, exact or rounded once | supported |
+| 68 | trunc | `x` | `F → F`, exact or rounded once | supported |
+| 69 | sqrt | `x` | `F → F`, exact or rounded once | supported |
 | 80 | jump | `edge` | Transfer to target | supported |
 | 81 | branch | `c edge edge` | `bool`, true edge first | supported |
 | 82 | return | empty or `x` | Match function result exactly | supported |
@@ -549,6 +553,17 @@ enum {
      copy can be checked without comparing it. */
   ZX_BUILTIN_TEXT_HASH,
   ZX_BUILTIN_TABLE_CHANGES,
+  /* Plain values inside objects, keys and integers, for every language.
+     BOXED_VALUE(object) is the plain value an object wraps, read from the
+     object itself: no property, prototype or program code changes it; any
+     value that wraps none is an error. KEY_DESCRIPTION(key) is the
+     description a unique key was made with, or undefined for one made
+     without; any other operand is an error. DIGITS(integer, radix) writes a
+     big integer in a radix from 2 to 36 with lowercase letters and a leading
+     "-" when negative; any other operand is an error. */
+  ZX_BUILTIN_BOXED_VALUE,
+  ZX_BUILTIN_KEY_DESCRIPTION,
+  ZX_BUILTIN_DIGITS,
   ZX_BUILTIN_COUNT
 };
 
@@ -581,7 +596,7 @@ enum {
 /* Table capacity includes holes. Check before decoding or dispatching a slot. */
 static inline int zx_wire_builtin_valid(uint32_t id) {
   return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
-         (id < 139 || id > 141) && (id < 198 || id > 205) && (id < 207 || id > 210) &&
+         (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 172) && (id < 58 || id > 61) &&
          (id < 94 || id > 102) && id != 111 && id != 113 && id != 135 && id != 186 &&
@@ -1887,6 +1902,10 @@ static inline uint32_t zx_type_function_extra(uint32_t flags) {
   X(LOAD, 47, "load")                                                                  \
   X(STORE, 48, "store")                                                                \
   X(MEMORY, 65, "memory")                                                              \
+  X(FLOOR, 66, "floor")                                                                \
+  X(CEIL, 67, "ceil")                                                                  \
+  X(TRUNC, 68, "trunc")                                                                \
+  X(SQRT, 69, "sqrt")                                                                  \
   X(HOST_BIND, 52, "host.bind")                                                        \
   X(ARGUMENT, 54, "argument.get")                                                      \
   X(REST, 55, "argument.rest")                                                         \
@@ -1908,6 +1927,9 @@ enum { ZX01_TYPES(ZX01_ID) };
 enum { ZX01_OPERATIONS(ZX01_ID) };
 
 #undef ZX01_ID
+
+/* The operations on one float that round it or take its root. */
+#define ZX01_FLOAT_UNARY(op) ((op) >= ZX01_FLOOR && (op) <= ZX01_SQRT)
 
 /* Linear C memory addresses are i32 byte offsets. A load or store names
    its width, signedness and register type. A pointer occupies eight bytes

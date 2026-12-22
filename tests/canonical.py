@@ -19,7 +19,8 @@ DISTANCES = range(12, 27)
 JUMP, BRANCH, SCOPE_EXIT, INTRINSIC = 80, 81, 87, 41
 CALL, CLOSURE = 37, 36
 # These have no effect and make no new value of the dynamic kind.
-PURE = {1, 2, 4, 5, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}
+PURE = {1, 2, 4, 5, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+        66, 67, 68, 69}
 INTERFACES = ('zx.native', 'zx.service', 'zx.value-service')
 ROLES = {13: 'ivv', 14: 'iv', 17: 'v*', 20: 'v*', 21: 'sv', 22: 'vv', 23: 'vvv', 24: 'i',
          25: 'vsv*', 44: 'i', 66: 'vvv', 67: 'v', 70: 'v*', 71: 'v*', 72: 'v*',

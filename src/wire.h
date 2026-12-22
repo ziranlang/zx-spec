@@ -185,6 +185,10 @@ static inline uint32_t zx_type_function_extra(uint32_t flags) {
   X(LOAD, 47, "load")                                                                  \
   X(STORE, 48, "store")                                                                \
   X(MEMORY, 65, "memory")                                                              \
+  X(FLOOR, 66, "floor")                                                                \
+  X(CEIL, 67, "ceil")                                                                  \
+  X(TRUNC, 68, "trunc")                                                                \
+  X(SQRT, 69, "sqrt")                                                                  \
   X(HOST_BIND, 52, "host.bind")                                                        \
   X(ARGUMENT, 54, "argument.get")                                                      \
   X(REST, 55, "argument.rest")                                                         \
@@ -206,6 +210,9 @@ enum { ZX01_TYPES(ZX01_ID) };
 enum { ZX01_OPERATIONS(ZX01_ID) };
 
 #undef ZX01_ID
+
+/* The operations on one float that round it or take its root. */
+#define ZX01_FLOAT_UNARY(op) ((op) >= ZX01_FLOOR && (op) <= ZX01_SQRT)
 
 /* Linear C memory addresses are i32 byte offsets. A load or store names
    its width, signedness and register type. A pointer occupies eight bytes

@@ -347,6 +347,17 @@ enum {
      copy can be checked without comparing it. */
   ZX_BUILTIN_TEXT_HASH,
   ZX_BUILTIN_TABLE_CHANGES,
+  /* Plain values inside objects, keys and integers, for every language.
+     BOXED_VALUE(object) is the plain value an object wraps, read from the
+     object itself: no property, prototype or program code changes it; any
+     value that wraps none is an error. KEY_DESCRIPTION(key) is the
+     description a unique key was made with, or undefined for one made
+     without; any other operand is an error. DIGITS(integer, radix) writes a
+     big integer in a radix from 2 to 36 with lowercase letters and a leading
+     "-" when negative; any other operand is an error. */
+  ZX_BUILTIN_BOXED_VALUE,
+  ZX_BUILTIN_KEY_DESCRIPTION,
+  ZX_BUILTIN_DIGITS,
   ZX_BUILTIN_COUNT
 };
 

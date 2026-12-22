@@ -52,7 +52,7 @@ and padding is zero.
 - **unused.** Every block parameter is used, and so is every value made by
   `const`, `text.const`, `undefined`, `null`, `bits`, `select`, `add`, `sub`,
   `mul`, `fdiv`, `frem`, `and`, `or`, `xor`, `shl`, `lshr`, `ashr`, `compare`,
-  `neg` and `not`. A value counts as used when an instruction with an effect
+  `neg`, `not`, `floor`, `ceil`, `trunc` and `sqrt`. A value counts as used when an instruction with an effect
   needs it, directly or through other values. The other operations stay even when
   nothing uses their result, because they can fail or act.
 - **block.** A block that only continues the one written before it is part of it:

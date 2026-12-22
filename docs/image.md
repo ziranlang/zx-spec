@@ -149,14 +149,19 @@ list of a tag-11 or tag-13 descriptor, where at least one flag is set.
 A tag-16 descriptor is a value that has the type of every member.
 
 A tag-18 descriptor adds to what is known of its child. Kind 0 is a readonly list;
-its child has tag 1 or 10 and it has no text. Kinds 1 to 4 are reserved: the name of
-a tuple position in the text, an optional position, a position that collects the
-rest, and the receiver's own type. A reader that does not know a kind reads the child
+its child has tag 1 or 10 and it has no text. Kind 2 marks a tuple position that may
+be left out, and kind 3 a position that collects the rest into the list it notes.
+Kinds 1 and 4 are reserved: the name of a tuple position in the text, and the
+receiver's own type. Writers do not record them yet; the receiver's own type is
+written as unknown dynamic. A reader that does not know a kind reads the child
 alone, so later kinds do not make an image unreadable. A compiler that records an
 imported type again, as for a library that exports it once more, may drop the notes
-whose kind it does not know. Writers do not yet record the
-reserved kinds: a tuple with optional or collecting positions is written as an array,
-and the receiver's own type as unknown dynamic.
+whose kind it does not know.
+
+Note kinds are the only values a reader may skip. Any other tag, scalar kind, literal
+kind, type-guard kind, image revision or flag bit that this page does not define,
+including the high 16 bits of a tag word, is an error that says the image was made
+by a newer version or is damaged, and the reader reads no further.
 
 Tag 17 lists the named types a library exports that none of its exported values
 lead to. It is the last record and nothing refers to it. Each offset names a tag-2

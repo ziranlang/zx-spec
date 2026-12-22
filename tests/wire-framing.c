@@ -392,6 +392,7 @@ static void scan(void) {
       zx_descriptors_read(&descriptors, data, length, at, revision, texts);
   at = descriptors.at;
   if (!descriptors_ok) {
+    fprintf(stderr, "%s\n", descriptors.error);
     zx_descriptors_dispose(&descriptors);
     require(0);
   }

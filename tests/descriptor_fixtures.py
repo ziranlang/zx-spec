@@ -102,6 +102,7 @@ def fixtures():
     yield from type_names()
     yield from type_members()
     yield from promise_types()
+    yield from newer_values()
     yield from generic_types()
     yield from overload_types()
 
@@ -442,6 +443,27 @@ def callable_properties():
                 2, records + [record], offset)
 
 
+# Values this format does not define come from a newer version or a damaged file;
+# readers say so and read no further. Note kinds alone may be skipped.
+NEWER = {'guard-unknown-kind', 'named-generic-variable-4-1', 'named-generic-variable-7-2'}
+
+
+def newer_values():
+    number = [0, 1]
+    for name, record in (
+            ('tag-19', [19, 0]), ('tag-high-bit', [0x10000, 1]),
+            ('tag-top-bit', [0x80000000, 1]), ('scalar-20', [0, 20]),
+            ('literal-kind-0', [7, 0, 0]), ('literal-kind-4', [7, 4, 0])):
+        yield f'newer-{name}', False, image(2, [number, record], 2)
+    for flags in (0x4, 0x8, 0x80, 0x80000000):
+        yield f'newer-function-flags-{flags:x}', False, image(2, [number, [3, 0, 0, flags]], 2)
+    for flags in (0x4, 0x80000000):
+        yield f'newer-field-flags-{flags:x}', False, image(
+            2, [number, [2, NONE, 1, 0, 0, flags]], 2)
+    yield 'newer-guard-kind-3', False, image(
+        2, [[0, 1], [0, 2], [0, 0], [3, 1, 0, 2, 0x40, 0, 3, 0]], 6)
+
+
 def check(executable, work, production=None):
     if production is not None and (not isinstance(production, Path) or not production.is_absolute()):
         raise ValueError('production must be an explicit absolute Path to the compiler executable')
@@ -457,6 +479,9 @@ def check(executable, work, production=None):
                                     text=True, timeout=30)
             assert result.returncode == (0 if valid else 1), (name, reader, result.stderr)
             assert 'Sanitizer' not in result.stderr, (name, result.stderr)
+            if name.startswith('newer-') or name in NEWER:
+                assert 'made by a newer version, or damaged' in result.stderr, (
+                    name, reader, result.stderr)
             if valid and '--graph' in reader:
                 graph = json.loads(result.stdout)['graph']
                 assert graph['imports'] == [], (name, graph['imports'])

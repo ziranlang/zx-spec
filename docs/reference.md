@@ -142,15 +142,11 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid default |
 | descriptors.h | invalid descriptor count |
 | descriptors.h | invalid descriptor element |
-| descriptors.h | invalid descriptor kind |
 | descriptors.h | invalid descriptor offset |
-| descriptors.h | invalid descriptor tag |
 | descriptors.h | invalid descriptor texts |
 | descriptors.h | invalid field descriptor |
-| descriptors.h | invalid field flags |
 | descriptors.h | invalid field name |
 | descriptors.h | invalid function descriptor |
-| descriptors.h | invalid function flags |
 | descriptors.h | invalid function properties |
 | descriptors.h | invalid generic body |
 | descriptors.h | invalid generic name |
@@ -159,7 +155,6 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid generic parameters |
 | descriptors.h | invalid intersection member |
 | descriptors.h | invalid intersection members |
-| descriptors.h | invalid literal kind |
 | descriptors.h | invalid literal value |
 | descriptors.h | invalid named type |
 | descriptors.h | invalid note |
@@ -176,7 +171,6 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid record fields |
 | descriptors.h | invalid record name |
 | descriptors.h | invalid rest parameter |
-| descriptors.h | invalid revision |
 | descriptors.h | invalid tuple member |
 | descriptors.h | invalid tuple members |
 | descriptors.h | invalid type argument |
@@ -186,7 +180,6 @@ the first offending byte. Usage and I/O failures exit 2. Success exits 0 and rep
 | descriptors.h | invalid union member |
 | descriptors.h | invalid union members |
 | descriptors.h | out of memory |
-| descriptors.h | reserved descriptor bits |
 | descriptors.h | truncated descriptor |
 | signatures.h | invalid function signature |
 | signatures.h | invalid signature arity |
@@ -741,6 +734,7 @@ done:
  * checked against its texts. Bytes stay borrowed; the record and text indexes are
  * owned. Dispose them on success and failure. */
 #include "wire.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 typedef struct {
@@ -752,11 +746,26 @@ typedef struct {
   uint32_t depth, size, member; /* Of the record being read. */
   uint32_t *texts;              /* The byte offset of each text. */
   const char *error;
+  char newer[80]; /* The text of an error about a value this reader does not know. */
 } ZxDescriptors;
 
 static inline void zx_descriptors_require(ZxDescriptors *d, int ok, const char *error) {
   if (!ok && !d->error) {
     d->error = error;
+  }
+}
+
+/* A tag, kind or bit this reader does not know comes from a newer version of the
+ * format, or from a damaged file; the reader cannot tell which, and reads no
+ * further. FLAGS prints VALUE in hexadecimal. */
+static inline void zx_descriptors_known(ZxDescriptors *d, int known, const char *what,
+                                        uint32_t value, int flags) {
+  if (!known && !d->error) {
+    snprintf(d->newer, sizeof d->newer,
+             flags ? "made by a newer version, or damaged (%s 0x%x)"
+                   : "made by a newer version, or damaged (%s %u)",
+             what, (unsigned)value);
+    d->error = d->newer;
   }
 }
 
@@ -1016,7 +1025,7 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
   if (revision == ZX_IMAGE_VERSION) {
     return !d->error;
   }
-  zx_descriptors_require(d, revision == ZX_IMAGE_REV_TYPES, "invalid revision");
+  zx_descriptors_known(d, revision == ZX_IMAGE_REV_TYPES, "image revision", revision, 0);
   uint32_t entries = zx_descriptors_word(d);
   d->begin = d->at;
   zx_descriptors_require(d, entries <= (length - d->at) / 8,
@@ -1040,11 +1049,13 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
     d->size = 1;
     d->member = 1;
     uint32_t tag = zx_descriptors_word(d);
-    zx_descriptors_require(d, !(tag >> 16), "reserved descriptor bits");
+    zx_descriptors_known(d, !(tag >> 16), "descriptor tag", tag, 1);
     switch (tag) {
     case ZX_TYPE_SCALAR:
-      zx_descriptors_require(d, zx_descriptors_word(d) <= ZX_TYPE_SYMBOL,
-                             "invalid descriptor kind");
+    {
+      uint32_t kind = zx_descriptors_word(d);
+      zx_descriptors_known(d, kind <= ZX_TYPE_SYMBOL, "scalar kind", kind, 0);
+    }
       break;
     case ZX_TYPE_ARRAY:
       zx_descriptors_ref(d, "invalid descriptor element");
@@ -1065,8 +1076,8 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       for (uint32_t k = 0; k < count && !d->error; k++) {
         zx_descriptors_require(d, zx_descriptors_word(d) < texts, "invalid field name");
         zx_descriptors_ref(d, "invalid field descriptor");
-        zx_descriptors_require(d, !(zx_descriptors_word(d) & ~3u),
-                               "invalid field flags");
+        uint32_t field = zx_descriptors_word(d);
+        zx_descriptors_known(d, !(field & ~3u), "field flags", field, 1);
       }
       break;
     }
@@ -1080,10 +1091,10 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
         zx_descriptors_ref(d, "invalid function descriptor");
       }
       uint32_t flags = zx_descriptors_word(d);
-      zx_descriptors_require(d,
-                             !(flags & ~(3u | ZX_TYPE_FN_PARAM_FLAGS |
-                                         ZX_TYPE_FN_PROPERTIES | ZX_TYPE_FN_GUARD)),
-                             "invalid function flags");
+      zx_descriptors_known(d,
+                           !(flags & ~(3u | ZX_TYPE_FN_PARAM_FLAGS |
+                                       ZX_TYPE_FN_PROPERTIES | ZX_TYPE_FN_GUARD)),
+                           "function flags", flags, 1);
       if ((flags & ZX_TYPE_FN_REST) && !d->error) {
         zx_descriptors_require(d, count && !(flags & 2u), "invalid rest parameter");
         if (!d->error) {
@@ -1107,7 +1118,8 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       if (flags & ZX_TYPE_FN_GUARD) {
         const char *error = "invalid type guard";
         uint32_t parameter = zx_descriptors_word(d), kind = zx_descriptors_word(d);
-        zx_descriptors_require(d, parameter < count && kind <= 1, error);
+        zx_descriptors_known(d, kind <= 1, "type guard kind", kind, 0);
+        zx_descriptors_require(d, parameter < count, error);
         if (kind == 1 && !d->error && d->length - d->at >= 4 &&
             zx_image_word(d->data + d->at) == UINT32_MAX) {
           zx_descriptors_word(d);
@@ -1187,10 +1199,10 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       zx_descriptors_require(d, zx_descriptors_ref(d, error) == ZX_TYPE_PARAMETER,
                              error);
       uint32_t flags = zx_descriptors_word(d);
-      zx_descriptors_require(
-          d,
-          flags && !(flags & ~(ZX_TYPE_VARIABLE_CONSTRAINT | ZX_TYPE_VARIABLE_DEFAULT)),
-          "invalid generic parameter flags");
+      zx_descriptors_known(
+          d, !(flags & ~(ZX_TYPE_VARIABLE_CONSTRAINT | ZX_TYPE_VARIABLE_DEFAULT)),
+          "generic parameter flags", flags, 1);
+      zx_descriptors_require(d, flags, "invalid generic parameter flags");
       if (flags & ZX_TYPE_VARIABLE_CONSTRAINT) {
         zx_descriptors_ref(d, "invalid constraint");
       }
@@ -1243,7 +1255,7 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       break;
     case ZX_TYPE_LITERAL: {
       uint32_t kind = zx_descriptors_word(d);
-      zx_descriptors_require(d, kind >= 1 && kind <= 3, "invalid literal kind");
+      zx_descriptors_known(d, kind >= 1 && kind <= 3, "literal kind", kind, 0);
       uint32_t value = zx_descriptors_word(d);
       zx_descriptors_require(d, value < texts, "invalid literal value");
       zx_descriptors_require(
@@ -1254,7 +1266,7 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
       break;
     }
     default:
-      zx_descriptors_require(d, 0, "invalid descriptor tag");
+      zx_descriptors_known(d, 0, "descriptor tag", tag, 0);
     }
     if (!d->error) {
       int joins = tag == ZX_TYPE_UNION || tag == ZX_TYPE_INTERSECTION;
@@ -2728,6 +2740,7 @@ static void scan(void) {
       zx_descriptors_read(&descriptors, data, length, at, revision, texts);
   at = descriptors.at;
   if (!descriptors_ok) {
+    fprintf(stderr, "%s\n", descriptors.error);
     zx_descriptors_dispose(&descriptors);
     require(0);
   }

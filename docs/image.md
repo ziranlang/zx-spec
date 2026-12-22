@@ -497,32 +497,6 @@ IDs, selectors and malformed lists.
 [Builtin functions](builtins.md) lists every `builtinID` with its operands and
 result, and the retired numbers that a reader rejects.
 
-Builtin `197` is the private ordered-map protocol, with two
-arguments: an integer operation and a plain payload array. Both the native and
-portable readers use this same table boundary. C99 reaches it through
-`__zxv_mapping`; no legacy builtin mapping is accepted.
-
-Operations `0` and `1` take `[originalFunction]` and return runtime-owned
-primitive hash and equality wrappers. They specialize plain text only while
-the relevant String/Object prototype methods and iterator behavior remain
-ordinary; otherwise they invoke the supplied function with the original
-arguments. Operation `2` takes `[owner, table, nativeMap, seenMap, get, put,
-sync, keys]`, with eight text field keys. It installs private bound get/put
-closures only when the current owner fields, table policy closures and native
-Map operations establish the binding. Operation `3` takes
-`[originalFunction, writeBoolean]` and returns a private dispatch closure.
-Operation `4` takes `[owner, nativeMap, seenMap, sync]` to adopt a mirror into
-an already authenticated owner. Invalid operation or payload shapes throw;
-unproven adapters retain their ordinary operations.
-
-Closure identity and runtime-private captures carry authority; guest field
-names or marker values alone never authorize a native operation. Revalidate
-live methods, aliases, policy functions, descriptors, map mirrors and relevant
-String iteration before direct reads or stores. Preserve custom hash/equality
-calls, exceptions, insertion order, foreign writes and synchronization. Keep
-captures rooted through calls and stores. The protocol is shared across
-frontends and providers and does not itself prove that an LLVM loop entered.
-
 `GUARDED` evaluates the callee and arguments once, in source order.
 Selectors `0..16`, `18..36` are retired and rejected by current readers.
 Python arithmetic, truth, indexing, stores, append, reductions, conversions,

@@ -28,7 +28,8 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                SIGN=44, HYPOT=46, CLZ32=69, IMUL=77, IS_FINITE=79, IS_NAN=81,
                AWAITABLE_NEW=270, AWAITABLE_SETTLE=271, AWAITABLE_REACT=272,
                AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275,
-               STATE_SET=276, STATE_GET=277)
+               STATE_SET=276, STATE_GET=277, TEXT_HASH=278, TABLE_CHANGES=279,
+               MAP=105)
 
 
 def settled(function, value):
@@ -1022,6 +1023,8 @@ def strings_and_items(p):
     1 2 9
     2 1 -1
     1 2 a b
+    440920331 105948959 0
+    true false
     """
     f = p.main
     abc, n = f.string('abc'), f.number
@@ -1040,6 +1043,12 @@ def strings_and_items(p):
     keys = f.builtin('OWN_KEYS', record)
     order = [f.item(keys, i) for i in range(4)]
     f.print(order[0], order[1], order[3], order[2])
+    f.print(*(f.builtin('TEXT_HASH', f.string(text)) for text in ('abc', '\U0001f600', '')))
+    table = f.builtin('MAP')
+    before = f.builtin('TABLE_CHANGES', table)
+    same = f.builtin('SAME_VALUE', before, f.builtin('TABLE_CHANGES', table))
+    f.intrinsic(25, table, p.text('set'), abc, abc)
+    f.print(same, f.builtin('SAME_VALUE', before, f.builtin('TABLE_CHANGES', table)))
     f.ret()
 
 

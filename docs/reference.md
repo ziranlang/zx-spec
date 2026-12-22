@@ -379,7 +379,6 @@ enum {
   ZX_BUILTIN_ASYNC_GET,
   ZX_BUILTIN_ASYNC_RUN,
   ZX_BUILTIN_DELAY,
-  ZX_BUILTIN_MAPPING,
   /* Explicit value identity, calls and storage inspection. */
   ZX_BUILTIN_SAME_VALUE = 206,
   ZX_BUILTIN_BYTES_OF = 211,
@@ -544,6 +543,12 @@ enum {
      gives the state, and undefined for a value without one under that key. */
   ZX_BUILTIN_STATE_SET,
   ZX_BUILTIN_STATE_GET,
+  /* TEXT_HASH (text) gives its 32-bit FNV-1a hash over the code points, with
+     a lone surrogate as itself and 0 for the empty text. TABLE_CHANGES
+     (table) gives a number that grows with every write to a Map or Set, so a
+     copy can be checked without comparing it. */
+  ZX_BUILTIN_TEXT_HASH,
+  ZX_BUILTIN_TABLE_CHANGES,
   ZX_BUILTIN_COUNT
 };
 

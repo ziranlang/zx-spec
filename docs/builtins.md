@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 278 slots (0 to
-277): 220 are in use and [58 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 278 up.
+that is taken out of use is never given out again. There are 280 slots (0 to
+279): 221 are in use and [59 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 280 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -40,6 +40,7 @@ and never look up a property.
 | 229 | `UNITS` | string, start, count | The run of units, as a string of the same kind |
 | 230 | `JOIN` | string, string | Both strings together: a byte string when both are, else plain text |
 | 231 | `UNIT_STRING` | integer 0–65535 | The string of that one unit |
+| 278 | `TEXT_HASH` | text | Its 32-bit FNV-1a hash over the code points. A lone surrogate counts as itself, and the empty text gives 0 |
 | 236 | `UNITS_FIND` | string, string, start, 0 or 1 | The index where the second string occurs in the first, from the start on (0) or from the start back (1); −1 without one |
 
 A start, count or index that is not whole is truncated. A run that reaches
@@ -56,7 +57,7 @@ string into text by decoding it as UTF-8, with U+FFFD for each invalid part.
 | 234 | `ITEMS_RANGE` | array, start, count | A new array with the run |
 | 235 | `ITEMS_FIND` | array, value, start | The index of the first item that is `SAME_VALUE` with the value; −1 without one |
 | 237 | `OWN_KEYS` | plain record | An array of its visible string keys: array indexes ascending, then the others as they were added |
-| 197 | `MAPPING` | operation, array | The [ordered-map protocol](image.md#typed-compatibility-intrinsics) |
+| 279 | `TABLE_CHANGES` | Map or Set | A number that grows with every write to it |
 
 `ITEMS_…` take an array as it is stored and never call a getter, a proxy or a
 parent object. The ones that change it refuse a frozen, sealed or fixed array.
@@ -380,6 +381,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 58 slots once held functions that now live in language modules. A reader
+These 59 slots once held functions that now live in language modules. A reader
 rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 113, 135, 139 to 141, 157 to
-168, 170 to 172, 186, 187, 190, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+168, 170 to 172, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

@@ -16,6 +16,7 @@
 
 ### Builtins and types
 
+- `MAPPING` (197) is retired. `TEXT_HASH` (278) hashes text and `TABLE_CHANGES` (279) tells when a Map or Set was written.
 - `TEMPORAL` (190) is retired.
 - `DATE`, `DATE_PARSE`, `DATE_UTC` and `DATE_STRING` (94–97) are retired. `LOCAL_TIME` (25) can give one part, such as the zone.
 - Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.

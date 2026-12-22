@@ -73,16 +73,16 @@ def fixtures():
             if selector in widths:
                 yield case(f'guard-short-{selector}', False, 74, operands[:-1])
                 yield case(f'guard-long-{selector}', False, 74, operands + [0])
-        for selector in (15, 16, 17, 23, 24, *range(94, 103), 190, 139, 140, 141, *range(198, 206),
+        for selector in (15, 16, 17, 23, 24, *range(94, 103), 190, 139, 140, 141, *range(197, 206),
                          *range(207, 211), 212, 219, 221, 224, 226,
                          *range(157, 169), *range(170, 173)):
             yield case(f'reserved-builtin-{selector}', False, 24, [selector])
-        # Exact current table has 278 slots; test the newly extracted suffix
+        # Exact current table has 280 slots; test the newly extracted suffix
         # and its upper boundary, without embedding builtin behavior here.
-        for selector in (0, 22, 25, 93, 103, 138, 142, 189, 191, 197, 206, 211, 213, 218, 220, 222, 223,
+        for selector in (0, 22, 25, 93, 103, 138, 142, 189, 191, 206, 211, 213, 218, 220, 222, 223,
                          225, 227, 231, 232, 237, 238, 244, 245, 247, 248, 258, 259,
-                         261, 262, 263, 267, 268, 269, 270, 271, 275, 276, 277, 278, 279, NONE):
-            yield case(f'builtin-bound-{selector}', selector < 278,
+                         261, 262, 263, 267, 268, 269, 270, 271, 275, 276, 277, 278, 279, 280, 281, NONE):
+            yield case(f'builtin-bound-{selector}', selector < 280,
                        24, [selector])
         yield case('empty-array', True, 20, [])
         yield case('empty-object', True, 21, [])

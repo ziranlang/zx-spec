@@ -1894,9 +1894,9 @@
   .zx-panel .zx-book:first-child > h2:first-child {
     margin-top: 0;
   }
+  /* Tables, byte maps and code use the page width; prose keeps its own. */
   .zx01 .zx-panel {
-    max-width: 60rem;
-    margin: 0 auto;
+    margin: 0;
   }
   .zx01 .zx-topic {
     --inset: clamp(1rem, 2.5vw, 1.5rem);

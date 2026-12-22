@@ -381,7 +381,9 @@ enum {
      another answer: 4 gives the text of each group, undefined for an unset
      one, and then the start of the match; 8 gives the offsets of all matches,
      one after the other in one array, where the search goes on a character
-     later after an empty match; 16 gives true or false. Callouts in the pattern
+     later after an empty match; 4 and 8 together give one array of texts and
+     start per match, 8 and 32 the text of each match; 16 gives true or false.
+     Callouts in the pattern
      fail the current path: (?C1) when the group closed last is empty; (?C2)
      before START, and with option bit 1 anywhere but START; (?C'U<a>-<b>')
      unless the text's own code unit there is from a to b; (?C'G<n>,<m>...')
@@ -439,8 +441,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
-         (id < 94 || id > 102) && id != 111 &&
-         id != 113 && id != 135 && id != 186 &&
+         (id < 94 || id > 102) && id != 111 && id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;
 }
 

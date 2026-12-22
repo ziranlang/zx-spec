@@ -29,7 +29,7 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                AWAITABLE_NEW=270, AWAITABLE_SETTLE=271, AWAITABLE_REACT=272,
                AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275,
                STATE_SET=276, STATE_GET=277, TEXT_HASH=278, TABLE_CHANGES=279,
-               MAP=105, CONSTRUCT=257)
+               MAP=105, CONSTRUCT=257, METHOD_DEFINE=287)
 
 
 def settled(function, value):
@@ -1044,6 +1044,7 @@ def strings_and_items(p):
     order = [f.item(keys, i) for i in range(4)]
     f.print(order[0], order[1], order[3], order[2])
     f.print(*(f.builtin('TEXT_HASH', f.string(text)) for text in ('abc', '\U0001f600', '')))
+    f.builtin('METHOD_DEFINE', f.string('set' + chr(256 + 257) + chr(256 + 2)))
     kind = f.intrinsic(24, BUILTIN['MAP'])
     table = f.builtin('CONSTRUCT', kind, f.array(), kind)
     before = f.builtin('TABLE_CHANGES', table)

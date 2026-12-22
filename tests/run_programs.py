@@ -332,6 +332,33 @@ def conversions(p):
 
 
 @program()
+def number_to_word(p):
+    """
+    1
+    2147483647
+    3000000000
+    0
+    4294967293
+    4294967293
+    2
+    1661992960
+    0
+    0
+    0
+    """
+    f = p.main
+    for value in (4294967297.5, -2147483649.0, 3e9, -0.5, -3.99):
+        f.show(f.convert(I32, 10, f.f64(value)))
+    f.show(f.convert(I32, 10, f.f32(-3.5)))
+    for value in (2.0**53 + 2, 1e20, 2.0**84):
+        f.show(f.convert(I32, 10, f.f64(value)))
+    infinity = f.math(F64, 'fdiv', f.f64(1.0), f.f64(0.0))
+    f.show(f.convert(I32, 10, infinity))
+    f.show(f.convert(I32, 10, f.math(F64, 'sub', infinity, infinity)))
+    f.ret()
+
+
+@program()
 def edges_assign_together(p):
     """
     2 1

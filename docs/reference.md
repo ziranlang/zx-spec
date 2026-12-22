@@ -1596,7 +1596,8 @@ static inline int zx_signature_initializer(const ZxWireSignature *s,
   return !captures && !s->arity && !s->result && !s->convention;
 }
 
-/* A lazy member's initializer receives the closure and returns the value. */
+/* A lazy member's initializer receives the closure and returns the value. The
+   initializer of a parent receives the kind and returns the parent. */
 static inline int zx_signature_lazy_initializer(const ZxWireSignature *s,
                                                 uint32_t captures) {
   return !captures && s->arity == 1 && zx_image_word(s->types) == ZX01_DYN &&
@@ -1788,6 +1789,15 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 #define ZX01_FEATURES 7u
 /* Optional: the image ends with a table of lazy members. */
 #define ZX01_FEATURE_LAZY_MEMBERS 8u
+/* Optional: a table of parents for kinds of values follows it. */
+#define ZX01_FEATURE_PARENTS 16u
+#define ZX01_OPTIONAL_FEATURES (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS)
+
+/* The kinds of values that can have a parent of their own. */
+static inline int zx_parent_kind_valid(uint32_t kind) {
+  return (kind >= 1 && kind <= 10) || (kind >= 16 && kind <= 21) ||
+         (kind >= 33 && kind <= 47) || (kind >= 64 && kind <= 72);
+}
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
    their exports. Both revisions require compact instructions, blocks and text. */
@@ -2465,7 +2475,7 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
          zx_image_word(p + 8) == size &&
-         (zx_image_word(p + 12) & ~ZX01_FEATURE_LAZY_MEMBERS) == ZX01_FEATURES;
+         (zx_image_word(p + 12) & ~ZX01_OPTIONAL_FEATURES) == ZX01_FEATURES;
 }
 
 #endif
@@ -3079,6 +3089,23 @@ static void scan(void) {
       index_of(texts);
       require(function_views[index_of(functions)].lazy_initializer);
       require(word() <= 7);
+    }
+  }
+  if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
+    uint32_t parents = vector(12);
+    require(parents > 0);
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < parents; i++) {
+      uint32_t kind = word();
+      require(zx_parent_kind_valid(kind) && kind > previous);
+      previous = kind;
+      require(function_views[index_of(functions)].lazy_initializer);
+      uint32_t names = vector(4), last = 0;
+      for (uint32_t j = 0; j < names; j++) {
+        uint32_t name = index_of(texts);
+        require(!j || name > last);
+        last = name;
+      }
     }
   }
   require(at == length);

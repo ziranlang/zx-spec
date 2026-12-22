@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - `convert` mode 10 turns a float into an `i32` modulo 2³², with zero for NaN and infinities. It never throws.
+- Parents: an image may name the function that makes the parent of a kind of value, such as arrays, when it is first needed. Feature bit 4 marks images that have them.
 - Lazy members: a function record may name one key whose value an initializer computes for each closure when it is first touched. Feature bit 3 marks images that have them.
 - `ARITH` (78) and `UNARY` (79) replace `BINARY` (13) and `UNARY` (14). They convert nothing: for other operands an image names a function.
 - `LOCALE` (288) reads locale data; `INTL` (173) is retired.

@@ -83,6 +83,58 @@ initializer that touches the same key of the same closure before it returns is
 an error. A runner calls no initializer for any other operation, and an image
 without lazy members behaves exactly as before. **R**
 
+## Parents
+
+A value can have a parent, where a read, a write or a check for a key goes on
+when the value itself does not have the key. A program gives one value a parent
+with `PARENT_SET`. For values without one of their own, an image names a function
+that makes the parent of their whole kind:
+
+| Kind | Values |
+| --- | --- |
+| 1 | Records |
+| 2 | Arrays |
+| 3 | Functions |
+| 4 | Functions with the result async |
+| 5 | Booleans |
+| 6 | Numbers |
+| 7 | Strings |
+| 8 | Big integers |
+| 9 | Symbols |
+| 10 | Awaitables |
+| 16 – 21 | Keyed tables, by the number of the function that makes them less 89: 105 (`MAP`) to 110 |
+| 33 – 47 | Buffers and numeric arrays, by their kind in `NUMERIC_ARRAY` plus 32 |
+| 64 – 72 | Errors that the runner throws itself, by the number of their class less 54: 118 (`ERROR`) to 126 |
+
+A kind without a record in the image has no parent: a key that the value does
+not have is undefined when read and absent when checked, and a write adds it
+where the value can hold it. An image that names no parents therefore has none.
+
+The initializer is called with the kind as a Number and returns the parent, an
+object, or null for none. It runs at most once per kind and realm, when the
+first of these needs the parent:
+
+- a read, a write or a check for a key that is in the record's names, or is a
+  symbol, and that the value and the parents before this one do not have;
+- asking for the parent, for example with operation 7 or `PROTOTYPE`, listing
+  keys through the parents, or following them to compare objects.
+
+Any other text key passes over a parent that does not exist yet, as if that
+parent and its own parents did not have the key. The names must therefore hold
+every text key that the new parent has or gets from its own parents; a new
+parent with another own text key is an error. Defining, deleting and listing a
+value's own keys never need the parent.
+
+From then on the parent is an ordinary object. Changes to it are seen by every
+value of the kind in that realm that has no parent of its own. A parent made for
+records does not have itself as its parent: it has none unless the initializer
+gave it one. A parent whose own parents lead back to itself is an error.
+
+If the initializer throws, nothing is stored and the operation throws the same
+value; the next one calls the initializer again. An initializer that needs the
+parent it is making is an error. It can use operations on own keys, such as
+`PROPERTY_DEFINE`, and the parent of any other kind. **R**
+
 ## Calls
 
 Operands are evaluated before the instruction that uses them, in the order the

@@ -13,6 +13,15 @@
 #define ZX01_FEATURES 7u
 /* Optional: the image ends with a table of lazy members. */
 #define ZX01_FEATURE_LAZY_MEMBERS 8u
+/* Optional: a table of parents for kinds of values follows it. */
+#define ZX01_FEATURE_PARENTS 16u
+#define ZX01_OPTIONAL_FEATURES (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS)
+
+/* The kinds of values that can have a parent of their own. */
+static inline int zx_parent_kind_valid(uint32_t kind) {
+  return (kind >= 1 && kind <= 10) || (kind >= 16 && kind <= 21) ||
+         (kind >= 33 && kind <= 47) || (kind >= 64 && kind <= 72);
+}
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
    their exports. Both revisions require compact instructions, blocks and text. */
@@ -690,7 +699,7 @@ static inline int zx_image_is_current(const void *bytes, size_t size) {
   uint32_t rev = zx_image_word(p + 4);
   return (rev == ZX_IMAGE_VERSION || rev == ZX_IMAGE_REV_TYPES) &&
          zx_image_word(p + 8) == size &&
-         (zx_image_word(p + 12) & ~ZX01_FEATURE_LAZY_MEMBERS) == ZX01_FEATURES;
+         (zx_image_word(p + 12) & ~ZX01_OPTIONAL_FEATURES) == ZX01_FEATURES;
 }
 
 #endif

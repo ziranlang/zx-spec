@@ -605,6 +605,23 @@ static void scan(void) {
       require(word() <= 7);
     }
   }
+  if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
+    uint32_t parents = vector(12);
+    require(parents > 0);
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < parents; i++) {
+      uint32_t kind = word();
+      require(zx_parent_kind_valid(kind) && kind > previous);
+      previous = kind;
+      require(function_views[index_of(functions)].lazy_initializer);
+      uint32_t names = vector(4), last = 0;
+      for (uint32_t j = 0; j < names; j++) {
+        uint32_t name = index_of(texts);
+        require(!j || name > last);
+        last = name;
+      }
+    }
+  }
   require(at == length);
   free(function_views);
   free(initializers);

@@ -459,8 +459,8 @@ enum {
      CONSTRUCT (function, arguments, new target) constructs; IS_CONSTRUCTOR
      (value) gives 1 or 0. Keys are strings or symbols, targets are objects
      and argument lists are dense arrays; any other operand is an error with
-     no conversion. Calls and construction fail as the engine's own call and
-     new do. */
+     no conversion, but PROPERTY_HAS takes every key that GET takes. Calls and
+     construction fail as the engine's own call and new do. */
   ZX_BUILTIN_PROPERTY_GET,
   ZX_BUILTIN_PROPERTY_SET,
   ZX_BUILTIN_PROPERTY_HAS,

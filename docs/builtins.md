@@ -288,7 +288,7 @@ gives 1 or 0.
 | ---: | --- | --- | --- |
 | 248 | `PROPERTY_GET` | object, key, receiver | The property's value as the receiver sees it |
 | 249 | `PROPERTY_SET` | object, key, value, receiver | Whether the value was stored |
-| 250 | `PROPERTY_HAS` | object, key | Whether the object or one of its parents has the property |
+| 250 | `PROPERTY_HAS` | object, any key `GET` takes | Whether the object or one of its parents has the property |
 | 251 | `PROPERTY_DEFINE` | object, key, descriptor | Whether the property was defined |
 | 252 | `PROPERTY_DELETE` | object, key | Whether the property is gone |
 | 253 | `PROPERTY_KEYS` | object | An array of every own key, in storage order |

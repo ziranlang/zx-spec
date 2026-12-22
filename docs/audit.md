@@ -105,7 +105,7 @@ each other, in these points.
 | Access outside memory in compiled code | 32-bit hosts | Unchecked, as [Traps](execution.md#traps) allows |
 | Active calls | C engine built with Asyncify for the browser | JavaScript's own stack ends before 512 calls. The page reports it as its own error |
 | Exit status after a stack switch | C engine built with Asyncify under Node.js | An uncaught error or a trap is reported, but Emscripten ends the process with status 0 |
-| Access outside memory, and an error from `finally` | Ziran 0.12.0 and older | The access is unchecked, and the C engine drops the error |
+| Access outside memory, and an error from `finally` | Ziran 0.11.0 and older | The access is unchecked, and the C engine drops the error |
 
 Language policy is still in the runtime. It has to move to language modules
 before the [neutrality rule](image.md#scope-and-compatibility) holds. The SDK's

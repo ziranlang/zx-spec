@@ -29,7 +29,8 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                AWAITABLE_NEW=270, AWAITABLE_SETTLE=271, AWAITABLE_REACT=272,
                AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275,
                STATE_SET=276, STATE_GET=277, TEXT_HASH=278, TABLE_CHANGES=279,
-               MAP=105, CONSTRUCT=257, METHOD_DEFINE=287)
+               MAP=105, CONSTRUCT=257, METHOD_DEFINE=287,
+               CALL_THIS=256)
 
 
 def settled(function, value):
@@ -408,6 +409,26 @@ def argument_packs(p):
     fn = f.closure(v)
     f.invoke(fn, f.string('first'), f.number(1), f.number(2))
     f.invoke(fn)
+    f.ret()
+
+
+@program()
+def missing_arguments(p):
+    """
+    1 2
+    1 undefined
+    undefined undefined
+    3 undefined
+    """
+    pair = p.function([DYN, DYN], DYN)
+    pair.print(0, 1)
+    pair.ret(pair.undefined())
+    f = p.main
+    fn, n = f.closure(pair), f.number
+    f.invoke(fn, n(1), n(2), n(9))
+    f.invoke(fn, n(1))
+    f.invoke(fn)
+    f.builtin('CALL_THIS', fn, f.undefined(), f.array(n(3)))
     f.ret()
 
 

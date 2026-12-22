@@ -484,7 +484,7 @@ IDs, selectors and malformed lists.
 
 | Operation | What it does |
 | --- | --- |
-| `CALL` | Calls the function without a receiver. A value that is not a function is an error |
+| `CALL` | Calls the function without a receiver. A parameter without an argument is undefined, in every dynamic call. A value that is not a function is an error |
 | `ARRAY` | A new array of the values |
 | `OBJECT` | A new record with the keys in that order. A repeated key keeps its place and takes the later value |
 | `GET`, `SET` | Reads or stores `object[key]` as ECMA-262 defines it in strict mode, including getters, setters and parent objects |

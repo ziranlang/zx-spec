@@ -570,6 +570,28 @@ enum {
      ignores the receiver; an instance test asks the function. It has no own
      name or length. Any other operand is an error. */
   ZX_BUILTIN_BIND,
+  /* PATTERN_COMPILE(text, options) compiles a pattern in the default syntax
+     of PCRE2 10.49 over UTF-16 code units, without \C. Option bits: 1
+     ignores case; 2 matches Unicode code points, where a lone surrogate in
+     a text reads as U+FFFD; 4 lets a back reference to an unset group match
+     the empty text; 8 says the caller ignores a group that was set in an
+     earlier repetition of a group around it, so a match may leave it unset.
+     It gives a pattern, or the reason as text when the pattern does not
+     compile or this runner cannot match it exactly. Any other operand is
+     an error. */
+  ZX_BUILTIN_PATTERN_COMPILE,
+  /* PATTERN_MATCH(pattern, text, start, options) finds the first match at
+     or after code unit START. It gives a start and an end offset per group
+     from group 0, -1 twice for an unset one, or null when there is no match
+     or START is past the end. Option bit 1 matches at START only; bit 2
+     searches from 0 and leaves START to callout 2. Callouts in the pattern
+     fail the current path: (?C1) when the group closed last is empty; (?C2)
+     before START, and with option bit 1 anywhere but START; (?C'U<a>-<b>')
+     unless the text's own code unit there is from a to b; (?C'G<n>,<m>...')
+     when another listed group ends after group n, or is set while n is not.
+     A matcher limit reached, a start inside a surrogate pair of a
+     code-point pattern and any other operand are errors. */
+  ZX_BUILTIN_PATTERN_MATCH,
   ZX_BUILTIN_COUNT
 };
 

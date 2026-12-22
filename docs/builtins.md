@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 278 slots (0 to
-277): 226 are in use and [52 are retired](#retired-numbers). A reader rejects a
+277): 225 are in use and [53 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 278 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -329,7 +329,6 @@ operations.
 | 129 | `SYMBOL_FOR` | `Symbol.for` |
 | 130 | `SYMBOL_KEY_FOR` | `Symbol.keyFor` |
 | 132 | `OBJECT_SYMBOLS` | `Object.getOwnPropertySymbols` |
-| 134 | `ITERATOR_FROM` | `Iterator.from` |
 | 136 | `OBJECT_VALUES` | `Object.values` |
 | 137 | `OBJECT_NAMES` | `Object.getOwnPropertyNames` |
 | 138 | `OBJECT_ENTRIES` | `Object.entries` |
@@ -375,7 +374,7 @@ them for a part of the language.
 | 127 | `IS_ERROR` | value, class? | Whether the value is an error, or one made by that error class |
 | 131 | `WELL_KNOWN_SYMBOL` | name | The symbol, such as `Symbol.iterator` for `"iterator"` |
 | 133 | `JSX_BINDING` | function, value | A property of an interface element that is computed again when a signal changes |
-| 135 | `IS_ITERATOR` | value | Whether the value is one of the runner's own iterators |
+| 134 | `ITERATOR_OPEN` | value | The iterator that the value's `Symbol.iterator` method gives, or the value itself when it has none. An error unless that is an object |
 | 169 | `DELETE` | object, key | The `delete` operator |
 | 184 | `BOXED_IS` | value, kind | Whether the value is an object that wraps a string (kind 2), number (32), big integer (114), symbol (128) or boolean (177). It reads the wrapped value itself, so no property or prototype changes the result. Any other kind is an error |
 | 185 | `FUNCTION_WRAP` | closure, receiver?, new target?, mode | A function with JavaScript's `this`, `new.target` and `arguments`. The [mode](image.md#typed-compatibility-intrinsics) selects the arguments object |
@@ -386,6 +385,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 52 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 98 to 102, 113, 139 to 141, 157 to 168,
-170 to 172, 186, 187, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+These 53 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 98 to 102, 113, 135, 139 to 141, 157 to
+168, 170 to 172, 186, 187, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.

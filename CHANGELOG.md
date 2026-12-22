@@ -17,6 +17,7 @@
 ### Builtins and types
 
 - Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.
+- `Iterator.from` and the question whether a value is one of the runner's iterators are retired from the runner too; `ITERATOR_OPEN` (134) opens any iterable.
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.
 - Builtins 0–28 have names in `builtin_ids.h`. Their numbers did not change.
 - `STATE_SET` and `STATE_GET` (276–277) keep a module's own state in an object, out of reach of property operations.

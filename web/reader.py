@@ -23,13 +23,15 @@ CHAPTERS = {
     'explore': ('Explore', ['walk']),
     'guide': ('Guide', ['guide']),
     'compare': ('Compare', ['compare']),
-    'rules': ('Rules', ['image']),
+    'rules': ('Rules', ['image', 'execution', 'builtins', 'host', 'encoding']),
     'reference': ('Reference', ['reference']),
     'appendix': ('Appendix', ['audit', 'integration', 'library-layout']),
 }
 # Every anchor is a route named after the tab that shows it, such as
 # #rules/encoding or #explore/hello-world/lua/byte-196.
 ROUTES = {'walk': 'explore', 'guide': 'guide', 'compare': 'compare', 'image': 'rules',
+          'execution': 'rules/execution', 'builtins': 'rules/builtins',
+          'host': 'rules/host', 'encoding': 'rules/canonical',
           'reference': 'reference', 'audit': 'appendix', 'integration': 'appendix/integration',
           'library-layout': 'appendix/library-layout'}
 LIBRARY = 'explore/library'

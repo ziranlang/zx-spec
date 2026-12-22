@@ -115,6 +115,81 @@ def outputs():
             'docs/reference.md': ('\n'.join(reference) + '\n').encode()}
 
 
+def enum_values(source):
+    """Every enumerator in a header with its value, without a C compiler."""
+    values, macros = {}, {}
+    source = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
+    for name, body in re.findall(r'#define (\w+)\(X\)((?:.*\\\n)+.*)', source):
+        macros[name] = re.findall(r'X\((\w+)', body)
+    source = re.sub(r'#define .*(?:\\\n.*)*', '', source)
+    for body in re.findall(r'\benum\s*\{(.*?)\};', source, re.S):
+        for macro, names in macros.items():
+            body = re.sub(rf'\b{macro}\(\w+\)', ', '.join(names) + ',', body)
+        body, value = re.sub(r'^\s*#.*$', '', body, flags=re.M), -1
+        for name, number in re.findall(r'\b([A-Z]\w*)\b\s*(?:=\s*(\d+))?', body):
+            value = int(number) if number else value + 1
+            values[name] = value
+    return values
+
+
+def table_ids(text, columns):
+    """The rows of every table that starts with an ID, as {ID: cells}."""
+    rows = {}
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in line.strip('|').split('|')]
+        if line.startswith('|') and cells[0].isdigit() and len(cells) == columns:
+            assert int(cells[0]) not in rows, ('repeated ID', cells[0])
+            rows[int(cells[0])] = cells
+    return rows
+
+
+def verify_facts():
+    """The chapters name the IDs and counts that the headers define."""
+    header = (ROOT / 'src/builtin_ids.h').read_text()
+    values = enum_values(header)
+    names = {value: name.removeprefix('ZX_BUILTIN_') for name, value in values.items()
+             if name.startswith('ZX_BUILTIN_') and name != 'ZX_BUILTIN_COUNT'}
+    count = values['ZX_BUILTIN_COUNT']
+    predicate = header.split('zx_wire_builtin_valid', 1)[1].split('{', 1)[1].split('}', 1)[0]
+    retired = {int(n) for n in re.findall(r'id != (\d+)', predicate)}
+    for low, high in re.findall(r'id < (\d+) \|\| id > (\d+)', predicate):
+        retired |= set(range(int(low), int(high) + 1))
+    text = (ROOT / 'docs/builtins.md').read_text()
+    operations = text.split('The methods of `EXOTIC_NEW`', 1)[1].split('\n## ', 1)[0]
+    kinds = text.split('### Numeric arrays', 1)[1].split('\n## ', 1)[0]
+    rows = {}
+    for columns in (3, 4):
+        found = table_ids(text.replace(operations, '').replace(kinds, ''), columns)
+        assert not rows.keys() & found.keys(), rows.keys() & found.keys()
+        rows.update(found)
+    assert rows.keys() == set(range(count)) - retired, rows.keys() ^ (set(range(count)) - retired)
+    for number, name in names.items():
+        assert rows[number][1] == f'`{name}`', (number, rows[number][1], name)
+    listed = set()
+    section = text.split('## Retired numbers', 1)[1].split(':', 1)[1]
+    for low, high in re.findall(r'(\d+)(?: to (\d+))?', section):
+        listed |= set(range(int(low), int(high or low) + 1))
+    assert listed == retired, listed ^ retired
+    claim = re.search(r'There are (\d+) slots \(0 to\s+(\d+)\): (\d+) are in use and '
+                      r'\[(\d+) are retired\]', text)
+    assert claim, 'builtins.md states no counts'
+    assert tuple(map(int, claim.groups())) == (count, count - 1, count - len(retired), len(retired))
+    assert table_ids(operations, 3).keys() == set(range(values['ZX_OPERATION_COUNT']))
+
+    wire = enum_values((ROOT / 'src/wire.h').read_text())
+    spec = (ROOT / 'docs/image.md').read_text()
+    memory = table_ids(spec.split('### Numeric and memory rules', 1)[1].split('\n### ', 1)[0], 4)
+    assert memory.keys() == set(range(wire['ZX_MEMORY_OPERATIONS'])), 'memory operations'
+    for name, value in wire.items():
+        if name.startswith('ZX_MEMORY_') and name != 'ZX_MEMORY_OPERATIONS':
+            assert memory[value][1] == name.removeprefix('ZX_MEMORY_').lower().replace('_', '-')
+    assert f"The {len(memory)} memory operations" in spec
+    tags = {value for name, value in wire.items() if name.startswith('ZX_TYPE_')}
+    documented = {int(n) for n in re.findall(r'^\| (\d+) (?:scalar|[a-z]+) \|', spec, re.M)}
+    assert documented == tags, documented ^ tags
+    assert f'All {len(tags)} tags' in (ROOT / 'docs/audit.md').read_text()
+
+
 def verify_links():
     for path in (ROOT / 'docs').glob('*.md'):
         text = re.sub(r'```.*?```', '', path.read_text(), flags=re.S)
@@ -150,6 +225,7 @@ def main():
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+    verify_facts()
     verify_links()
     contract = json.loads((ROOT / 'docs/reader-contract.json').read_text())
     assert contract['magic'] == 'ZX01' and contract['revisions'] == [1, 2]

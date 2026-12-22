@@ -1,0 +1,395 @@
+# Builtin functions
+
+A builtin is a function every runner has. Code reaches it in two ways:
+`function.reference 1 id` gives it as an ordinary function value, and the
+`BUILTIN` operation in the [compatibility table](image.md#typed-compatibility-intrinsics)
+calls it directly.
+
+The number is the identity. A number keeps its meaning for good, and a number
+that is taken out of use is never given out again. There are 270 slots (0 to
+269): 230 are in use and [40 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 270 up.
+
+**How to read the tables.** Operands are listed in order. `?` marks one that may
+be left out, and `…` any number of the one before it. "Integer" means a Number
+with an integer value. A missing operand counts as undefined. An operand that
+does not fit is an [error](execution.md#errors) unless the row says otherwise.
+A question gives a Boolean, or the Number 1 or 0 in the rows marked ¹.
+
+**Three groups.** The first sections hold operations that belong to no language.
+[ECMAScript compatibility](#ecmascript-compatibility) holds functions that exist
+because JavaScript has them. Frontends for other languages use them only through
+their own modules. [Host functions](#host-functions) need something from outside.
+
+## Text, strings and units
+
+A string is a row of 16-bit units. A **byte string** carries a mark, and each of
+its units is one byte from 0 to 255. These operations never convert an operand
+and never look up a property.
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 0 | `PRINT` | primitive value… | Writes each value as text, separated by one space, then a line feed. Undefined. Convert an array, object or function with `STRING` first |
+| 2 | `STRING` | value? | The value as a string, converting objects as JavaScript's `String` does; the empty string without an operand |
+| 22 | `FROM_CHAR_CODE` | number… | A string with one unit for each number, truncated and taken modulo 65,536. Converts operands as JavaScript does |
+| 65 | `FROM_CODE_POINT` | integer 0–1114111… | A string with the given Unicode code points, one or two units each. Converts operands as JavaScript does |
+| 211 | `BYTES_OF` | array of integers 0–255 | A byte string |
+| 220 | `IS_BYTES` | value | Whether the value is a byte string ¹ |
+| 227 | `LENGTH_OF` | string, array or numeric array | The number of units or items |
+| 228 | `UNIT_AT` | string, index | The unit at the index, or NaN outside the string |
+| 229 | `UNITS` | string, start, count | The run of units, as a string of the same kind |
+| 230 | `JOIN` | string, string | Both strings together: a byte string when both are, else plain text |
+| 231 | `UNIT_STRING` | integer 0–65535 | The string of that one unit |
+| 236 | `UNITS_FIND` | string, string, start, 0 or 1 | The index where the second string occurs in the first, from the start on (0) or from the start back (1); −1 without one |
+
+A start, count or index that is not whole is truncated. A run that reaches
+outside the string or array is cut to the part inside. `STRING` turns a byte
+string into text by decoding it as UTF-8, with U+FFFD for each invalid part.
+
+## Arrays and records
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 57 | `NUMERIC_ARRAY` | kind, operation, value… | [Makes a buffer or numeric array](#numeric-arrays) |
+| 232 | `ITEMS_APPEND` | array, value | Adds the value at the end. The new length |
+| 233 | `ITEMS_SPLICE` | array, start, count, array or undefined | Replaces the run with the items of the second array. An array of the removed items |
+| 234 | `ITEMS_RANGE` | array, start, count | A new array with the run |
+| 235 | `ITEMS_FIND` | array, value, start | The index of the first item that is `SAME_VALUE` with the value; −1 without one |
+| 237 | `OWN_KEYS` | plain record | An array of its visible string keys: array indexes ascending, then the others as they were added |
+| 197 | `MAPPING` | operation, array | The [ordered-map protocol](image.md#typed-compatibility-intrinsics) |
+
+`ITEMS_…` take an array as it is stored and never call a getter, a proxy or a
+parent object. The ones that change it refuse a frozen, sealed or fixed array.
+
+### Numeric arrays
+
+`NUMERIC_ARRAY` serves JavaScript's buffers and typed arrays, and follows
+ECMA-262 for each of them. The kind is one of the numbers in the first table and
+the operation one of those in the second.
+
+| Kind | JavaScript class | Kind | JavaScript class |
+| ---: | --- | ---: | --- |
+| 1 | `ArrayBuffer` | 9 | `Float32Array` |
+| 2 | `Int8Array` | 10 | `Float64Array` |
+| 3 | `Uint8Array` | 11 | `Float16Array` |
+| 4 | `Uint8ClampedArray` | 12 | `DataView` |
+| 5 | `Int16Array` | 13 | `BigInt64Array` |
+| 6 | `Uint16Array` | 14 | `BigUint64Array` |
+| 7 | `Int32Array` | 15 | `SharedArrayBuffer` |
+| 8 | `Uint32Array` | | |
+
+| Operation | Gives |
+| ---: | --- |
+| 0 | `new` with the remaining operands |
+| 1 | `of` |
+| 2 | `from` |
+| 3 | `ArrayBuffer.isView`, with kind 1 only |
+| 4 | `Uint8Array.fromHex`, with kind 3 only |
+| 5 | `Uint8Array.fromBase64`, with kind 3 only |
+
+## Identity, calls and storage
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 206 | `SAME_VALUE` | value, value | Whether both have the same category and value ¹. Numbers compare as IEEE 754 says, so NaN differs from itself and 0 equals −0. Strings compare by units and kind, everything else by identity |
+| 213 | `INVOKE_VALUES` | function, array | Calls the function with the array's items as arguments. Its result |
+| 214 | `VALUE_ID` | value | A Number that stays the same for one reference while it is alive; 0 for a value without identity. It can differ from run to run |
+| 215 | `IS_CLOSURE` | value | Whether the value is a function from this program, not a builtin or host function ¹ |
+| 216 | `CALL_WITH_RECEIVER` | function, receiver, array | Calls the function with a receiver and the array's items. Its result |
+| 217 | `PARAMETER_TYPE` | function, index | The declared category of a parameter; 0 for a function that is not a closure, −1 for an index outside the parameters |
+| 218 | `VALUE_TYPE` | value | The [category](execution.md#values) of the value |
+| 222 | `USERDATA_STATE` | value | The record that a host object keeps for the program; undefined without one |
+| 223 | `IS_ACCESSOR` | value | Whether the value is a getter and setter pair as stored in a record ¹ |
+| 225 | `USERDATA_CLASS` | value | The name of a host object's kind; undefined for anything else |
+| 269 | `RESULT_TYPE` | value | The [declared result](image.md#typed-compatibility-intrinsics) of a closure; −1 for anything else |
+
+## Errors, fibers and tasks
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 64 | `PROTECT` | function | Calls it. `[true, result]` or `[false, error]` |
+| 268 | `HANDLE_CALL` | function, handler | [Calls the handler](execution.md#errors) before the failing functions end |
+| 263 | `FIBER_NEW` | function | A new fiber that has not started |
+| 264 | `FIBER_RESUME` | fiber, value | Runs the fiber until it stops. `[0, value]` after a yield, `[1, result]` after a return, `[2, error]` after an error |
+| 265 | `FIBER_YIELD` | value | Suspends the running fiber. The value given to its next resume |
+| 266 | `FIBER_STATE` | fiber | 0 not started or suspended, 1 running, 2 resuming another fiber, 3 finished |
+| 267 | `FIBER_CURRENT` | | The running fiber; undefined outside every fiber |
+| 196 | `DELAY` | integer 0–2147483647 | A promise that settles with undefined after that many milliseconds |
+| 62 | `PROMISE_INFO` | value | `[status, value]` of a promise; undefined for anything else |
+| 63 | `TASK_PROMISE` | | The promise of the async body that is running; undefined outside one |
+| 194 | `ASYNC_GET` | record | The value that `ASYNC_RUN` set for this key around the current work; undefined without one |
+| 195 | `ASYNC_RUN` | record, value, function, array | Calls the function with the array's items. During the call, and in work it starts, `ASYNC_GET(key)` gives the value |
+
+[Promises and tasks](execution.md#promises-and-tasks) and
+[Fibers](execution.md#fibers) give the order in which these run.
+
+## Reflection and collection
+
+These describe the running program. A line is a source line from 1. An image
+without source positions has no lines or local names to show.
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 238 | `FRAME_AT` | level, fiber? | `[function, line, kind, calls host]` of the active function that many steps out from the caller; undefined past the outermost. Kind 0 is a host function, 1 code without source positions and 2 code with them |
+| 239 | `FUNCTION_INFO` | value | `[source, first line, last line, kind, parameters, captures, name, is initializer]`, with lines −1 for a host function; undefined for anything but a function |
+| 240 | `FUNCTION_LINES` | function | An array with the line of each line marker, in code order; undefined for a host function |
+| 241 | `CAPTURE` | function, index | `[name, value]` of a captured variable; undefined outside the captures |
+| 242 | `SET_CAPTURE` | function, index, value | Stores into a shared captured variable. 1, or 0 when the variable is a copy |
+| 243 | `FRAME_LOCAL` | level, index, fiber? | `[name, value]` of a named local in that active function; undefined outside them |
+| 244 | `SET_FRAME_LOCAL` | level, index, value, fiber? | Stores into it. 1, or 0 when it cannot be changed |
+| 245 | `GC_COLLECT` | | Collects every unreachable value now. Undefined |
+| 246 | `GC_COUNT` | | An estimate of the memory in use, in KiB |
+| 247 | `GC_AUTOMATIC` | 0 or 1 | Turns automatic collection off or on. The previous setting ¹ |
+
+## Objects with exact operands
+
+These work on one object without converting anything. A key is a string or a
+symbol, and a list of arguments is an array without holes. Every "Whether" here
+gives 1 or 0.
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 248 | `PROPERTY_GET` | object, key, receiver | The property's value as the receiver sees it |
+| 249 | `PROPERTY_SET` | object, key, value, receiver | Whether the value was stored |
+| 250 | `PROPERTY_HAS` | object, key | Whether the object or one of its parents has the property |
+| 251 | `PROPERTY_DEFINE` | object, key, descriptor | Whether the property was defined |
+| 252 | `PROPERTY_DELETE` | object, key | Whether the property is gone |
+| 253 | `PROPERTY_KEYS` | object | An array of every own key, in storage order |
+| 254 | `PARENT_SET` | object, object or null | Whether the parent was changed |
+| 255 | `EXTENSIONS_PREVENT` | object | Whether the object accepts no more properties |
+| 256 | `CALL_THIS` | function, receiver, array | Calls the function. Its result |
+| 257 | `CONSTRUCT` | function, array, new target | Constructs an object |
+| 258 | `IS_CONSTRUCTOR` | value | Whether `CONSTRUCT` accepts it |
+| 261 | `RECEIVER_FUNCTION` | function, context, name, length | A function that runs `function(context, [receiver, …arguments])`. It has the given name and length and cannot be constructed |
+| 259 | `EXOTIC_NEW` | methods, state, kind, backing | An object that calls `methods[operation](state, operands…)` for every operation below. Bit 0 of the kind makes it callable and bit 1 constructible |
+| 260 | `EXOTIC_STATE` | value | The state of such an object; undefined for any other value |
+| 262 | `EXOTIC_REVOKE` | object | Ends its operations. Each later one is an error and calls no method |
+
+The methods of `EXOTIC_NEW` are an array in this order:
+
+| Index | Operation | Operands after the state |
+| ---: | --- | --- |
+| 0 | get | key, receiver |
+| 1 | set | key, value, receiver |
+| 2 | has | key |
+| 3 | own property | key; gives a complete descriptor or undefined |
+| 4 | own keys | |
+| 5 | define | key, descriptor |
+| 6 | delete | key |
+| 7 | parent | |
+| 8 | set parent | object or null |
+| 9 | extensible | |
+| 10 | prevent extensions | |
+| 11 | call | receiver, array |
+| 12 | construct | array, new target |
+| 13 | value type | |
+
+## Numbers
+
+The first table takes Numbers only and gives a Number.
+
+| ID | Name | Operands | Result |
+| ---: | --- | --- | --- |
+| 5 | `FLOOR` | x | The nearest whole number that is not greater |
+| 6 | `CEIL` | x | The nearest whole number that is not less |
+| 7 | `TRUNC` | x | x without its fraction |
+| 8 | `ABS` | x | x without its sign |
+| 9 | `SQRT` | x | The square root, correctly rounded |
+| 10 | `MINIMUM` | x… | The smallest; NaN when one is NaN; +Infinity without operands |
+| 11 | `MAXIMUM` | x… | The largest; NaN when one is NaN; −Infinity without operands |
+| 30 | `SIN` | x | Sine, in radians like the others below |
+| 31 | `COS` | x | Cosine |
+| 33 | `TAN` | x | Tangent |
+| 34 | `ASIN` | x | Inverse sine |
+| 35 | `ACOS` | x | Inverse cosine |
+| 36 | `ATAN` | x | Inverse tangent |
+| 37 | `ATAN2` | y, x | The angle of the point (x, y) |
+| 38 | `POW` | x, y | x to the power y, as `pow` in IEEE 754: 1 when x is 1, or when x is −1 and y is infinite |
+| 39 | `EXP` | x | e to the power x |
+| 40 | `LOG` | x | Natural logarithm |
+| 41 | `LOG2` | x | Logarithm to base 2 |
+| 42 | `LOG10` | x | Logarithm to base 10 |
+| 43 | `ROUND` | x | The nearest whole number; a half goes towards +Infinity |
+| 44 | `SIGN` | x | 1, −1, or x itself when it is a zero or NaN |
+| 45 | `CBRT` | x | The cube root |
+| 46 | `HYPOT` | x… | The square root of the sum of the squares; 0 without operands |
+| 66 | `ACOSH` | x | Inverse hyperbolic cosine |
+| 67 | `ASINH` | x | Inverse hyperbolic sine |
+| 68 | `ATANH` | x | Inverse hyperbolic tangent |
+| 69 | `CLZ32` | x | The leading zero bits of x as a 32-bit integer |
+| 70 | `COSH` | x | Hyperbolic cosine |
+| 71 | `EXPM1` | x | e to the power x, minus 1 |
+| 72 | `FROUND` | x | x rounded to binary32 |
+| 73 | `F16ROUND` | x | x rounded to binary16 |
+| 74 | `LOG1P` | x | Natural logarithm of 1 + x |
+| 75 | `SINH` | x | Hyperbolic sine |
+| 76 | `TANH` | x | Hyperbolic tangent |
+| 77 | `IMUL` | x, y | The low 32 bits of the product, as a signed integer |
+
+`FLOOR`, `CEIL`, `TRUNC`, `ABS`, `SQRT`, `MINIMUM`, `MAXIMUM`, `ROUND`, `SIGN`,
+`CLZ32`, `FROUND`, `F16ROUND` and `IMUL` have one correct result, and every
+runner gives it. The others may differ in the last binary digits between
+runners.
+
+| ID | Name | Operands | Result |
+| ---: | --- | --- | --- |
+| 78 | `RANDOM` | | A random Number from 0 up to but not including 1, with 53 random bits |
+| 79 | `IS_FINITE` | value | Whether it is a Number other than NaN and the infinities |
+| 80 | `IS_INTEGER` | value | Whether it is a whole Number |
+| 81 | `IS_NAN` | value | Whether it is the Number NaN |
+| 82 | `IS_SAFE_INTEGER` | value | Whether it is a whole Number from −(2⁵³ − 1) to 2⁵³ − 1 |
+
+## Host functions
+
+[Builtins that need the host](host.md#builtins-that-need-the-host) says what
+happens on a host that lacks one.
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 3 | `TODAY` | | Whole days since 1 January 1970, in UTC |
+| 18 | `NOW` | | Whole milliseconds since then |
+| 25 | `LOCAL_TIME` | seconds since then | `{year, month, day, hour, minute, second, offset}` in the local time zone. The offset is in minutes, positive west of UTC |
+| 26 | `RANDOM_ID` | | 32 random hexadecimal digits |
+| 53 | `HOST_LOCALE` | | The user's locale as a string |
+| 12 | `READ_DATA` | namespace, key, default | The stored value, or the default when there is none. The default is a string or a signed 32-bit integer, and the stored value has the same type |
+| 13 | `WRITE_DATA` | namespace, key, value | Stores a string or a signed 32-bit integer. Undefined |
+| 1 | `SIGNAL` | value | A record `{value}`. Changing its `value` redraws the interface that read it |
+| 4 | `ELEMENT` | tag, properties, children | A record `{tag, props, children}`, one part of an interface |
+| 14 | `STYLESHEET` | string | Adds style rules to the interface, after the ones already there. Undefined |
+| 27 | `VIEWPORT` | | The size of the shown interface |
+| 28 | `BOUNDS` | element name | The place and size of an element on the screen |
+| 29 | `FOCUS` | element name, caret? | Moves the keyboard focus to an element, and its text cursor to the caret. Undefined |
+| 47 | `DROPPED` | | An array of the files the user just dropped on the window |
+| 48 | `MONITOR_BOUNDS` | | The place and size of the screens |
+| 49 | `WINDOW_BOUNDS` | x, y, width, height | Moves and sizes the window. Whether it could. Integers: −32768 to 32767 for x and y, 1 to 65535 for the others |
+| 50 | `REQUEST_CLOSE` | | Asks the window to close, as its close button does. Whether it could |
+| 51 | `CLOSE` | | Closes the window without asking. Whether it could |
+| 52 | `UI_CAPABILITIES` | | `{bounds, viewport, focus}`, three Booleans |
+| 54 | `QUERY_SELECTOR` | selector | The first matching HTML element |
+| 55 | `ELEMENT_BY_ID` | id | The HTML element with that ID |
+| 56 | `DOCUMENT` | | The HTML document |
+| 87 | `DOM_PARSER` | | An HTML parser object |
+| 88 | `PARSE_HTML_UNSAFE` | string | An HTML document from the text, with no cleaning |
+| 89 | `C_STREAM` | stream, byte | Stream 1 (output) and 2 (error) write the byte and return it; byte −1 flushes and gives 0. Stream 0 ignores the operand and reads a byte, or −1 at the end |
+| 90 | `C_CLOCK` | | Processor time used, in microseconds; −1 when unknown |
+| 91 | `C_TERMINATE` | status, mode | Ends the process: mode 0 like C's `exit`, 1 like `_Exit`, 2 like `abort` |
+| 92 | `C_ENVIRONMENT` | name | The environment variable as a string; undefined without one |
+| 93 | `C_SYSTEM` | command or null | Runs the command in the system shell. Its status, or −1 without a shell. With null, nonzero when there is a shell |
+
+## ECMAScript compatibility
+
+Each builtin below behaves as the named function of
+[ECMA-262](https://tc39.es/ecma262/), or of the ECMA-402 or TC39 proposal text
+that defines it, called with the same arguments and no receiver. They convert
+operands and call user code where that text says so.
+[JavaScript operators](image.md#typed-compatibility-intrinsics) are separate
+operations.
+
+| ID | Name | Behaves as |
+| ---: | --- | --- |
+| 32 | `NUMBER` | `Number(…)` |
+| 58 | `PROMISE` | `new Promise(…)` |
+| 59 | `PROMISE_RESOLVE` | `Promise.resolve` |
+| 60 | `PROMISE_REJECT` | `Promise.reject` |
+| 61 | `PROMISE_WITH_RESOLVERS` | `Promise.withResolvers` |
+| 83 | `PARSE_FLOAT` | `parseFloat` |
+| 84 | `PARSE_INT` | `parseInt` |
+| 85 | `ARRAY_FROM` | `Array.from` |
+| 86 | `ARRAY_OF` | `Array.of` |
+| 94 | `DATE` | `new Date(…)` |
+| 95 | `DATE_PARSE` | `Date.parse` |
+| 96 | `DATE_UTC` | `Date.UTC` |
+| 97 | `DATE_STRING` | `Date()` |
+| 98 | `PROMISE_ALL` | `Promise.all` |
+| 99 | `PROMISE_ALL_SETTLED` | `Promise.allSettled` |
+| 100 | `PROMISE_ANY` | `Promise.any` |
+| 101 | `PROMISE_RACE` | `Promise.race` |
+| 102 | `PROMISE_TRY` | `Promise.try` |
+| 103 | `GET_PROTOTYPE_OF` | `Object.getPrototypeOf` |
+| 105 | `MAP` | `new Map(…)` |
+| 106 | `SET` | `new Set(…)` |
+| 107 | `WEAK_MAP` | `new WeakMap(…)` |
+| 108 | `WEAK_SET` | `new WeakSet(…)` |
+| 109 | `WEAK_REF` | `new WeakRef(…)` |
+| 110 | `FINALIZATION_REGISTRY` | `new FinalizationRegistry(…)` |
+| 111 | `MAP_GROUP_BY` | `Map.groupBy` |
+| 112 | `ARRAY` | `Array(…)` |
+| 113 | `ARRAY_FROM_ASYNC` | `Array.fromAsync` |
+| 114 | `BIGINT` | `BigInt(…)` |
+| 115 | `BIGINT_AS_INT_N` | `BigInt.asIntN` |
+| 116 | `BIGINT_AS_UINT_N` | `BigInt.asUintN` |
+| 118 | `ERROR` | `Error(…)` |
+| 119 | `EVAL_ERROR` | `EvalError(…)` |
+| 120 | `RANGE_ERROR` | `RangeError(…)` |
+| 121 | `REFERENCE_ERROR` | `ReferenceError(…)` |
+| 122 | `SYNTAX_ERROR` | `SyntaxError(…)` |
+| 123 | `TYPE_ERROR` | `TypeError(…)` |
+| 124 | `URI_ERROR` | `URIError(…)` |
+| 125 | `AGGREGATE_ERROR` | `AggregateError(…)` |
+| 126 | `SUPPRESSED_ERROR` | `SuppressedError(…)` |
+| 128 | `SYMBOL` | `Symbol(…)` |
+| 129 | `SYMBOL_FOR` | `Symbol.for` |
+| 130 | `SYMBOL_KEY_FOR` | `Symbol.keyFor` |
+| 132 | `OBJECT_SYMBOLS` | `Object.getOwnPropertySymbols` |
+| 134 | `ITERATOR_FROM` | `Iterator.from` |
+| 136 | `OBJECT_VALUES` | `Object.values` |
+| 137 | `OBJECT_NAMES` | `Object.getOwnPropertyNames` |
+| 138 | `OBJECT_ENTRIES` | `Object.entries` |
+| 21 | `OBJECT_KEYS` | `Object.keys` |
+| 142 | `OBJECT_GROUP_BY` | `Object.groupBy` |
+| 143 | `OBJECT_ASSIGN` | `Object.assign` |
+| 144 | `OBJECT` | `Object(…)` |
+| 145 | `OBJECT_DESCRIPTOR` | `Object.getOwnPropertyDescriptor` |
+| 146 | `OBJECT_DESCRIPTORS` | `Object.getOwnPropertyDescriptors` |
+| 147 | `OBJECT_CREATE` | `Object.create` |
+| 148 | `OBJECT_DEFINE` | `Object.defineProperty` |
+| 149 | `OBJECT_DEFINE_MANY` | `Object.defineProperties` |
+| 150 | `OBJECT_FREEZE` | `Object.freeze` |
+| 151 | `OBJECT_SEAL` | `Object.seal` |
+| 152 | `OBJECT_PREVENT` | `Object.preventExtensions` |
+| 153 | `OBJECT_EXTENSIBLE` | `Object.isExtensible` |
+| 154 | `OBJECT_FROZEN` | `Object.isFrozen` |
+| 155 | `OBJECT_SEALED` | `Object.isSealed` |
+| 156 | `OBJECT_SET_PROTOTYPE` | `Object.setPrototypeOf` |
+| 173 | `INTL` | Gives the `Intl` object; takes no operands |
+| 174 | `ATOMICS` | Gives the `Atomics` object; takes no operands |
+| 175 | `REGEXP` | `RegExp(…)` |
+| 176 | `REGEXP_ESCAPE` | `RegExp.escape` |
+| 177 | `BOOLEAN` | `Boolean(…)` |
+| 178 | `GLOBAL_NAN` | `isNaN`, which converts its operand |
+| 179 | `GLOBAL_FINITE` | `isFinite`, which converts its operand |
+| 180 | `ENCODE_URI` | `encodeURI` |
+| 181 | `ENCODE_COMPONENT` | `encodeURIComponent` |
+| 182 | `DECODE_URI` | `decodeURI` |
+| 183 | `DECODE_COMPONENT` | `decodeURIComponent` |
+| 186 | `DISPOSABLE_STACK` | `DisposableStack`, which is an error to call without `CONSTRUCT` |
+| 187 | `ASYNC_DISPOSABLE_STACK` | `AsyncDisposableStack`, likewise |
+| 188 | `STRING_RAW` | `String.raw` |
+| 190 | `TEMPORAL` | Gives the `Temporal` object; takes no operands |
+
+These have no function of their own in JavaScript. A JavaScript frontend emits
+them for a part of the language.
+
+| ID | Name | Operands | Result and effects |
+| ---: | --- | --- | --- |
+| 19 | `TYPE_NAME` | value | The result of `typeof` as a string |
+| 20 | `IS_ARRAY` | value | `Array.isArray` for the language's arrays |
+| 104 | `PROTOTYPE` | name, value… | The prototype object of a builtin class, such as `"Array"`. `"PropertyKey"` converts a value to a property key, `"ClassPrototype"` gives the prototype object that a class extending the given one inherits from, and `"ShadowRealm"` links two realms for the proposal of that name |
+| 117 | `PRIVATE_RECEIVER` | value | Undefined. A TypeError when the object cannot hold private fields |
+| 127 | `IS_ERROR` | value, class? | Whether the value is an error, or one made by that error class |
+| 131 | `WELL_KNOWN_SYMBOL` | name | The symbol, such as `Symbol.iterator` for `"iterator"` |
+| 133 | `JSX_BINDING` | function, value | A property of an interface element that is computed again when a signal changes |
+| 135 | `IS_ITERATOR` | value | Whether the value is one of the runner's own iterators |
+| 169 | `DELETE` | object, key | The `delete` operator |
+| 184 | `BOXED_IS` | value, kind | Whether the value is a String object (kind 2), Number object (32) or Boolean object (177) |
+| 185 | `FUNCTION_WRAP` | closure, receiver?, new target?, mode | A function with JavaScript's `this`, `new.target` and `arguments`. The [mode](image.md#typed-compatibility-intrinsics) selects the arguments object |
+| 189 | `TEMPLATE_OBJECT` | array, array | The strings of a tagged template: cooked and raw |
+| 191 | `CREATE_REALM` | | A separate set of builtin objects |
+| 192 | `DYNAMIC_IMPORT` | importing module, specifier, options | A promise of the namespace of the module that the specifier names for the importing one, which is given by index or name. It is rejected for a module that is not in the image |
+| 193 | `FOR_IN_KEYS` | value | The keys that `for…in` visits, in order |
+
+## Retired numbers
+
+These forty slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 139 to 141, 157 to 168, 170 to 172, 198 to 205,
+207 to 210, 212, 219, 221, 224 and 226.

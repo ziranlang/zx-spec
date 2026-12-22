@@ -29,6 +29,8 @@ check: build/zx01-check build/zx01-ssa-oracle build/zx01-compact build/zx01-meta
 	./build/zx01-compact examples/add-block.bin
 	./build/zx01-metadata
 	$(PYTHON) $(PACKAGE_DIR)tests/conformance.py --root . --reader build/zx01-check --oracle build/zx01-ssa-oracle
+	$(PYTHON) $(PACKAGE_DIR)tests/run.py --check build/zx01-check
+	$(PYTHON) $(PACKAGE_DIR)tests/canonical_fixtures.py --reader build/zx01-check
 
 reader:
 	$(PYTHON) tools/reader.py

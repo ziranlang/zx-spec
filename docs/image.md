@@ -4,10 +4,17 @@ These rules define how to read and run a `.zx` file. Start with the
 [illustrated guide](guide.md), look up an [opcode](reference.md#opcode-index)
 or check [what the reader verifies](audit.md).
 
+This chapter defines the file and its instructions. Four more complete it:
+
+- [How a program runs](execution.md): order, errors, traps, tasks and limits.
+- [Builtin functions](builtins.md): what each of them does.
+- [Host interface](host.md): starting an image, imports and what a host provides.
+- [Canonical images](encoding.md): the one way a writer should write a program.
+
 ## Scope and compatibility
 
-This page is the authoritative prose contract. Generated indexes and examples
-derive from it and the shared C99 headers.
+This page and the four chapters above are the authoritative prose contract.
+Generated indexes and examples derive from them and the shared C99 headers.
 
 ZX has one evolving specification; no format releases have been published.
 Current SDK commands and runtime readers accept only the ZX01 container defined
@@ -156,9 +163,9 @@ Bit 0 is accepted legacy metadata without an additional wire tail or a specified
 neutral execution effect. Neither bit substitutes for the signature convention.
 
 - A binding is `text name, value`. Names at a location describe the visible bindings until the next location in that block. Lines and columns start at one, columns count UTF-16 units. Locations sort by unique `(function, block, instruction)`. Keep binding data when required by reflection or the debug library. Files use reproducible module-relative names.
-- Deduplicate identical text, bytes and signatures. Preserve UTF-16 units exactly. Identity, import and export names are nonempty and contain no NUL. Require unique module identities, export names within a module and import triples. String equality uses exact code units. Do not normalize names at load time.
+- Store equal text, bytes and signatures once, as [canonical images](encoding.md#the-tables) require. Preserve UTF-16 units exactly. Identity, import and export names are nonempty and contain no NUL. Require unique module identities, export names within a module and import triples. String equality uses exact code units. Do not normalize names at load time.
 - A module identity names the module for linking. Dependencies use module indices. A linker that combines images keeps one module per identity. The entry source uses its path relative to the entry folder without the final extension. The stem preserves the spelling and case of the entry filename. Other sources keep their extensions so siblings such as `bars.ts` and `bars.c` remain distinct. Package sources use `package://` with the package name and path, such as `package://ziran/lua/base.c`. An identity never records a host path or the SDK location.
-- Modules are in initialization order. Link dependency components before their importers. Within a cycle use source dependency order in depth-first postorder, starting at root, visiting a module once. Emit only reachable modules. Allocate all slots before initialization. A read of an uninitialized slot traps unless the frontend has explicitly initialized it to a language value. The root may be a library with neither entry. A present entry references a callable export. Launch arguments and UI entry behavior follow the existing host interfaces.
+- Modules are in initialization order. Link dependency components before their importers. Within a cycle use source dependency order in depth-first postorder, starting at root, visiting a module once. Emit only reachable modules. Allocate all slots before initialization. A `dyn` slot starts as undefined and a numeric slot as zero, so a read never finds an empty slot. The root may be a library with neither entry. A present entry references a callable export. [Starting an image](host.md#starting-an-image) defines both entries.
 - Convention `0` is exact positional parameters, convention `1` receives a single `dyn` argument pack and returns `dyn`. Convention `2` takes the same pack for single-result variadic callbacks. Convention `3` takes positional parameters and produces a promise for the async body. The pack holds the actual count and values, including zero arguments. Frontends implement missing parameters, extra arguments, Lua result expansion and default arguments explicitly. Initializers are capture-free, convention 0, `() → void`. They publish exports through slots. Lua chunk results bind the default export. The linker inserts entry adapters when signatures differ. A provider must match interface, operation, ABI version and signature exactly.
 - A module may read another module's declared exported slots. Only the owner writes its slots. Exports with a callable signature hold a `fn` checked against that signature when bound. Typed direct links require matching parameter, result and convention records. Bindings that can be replaced must remain observable.
 
@@ -170,14 +177,15 @@ neutral execution effect. Neither bit substitutes for the signature convention.
 | ---------- | --------------------- | ---------------------------------------------------------------------------------------- |
 | 0          | `void`                | No result, forbidden for values and storage                                              |
 | 1          | `bool`                | Exactly false or true                                                                    |
-| 2, 3, 4, 5 | `i8, i16, i32, i64`   | Bit vectors, signed interpretation selected by operation                                 |
+| 2, 3       | reserved              | Narrow integers exist only in linear memory. A load extends them to `i32`                |
+| 4, 5       | `i32, i64`            | Bit vectors, signed interpretation selected by operation                                 |
 | 6, 7       | `f32, f64`            | IEEE binary32 and binary64                                                               |
 | 8          | `dyn`                 | Dynamic ZX value, including nil or undefined, null and result packs                      |
 | 9, 10      | `text, bytes`         | Immutable UTF-16 units and byte strings respectively                                     |
 | 11         | `fn`                  | Checked function identity and captured cells                                             |
 | 12         | `cell`                | Shared mutable location containing `dyn`                                                 |
 | 13         | reserved              | Formerly `ptr`. A C address is an `i32` byte offset into linear memory                   |
-| 14         | `handle`              | Opaque host reference with checked owner and lifetime                                    |
+| 14         | reserved              | A host object is a `dyn` value                                                           |
 | 15, 16, 17 | `array, object, null` | Checked positional parameter types. Object accepts userdata under the shared runtime ABI |
 
 Each function starts with a `byteLength` word. It counts exactly the bytes
@@ -248,7 +256,7 @@ The table below lists the contents of the operand vector. Lowercase
 its internal count. Require exact length and type for every instruction. `T`
 means the indicated type must agree at all uses in that row. `I` is an integer,
 `F` is a float, `N` is either. Number ranges list opcodes in order. An instruction
-with result `void` defines no value. All unlisted opcode numbers are reserved.
+with result `void` defines no value. All unlisted opcode numbers are reserved. A reader rejects a reserved number.
 
 ### Core operations
 
@@ -259,7 +267,7 @@ with result `void` defines no value. All unlisted opcode numbers are reserved.
 | 3       | reserved                        |                              | Retired byte-string constant                                                                                                                                                                                        |
 | 4, 5    | `undefined, null`               | empty                        | `dyn` for the corresponding sentinel                                                                                                                                                                                |
 | 6, 7    | `box, unbox`                    | `x`                          | `T → dyn` or `dyn → T`, excluding `dyn, void, cell`. Exact tag check, failed unbox throws, no implicit numeric conversion                                                                                           |
-| 8       | `is`                            | `x type`                     | `dyn → bool` using the same tag test as unbox                                                                                                                                                                       |
+| 8       | reserved                        |                              | Never used. `VALUE_TYPE` and `unbox` test a dynamic value |
 | 9       | `convert`                       | `mode x`                     | `N → N`, modes below                                                                                                                                                                                                |
 | 10      | `bits`                          | `x`                          | Equal-width numeric bit reinterpretation                                                                                                                                                                            |
 | 11      | `select`                        | `c x y`                      | `bool, T, T → T`, both operands already evaluated                                                                                                                                                                   |
@@ -267,7 +275,7 @@ with result `void` defines no value. All unlisted opcode numbers are reserved.
 | 15–18   | `sdiv, udiv, srem, urem`        | `x y`                        | `I, I → I`                                                                                                                                                                                                          |
 | 19, 20  | `fdiv, frem`                    | `x y`                        | `F, F → F`                                                                                                                                                                                                          |
 | 21–26   | `and, or, xor, shl, lshr, ashr` | `x y`                        | `I, I → I`                                                                                                                                                                                                          |
-| 27      | `compare`                       | `predicate x y`              | Matching numeric operands → `bool`. Booleans, pointers, functions, cells and handles permit only equality and inequality                                                                                            |
+| 27      | `compare`                       | `predicate x y`              | Matching numeric operands → `bool`. Booleans, functions and cells permit only equality and inequality                                                                                            |
 | 28      | `neg`                           | `x`                          | `N → N`                                                                                                                                                                                                             |
 | 29      | `not`                           | `x`                          | `bool → bool`                                                                                                                                                                                                       |
 | 30      | `global.get`                    | `module slot`                | Declared slot type                                                                                                                                                                                                  |
@@ -276,20 +284,19 @@ with result `void` defines no value. All unlisted opcode numbers are reserved.
 | 35      | `capture`                       | `ordinal`                    | `cell`, ordinal below captureCount                                                                                                                                                                                  |
 | 36      | `closure`                       | `function values…`           | `fn`, exactly the declared number of cells in capture order                                                                                                                                                         |
 | 37      | `call`                          | `function values…`           | Declared result and parameters, capture-free target                                                                                                                                                                 |
-| 38      | `call.indirect`                 | `signature x values…`        | x is `fn`. Check signature at runtime before entry. Remaining operands match parameters                                                                                                                             |
-| 39      | `host.call`                     | `import values…`             | Imported result and parameters, all effects assumed                                                                                                                                                                 |
+| 38, 39  | reserved                        |                              | Never used. The `CALL` compatibility operation calls a function value, and `host.bind` turns an import into one |
 | 40      | `resource`                      | `resourceIndex`              | `bytes` with the associated immutable MIME metadata                                                                                                                                                                 |
 | 41      | `intrinsic`                     | `operation operands…`        | Closed semantic operation table below                                                                                                                                                                               |
 | 42–46   | reserved                        |                              | Retired block-handle pointer operations                                                                                                                                                                             |
 | 47, 48  | `load, store`                   | `kind x` or `kind x y`       | `i32 → T` or `i32, T → void` at byte address x. Kinds are listed under linear memory                                                                                                                                |
 | 49–51   | reserved                        |                              | Retired block-handle pointer operations                                                                                                                                                                             |
 | 52      | `host.bind`                     | `import`                     | `fn` bound to exactly the declared host operation                                                                                                                                                                   |
-| 53      | `argument.pack`                 | `values…`                    | `dyn` pack of dynamic values with explicit count                                                                                                                                                                    |
+| 53      | reserved                        |                              | Never used. A dynamic call makes the pack |
 | 54      | `argument.get`                  | `x ordinal`                  | `dyn` pack → `dyn`, zero-based, absent yields undefined                                                                                                                                                             |
 | 55      | `argument.rest`                 | `x ordinal`                  | `dyn` pack → `dyn` pack from ordinal through end, possibly empty                                                                                                                                                    |
 | 56      | `cell.renew`                    | `c x`                        | Rebind a local cell to fresh storage initialized to `dyn` x. Closures keep their previous storage. Captures cannot be rebound                                                                                       |
 | 57–59   | reserved                        |                              | Retired block-handle pointer operations                                                                                                                                                                             |
-| 60      | `function.check`                | `x signature`                | `fn → fn`, throws on mismatch                                                                                                                                                                                       |
+| 60      | reserved                        |                              | Never used. A dynamic call checks the arguments |
 | 61      | `line`                          | `line`                       | Record a source line for diagnostics                                                                                                                                                                                |
 | 62      | `debug.info`                    | `first last names…`          | First instruction in a body that carries debugger metadata. Source line range and text ids for named captures, excluding the environment                                                                            |
 | 63      | `debug.scope`                   | `line position (name cell)…` | Report the current line and source instruction position to the debug hook. Pairs bind text names to mutable local cells. Line zero denotes call entry                                                               |
@@ -304,27 +311,48 @@ with result `void` defines no value. All unlisted opcode numbers are reserved.
 | 81      | `branch`      | `c edge edge`         | `bool`, true edge first                                                                                                                               |
 | 82      | `return`      | empty or `x`          | Match function result exactly                                                                                                                         |
 | 83      | `throw`       | `x`                   | Raise `dyn`, unwind to nearest active handler                                                                                                         |
-| 84      | `tail`        | `signature x values…` | As indirect call with identical result type, replace current frame                                                                                    |
-| 85      | `unreachable` | empty                 | Trap if executed, never permission for host undefined behavior                                                                                        |
+| 84      | reserved      |                       | Never used |
+| 85      | reserved      |                       | Never used. A path that cannot happen ends in `throw` |
 | 86      | reserved      |                       | Retired dynamic tail call                                                                                                                             |
 | 87      | `scope.exit`  | `edge`                | End lifetimes of block temporaries and jump. Preserve entry values, live dominating values and live cells. The entry block cannot use this terminator |
 
 Terminators have type `void`. Protected evaluation uses the `TRY` intrinsic
-with closures. Propagate exceptions through direct and indirect calls and
+with closures. Propagate exceptions through direct and dynamic calls and
 across host callbacks. A suspended instruction resumes with its value or the
 original error. Neither path repeats any already completed effect.
 
 ### Numeric and memory rules
 
-- Integer add, subtract, multiply, negate and left shift wrap modulo the width. Shift counts use their low `log2(width)` bits. Arithmetic right shift sign-extends. Signed division truncates toward zero, with remainder `x − quotient × y`. Zero divisors trap. Minimum signed value divided by minus one yields that minimum with zero remainder. Frontends emit stronger language checks before these operations where needed.
+- Integer add, subtract, multiply, negate and left shift wrap modulo the width. Shift counts use their low `log2(width)` bits. Arithmetic right shift sign-extends. Signed division truncates toward zero, with remainder `x − quotient × y`. A zero divisor throws. Minimum signed value divided by minus one yields that minimum with zero remainder. Frontends emit stronger language checks before these operations where needed.
 - Float operations round once to their indicated width, nearest with ties to even, retaining subnormals and signed zeros. `frem` uses a truncated quotient as in `fmod`. Preserve IEEE infinities and NaNs. No implicit reassociation, contraction or flush to zero. Arithmetic NaNs use canonical quiet patterns `0x7fc00000` and `0x7ff8000000000000`. Constants, bitcasts, negating the sign bit, loads and stores preserve the remaining bits.
 - Compare predicates `0..1` are equal and unequal. `2..5` are signed less, less-or-equal, greater, greater-or-equal. `6..9` are their unsigned counterparts. `10..13` are the ordered float counterparts. With NaN only unequal is true. Compare references by identity. C addresses compare as unsigned `i32`.
-- Conversion modes `0..8` are truncate integer, sign-extend, zero-extend, signed integer to float, unsigned integer to float, float to signed integer, float to unsigned integer, float widen and float narrow. Require the indicated direction and widths. Float-to-integer truncates toward zero, trapping on non-finite or out-of-range truncated values. A frontend implementing modulo conversions must lower the extra semantics explicitly.
-- Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. Accesses are not checked; a frontend that wants bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation and never moves an address. Zero-length bulk operations touch no memory. The portable C data model uses 32-bit int, size_t and ptrdiff_t, and 64-bit long and long long. C pointers are 32-bit offsets stored in eight-byte slots. Frontend struct layout and language library semantics are outside the wire format; they must not be inferred from a host ABI.
+- Conversion modes `0..8` are truncate integer, sign-extend, zero-extend, signed integer to float, unsigned integer to float, float to signed integer, float to unsigned integer, float widen and float narrow. Require the indicated direction and widths. Float-to-integer truncates toward zero, throwing on a non-finite value or one that is out of range after truncation. A frontend implementing modulo conversions must lower the extra semantics explicitly.
+- Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. An access that touches a byte outside the current size [traps](execution.md#traps), again as in Wasm. An access inside it is not checked further; a frontend that wants object bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation, by whole 65,536-byte pages, and never moves an address. Zero-length bulk operations touch no memory and are valid at any address. The portable C data model uses 32-bit int, size_t and ptrdiff_t, and 64-bit long and long long. C pointers are 32-bit offsets stored in eight-byte slots. Frontend struct layout and language library semantics are outside the wire format; they must not be inferred from a host ABI.
 - Load kinds `0..9` are u8, s8, u16, s16, i32, i64, f32, f64, pointer and dyn. Narrow integers extend to `i32`. A pointer load reads the low four bytes of an eight-byte pointer slot. Store kinds `0..7` are i8, i16, i32, i64, f32, f64, pointer and dyn. A pointer store writes the address and four zero bytes.
 - A `dyn` value stored in memory occupies four bytes holding a marker derived from its address, and the value itself lives in a side table keyed by that address. A later byte write over the marker makes the entry stale. The collector drops stale entries and traces the rest. `copy` moves live entries with their bytes. A `dyn` load of memory without a live entry yields the Number zero.
-- Memory operations `0..14`: alloc (bytes → address, zero on failure), free (address), resize (address bytes → address, C `realloc`), copy (to from bytes, overlap-safe), fill (address byte bytes), compare (left right bytes → −1, 0 or 1 by unsigned bytes), zeroed (count size → address), text (address → `dyn` text of NUL-terminated UTF-8), enter (bytes → frame address on the shadow stack), leave (bytes), length (address → bytes before NUL), data (address, `dyn` byte string: copy its units as bytes) utf8 (`dyn` text → new NUL-terminated allocation), text-bytes (address bytes → `dyn` text decoded from exactly that many UTF-8 bytes), and array (address count → `dyn` array of that many stored values). Operands are `i32` unless noted; free, copy, fill, leave and data return `void`.
-- A module slot is `dyn` or `i32`. Only the owning module reads or writes an `i32` slot, which starts at zero.
+- The 18 memory operations are listed below. An address, a size and a count are unsigned `i32` values. `alloc`, `resize`, `zeroed` and `utf8` return zero when memory cannot grow far enough.
+- A module slot is `dyn`, `i32`, `i64`, `f32` or `f64`. A `dyn` slot starts as undefined and the others at zero. Only the owning module reads or writes a numeric slot; other modules reach it through a function.
+
+| ID | Operation | Operands | Result |
+| ---: | --- | --- | --- |
+| 0 | alloc | size | `i32` address of a new block |
+| 1 | free | address | none. Address zero does nothing |
+| 2 | resize | address, size | `i32` address of the block with its new size, as C's `realloc` |
+| 3 | copy | to, from, bytes | none. The ranges may overlap |
+| 4 | fill | address, byte, bytes | none |
+| 5 | compare | left, right, bytes | `i32` −1, 0 or 1 by the first unsigned byte that differs |
+| 6 | zeroed | count, size | `i32` address of a new block filled with zeros |
+| 7 | text | address | `dyn` text from UTF-8 up to a NUL |
+| 8 | enter | bytes | `i32` address of a new frame on the shadow stack |
+| 9 | leave | bytes | none. Ends that frame |
+| 10 | length | address | `i32` number of bytes before a NUL |
+| 11 | data | address, `dyn` byte string | none. Copies the string's bytes there |
+| 12 | utf8 | `dyn` value | `i32` address of a new block with its text as UTF-8 and a NUL |
+| 13 | text-bytes | address, bytes | `dyn` text from exactly that many bytes of UTF-8 |
+| 14 | array | address, count | `dyn` array of that many stored `dyn` values |
+| 15 | bytes | address, bytes | `dyn` byte string of exactly those bytes |
+| 16 | units | address, count | `dyn` string of that many 16-bit units |
+| 17 | unit-data | address, `dyn` string, capacity | `i32` number of units in the string. Stores at most the capacity of them as 16-bit units |
 
 ### Effects and code motion
 
@@ -335,32 +363,30 @@ instructions that belong to several rows.
 
 | Operations                                                                         | Minimum treatment                                                                                                                                  |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Constants, tag tests, bitcasts, comparisons, pure arithmetic and selection         | No externally observable effect. Keep dependencies on operands                                                                                     |
-| Checked unboxing, conversions, integer division and remainder and signature checks | May throw. Prove safety before speculation                                                                                                         |
-| Globals, cells, captures and memory                                                | Track reads and writes by alias set. Loads and stores may trap. A failed operation leaves the destination unchanged                                |
+| Constants, bitcasts, comparisons, pure arithmetic and selection         | No externally observable effect. Keep dependencies on operands                                                                                     |
+| Checked unboxing, conversions, integer division and remainder | May throw. Prove safety before speculation                                                                                                         |
+| Globals, cells, captures and memory                                                | Track reads and writes by alias set. Loads and stores may trap, and a trap ends the program. A load whose result is not used may be removed                                |
 | Closures, boxing, packs, allocation, resize and deallocation                       | Track identity, lifetime, allocation failure, collection and live roots. Unboxed materialization may be deferred only with a reconstruction recipe |
 | Known calls                                                                        | Compute transitive effects to a fixed point over recursive components. Start conservatively. Never infer purity from a signature                   |
-| Indirect calls, host operations and semantic intrinsics                            | Assume reads, writes, allocation, throw, reentry and suspension until safely narrowed by a verified definition                                     |
-| Terminators                                                                        | Preserve control, exception and return dependencies. A tail call also has the effects of its callee                                                |
+| Dynamic calls, host operations and semantic intrinsics                            | Assume reads, writes, allocation, throw, reentry and suspension until safely narrowed by a verified definition                                     |
+| Terminators                                                                        | Preserve control, exception and return dependencies                                                |
 
 ## Current compatibility operations and extraction debt
 
-The first operand of opcode 41 currently selects a compatibility operation.
-This separate number space records established language behavior that still
-requires extraction into frontend lowering and compatibility modules. The
-following descriptions and the
-[base operation definitions](https://git.waozi.xyz/ziran/ziran/src/commit/ad46fe5524a28bc1b9d9f8ddc1d057576e951293/src/zx/instructions.def)
-and [runtime IDs](https://git.waozi.xyz/ziran/ziran/src/commit/ad46fe5524a28bc1b9d9f8ddc1d057576e951293/src/zx/runtime.h).
-record the implementation baseline, not completed neutral-runtime conformance.
+The first operand of opcode 41 selects a compatibility operation. This separate
+number space records established language behavior that still requires
+extraction into frontend lowering and compatibility modules. The tables below
+define what the operations do today, not completed neutral-runtime conformance.
 Do not relabel these operations or add hidden dispatch in place of extracting
-their policy. The verifier rejects arbitrary symbol
-lookups and calls outside the declared interfaces.
+their policy. The verifier rejects arbitrary symbol lookups and calls outside
+the declared interfaces.
+
+### Typed compatibility intrinsics
 
 Each `v` is a `dyn` SSA input. `v…` denotes zero or more of them. `s` is a text
-index, `name?` a text index or `none`. Results are `dyn` unless an exact result type is permitted below; the two
-setters are `void`. Evaluate inputs in source order before the operation.
-Keep the existing operator selectors and reject unknown IDs, flags and malformed
-lists. This list describes the current semantic operation space.
+index. Results are `dyn` unless an exact result type is permitted below; `SET`
+is `void`. Evaluate inputs in source order before the operation. Reject unknown
+IDs, selectors and malformed lists.
 
 | ID     | Operation                     | Operands after ID                                                          |
 | ------ | ----------------------------- | -------------------------------------------------------------------------- |
@@ -376,11 +402,22 @@ lists. This list describes the current semantic operation space.
 | 72, 73 | `CALL_SPREAD, METHOD_SPREAD`  | `v` or `v s` followed by repeated `v v` groups                             |
 | 74     | `GUARDED`                     | `selector callee arg…` where the callee and each argument are `dyn` values |
 
-The portable builtin table has 227 slots (`0..226`). Readers reject retired
-slots `23`, `24`, `139`, `140` and `141`. The last three formerly selected
-`Object.fromEntries`, `Object.is` and `Object.hasOwn`, respectively. Rebuild
-images that use them with the ECMAScript adapter. The surrounding IDs stay
-fixed at `138` for `Object.entries` and `142` for `Object.groupBy`.
+| Operation | What it does |
+| --- | --- |
+| `CALL` | Calls the function without a receiver. A value that is not a function is an error |
+| `ARRAY` | A new array of the values |
+| `OBJECT` | A new record with the keys in that order. A repeated key keeps its place and takes the later value |
+| `GET`, `SET` | Reads or stores `object[key]` as ECMA-262 defines it in strict mode, including getters, setters and parent objects |
+| `METHOD` | Reads the named property and calls it with the first value as the receiver |
+| `VARARGS` | An array of the arguments from ordinal `mode` on, in a function with convention 1 or 2 |
+| `TRY` | [Calls the body](execution.md#errors) and handles its error |
+| `AWAIT` | [Waits for a promise](execution.md#promises-and-tasks) |
+| `SPREAD_ARRAY` | A new array from pairs of a value and a marker. A false marker adds the value, a true one adds everything that iterating the value gives, and undefined leaves a hole |
+| `SPREAD_OBJECT` | A new record from groups of a marker, a key and a value. With a true marker the second value is an object whose own enumerable properties are copied, and the third is ignored |
+| `CALL_SPREAD`, `METHOD_SPREAD` | As `CALL` and `METHOD`, with the arguments built like `SPREAD_ARRAY` |
+
+[Builtin functions](builtins.md) lists every `builtinID` with its operands and
+result, and the retired numbers that a reader rejects.
 
 Builtin `197` is the private ordered-map protocol, with two
 arguments: an integer operation and a plain payload array. Both the native and
@@ -432,20 +469,14 @@ and power. `6..11` are strict equal, strict unequal, less, less-or-equal,
 greater and greater-or-equal. `12..17` are bitwise and, or, xor, left shift,
 signed right shift and unsigned right shift. `18..20` are membership, loose
 equal and loose unequal. `UNARY` selectors `0..3` are logical not, minus, plus
-and bitwise complement. The historical [base conversion and operator behavior](https://git.waozi.xyz/ziran/ziran/src/commit/ad46fe5524a28bc1b9d9f8ddc1d057576e951293/src/zx/value.c) is implementation provenance for language compatibility, not an independent neutral operation definition. The standalone checker validates these frames without executing language coercions.
+and bitwise complement. Each behaves as the ECMA-262 operator of the same name. The standalone checker validates these frames without executing language coercions.
 
-Service and provider references use declared imports. Use `tail` for typed
-calls. Language semantics such as Lua indexing, metamethods and multiple
+Service and provider references use declared imports. Language semantics such as Lua indexing, metamethods and multiple
 results must become explicit calls into that language's C99 compatibility
 module. Existing compatibility selectors and runtime implementations remain
-extraction debt until that boundary is verified. The current
-host ABI uses `zx.native`, `zx.service` and `zx.value-service` with version `1`
-and a convention 1 signature. Services explicitly listed under `[entries.android]`
-use `zx.android-service` or `zx.android-value-service` with the same ABI. Validate
-these declarations on every host and require registration on Android. Other
-hosts retain the ordinary unregistered service call semantics. Reject duplicate
-bindings even when only their platform scopes differ. A binding carries the interface and operation
-separately. Preserve their distinction when linking a standalone image.
+extraction debt until that boundary is verified. The [host interface](host.md#imports)
+defines the import interfaces, their ABI and how a host binds them. A linker
+keeps the interface and the operation apart.
 The C99 wire capability reader shares declaration validation with the production
 loader and independent scanner: exact provider/ABI and packed signature,
 bounded references and unique nonempty operation names without NUL. This
@@ -490,12 +521,11 @@ filename when a language adapter needs it. Literal output with no observable
 source frames needs no location record. The `line`, `debug.info` and
 `debug.scope` instructions remain separate from this table.
 
-The formal operation space includes operations not currently recognized by the
-standalone consumer. The generated [opcode index](reference.md#opcode-index)
+Every operation that this page defines is recognized, and every reserved number
+is rejected. The generated [opcode index](reference.md#opcode-index)
 marks each numeric ID as supported or rejected using `ZX01_OPERATIONS` in
 [wire.h](../src/wire.h). The same header defines recognized register type
-IDs through `ZX01_TYPES`. In particular i8, i16, handle and reserved type 13 are
-not accepted by this profile. Narrow memory loads extend to i32 instead.
+IDs through `ZX01_TYPES`.
 
 Signatures accept parameter types bool, i32, i64, f32, f64, dyn, text, fn,
 array, object and null. Result types are the same plus void. Convention 0 is
@@ -522,8 +552,8 @@ its ID form text/value pairs. Spread-array groups have two dyn inputs;
 spread-object groups have three; call-spread has a callee then two-input groups;
 method-spread has callee and text name then two-input groups. VARARGS ID 44 has
 one immediate mode and dyn result; this reader imposes no mode range. It does
-not establish language-level meaning. BUILTIN accepts IDs below
-`ZX_BUILTIN_COUNT` except `23`, `24` and `139` through `141`. Full numeric declarations and
+not establish language-level meaning. BUILTIN accepts every ID in
+[Builtin functions](builtins.md) and rejects the retired ones. Full numeric declarations and
 all frame predicates are included in [the exact algorithms](reference.md#exact-reader-algorithms).
 
 ## Verification and errors
@@ -531,7 +561,7 @@ all frame predicates are included in [the exact algorithms](reference.md#exact-r
 1. Validate framing, revision, features, padding and exact end of input. Decode with checked bounds, including nested counts. Distinguish an implementation resource limit from malformed input.
 2. Resolve tables, ownership, initializers, entries, signatures, imports and locations. Reject dangling indices, duplicate identities, illegal globals, missing providers or incompatible ABI before executing user code.
 3. Build predecessor sets, check terminators and reachability, compute dominance, then check all inputs, edges, results, captures and immediate ranges. Derive effects from operations. Treat calls, possible user code, suspension and unknown aliases conservatively. Revalidate proofs after transformation.
-4. Report category (`format`, `version`, `limit`, `link`, `type`, `control`, `capability`, `execution`), byte offset and available module, function, block, instruction and source location. Never execute partial input or publish a partial linked artifact.
+4. Report the first problem found, with a message that names the rule and, where the reader knows them, the byte offset or the function, block and instruction. Messages are for people: their wording is not part of the format. Never execute partial input or publish a partial linked artifact.
 
 One machine-readable operation schema must generate encoder, decoder, verifier,
 inspector and backend dispatch metadata. While ZX01 is evolving, change the shared declarations, writer, readers,

@@ -1,0 +1,235 @@
+# How a ZX program runs
+
+This chapter says what every runner does with a verified image: the order in
+which things happen, what an error does, and when a program ends. The
+[instruction rules](image.md#types-storage-and-control-flow) define each
+operation, [Builtin functions](builtins.md) defines the functions it can call,
+and [Host interface](host.md) defines what the program gets from outside.
+
+`python3 tests/run.py --runner 'COMMAND {}'` runs programs with known results
+through one runner. Each rule marked **R** has at least one such program.
+
+## Order of a run
+
+1. Read and verify the whole image. No guest code runs before this ends.
+2. Resolve every import against the host. A missing one stops the run here.
+3. Create every module's slots. An `i32`, `i64`, `f32` or `f64` slot starts at
+   zero and a `dyn` slot at undefined. **R**
+4. Run each module's initializer once, in table order. **R**
+5. Call the entry, if the image has one. The entry is a slot of the root module.
+   With a program entry, call the function in it with no arguments. With only a
+   view entry, call it the same way when it holds a function; its result, or the
+   value itself, is the root of the interface.
+6. Run pending work until none is left.
+
+A run that reaches the end of step 6 ends normally. An error that nothing
+catches ends the run at once, without starting more pending work, and so does a
+trap. A command-line runner exits with zero after a normal end and with another
+status otherwise. **R**
+
+An image with neither entry is a library. Its host runs steps 1 to 4 and then
+calls the exports it needs.
+
+## Values
+
+A `dyn` value is one of these. The storage category is what the builtin
+[VALUE_TYPE](builtins.md#identity-calls-and-storage) returns.
+
+| Category | Value | From a typed value by `box` |
+| ---: | --- | --- |
+| 0 | undefined | |
+| 1 | Number, an IEEE binary64 | `f64`; `f32` widened exactly; `i32` as its **unsigned** value |
+| 2 | Boolean | `bool` |
+| 3 | string: UTF-16 units, or bytes when marked as a byte string | `text`, `bytes` |
+| 4 | array | |
+| 5 | object: a record with ordered keys | |
+| 6 | function | `fn` |
+| 7 | null | |
+| 9 | host object | |
+| 11 | promise | |
+
+Categories 8 (cell), 10 and 12 to 15 never reach a program as a value. An `i64`
+cannot be boxed. Boxing −1 as an `i32` gives 4294967295; a frontend with signed
+integers converts to `f64` with mode 3 first. **R**
+
+Records keep their keys in one order everywhere: array-index keys ascending,
+then the other string keys as they were first added. **R**
+
+Passing a `dyn` value where a typed parameter is declared checks it. An `i32`
+accepts a Number that is a whole number from 0 to 4294967295. An `f64` accepts
+any Number, an `f32` any Number and rounds it, and the other types accept their
+own category only. Anything else is an error at the call.
+
+## Calls
+
+Operands are evaluated before the instruction that uses them, in the order the
+instructions appear. Edge arguments are assigned together, so an edge can swap
+two parameters. **R**
+
+A call through `CALL` packs its arguments. For a positional target, missing
+arguments are undefined and extra ones are dropped. A packed target sees the
+exact count through `argument.get` and `argument.rest`. **R**
+
+Up to 512 calls can be active at a time in one execution. The next one is an
+error with the text `stack overflow (function call depth exceeded)`. A runner
+whose host has less stack than that reports the same error earlier; it never
+crashes and never lets the overflow pass unnoticed. **R**
+
+## Errors
+
+An error carries one `dyn` value. `throw` raises its operand. An operation that
+fails raises an error of its own: a wrong operand of a builtin, a failed
+`unbox`, integer division by zero, a float outside the range of its integer
+type, too many active calls, or a full shadow stack. Both kinds are caught the
+same way. **R**
+
+The value of an operation's own error is an object with the string properties
+`name` and `message`, or a string. Which of the two is
+[not yet the same in every runner](audit.md#known-differences-between-runners),
+so a program can show it but must not depend on its form. Its text is free too,
+except where this specification quotes one.
+
+An error leaves each active function until something catches it. These do:
+
+| Operation | What it does |
+| --- | --- |
+| `TRY(body, catch, finally)` | Calls `body()`. After an error, calls `catch(error)` when `catch` is a function; otherwise the error continues. Then calls `finally()` when it is a function, on every path. Its result is ignored, but an error from it replaces the outcome before it. **R** |
+| `PROTECT(body)` | Calls `body()` and returns `[true, result]` or `[false, error]`. |
+| `HANDLE_CALL(body, handler)` | Like `PROTECT`, but calls `handler(error)` first, while the failing functions are still active, and returns `[false, handlerResult]`. **R** |
+| A promise | An error in an async body, a promise callback or a promise constructor's function rejects that promise. |
+| `FIBER_RESUME` | An error that leaves a fiber's body finishes the fiber and returns `[2, error]`. **R** |
+
+`TRY` returns `[tag, value, mark]`, where `mark` is the Number 2052674642
+(`0x7a595452`). Tag 0 means that the body returned `value`, and tag 5 that
+`catch` did. A body or `catch` that itself returns such an array has it passed
+on unchanged. Frontends use that to carry a `return` (tag 2), `break` (3) or
+`continue` (4) out of the protected code. **R**
+
+The shadow stack returns to its level at the `TRY` before `catch` runs. Changes
+to slots, cells, objects and memory that happened before the error stay.
+
+## Traps
+
+A trap ends the program. There is one cause: a load, a store or a bulk memory
+operation that touches a byte outside linear memory. Its text is
+`trap: memory access out of range`. **R**
+
+No guest code runs after a trap. It does not call a `catch` or `finally`
+function or a `HANDLE_CALL` handler, reject a promise, or finish a fiber. The
+same program instance refuses every later call from its host. **R** The host
+itself goes on and can start the program again from its image.
+
+A trap happens at the access. Output from before it stays, and none from after
+it appears. A runner may leave out a load whose result is never used, together
+with its trap.
+
+Checking has to be cheap enough to leave on. An interpreter compares the
+address with the current size. Compiled code on a 64-bit host can reserve the
+whole 4 GiB range and let the processor report the fault, which costs nothing
+per access. A runner may offer an **unchecked** mode for a host where neither is
+possible or wanted. It says so, and in that mode an access outside memory has no
+defined result.
+
+Ziran's own runners check in the interpreter on every host, in the browser and
+in compiled code on 64-bit Linux, Android and Windows. Compiled code for 32-bit
+hosts is unchecked.
+
+## Linear memory
+
+The [memory rules](image.md#numeric-and-memory-rules) define the operations.
+These points complete them.
+
+- The size is a multiple of 65,536 bytes. It starts at zero, grows when an
+  allocation needs it, and never shrinks. New bytes are zero.
+- An address from `alloc` or `zeroed` is a multiple of 8 and at least 16. Beyond
+  that its value is not defined, and neither are the bytes that `alloc` returns.
+- `alloc`, `resize`, `zeroed` and `utf8` return 0 when memory cannot grow far
+  enough. That is not an error. A failed `resize` keeps the old block. **R**
+- A count of zero touches nothing, so it is valid at any address. **R**
+- An access inside the memory but outside a live block is not detected. It reads
+  or changes whatever is there.
+- `enter` and `leave` move the shadow stack, which has 1 MiB for the main
+  execution and 64 KiB for each fiber. A frame that does not fit is an error.
+
+## Promises and tasks
+
+A call to a function with convention 3 starts its body at once, in the caller's
+turn, and returns a promise. The body runs until its first `AWAIT`. **R**
+
+`AWAIT` always suspends the body, even for a settled promise or a value that is
+not a promise. The caller continues. **R**
+
+One queue holds the bodies and callbacks that are ready to continue:
+
+- Work joins the end when it becomes ready and leaves from the front, one item
+  at a time. Nothing else runs in the middle of an item. **R**
+- When a promise settles, its waiters join in the order in which they were
+  registered.
+- `DELAY(ms)` returns a promise that settles once the time has passed. Delays
+  settle by deadline, and equal deadlines in the order of registration. The
+  queue is emptied between two delays. **R**
+- Resolving a promise with an object that has a callable `then` calls that
+  function in a separate item.
+
+Pending work is anything in the queue, an unfinished delay, a suspended body or
+an operation the host has not finished. A callback registered on a promise that
+nothing can settle is not pending work and does not keep the program running.
+
+Outside an async body, `AWAIT` gives the value of a settled promise, or a value
+that is not a promise, without suspending anything. A pending promise there is
+an error, and so is any `AWAIT` inside a fiber. A frontend with a top-level
+`await` makes its initializer start an async body instead. **R**
+
+A run whose entry returned a promise ends with that promise's error when it is
+rejected. Another rejection that nothing handles does not end the run; a host
+may report it.
+
+## Fibers
+
+`FIBER_NEW(function)` makes a fiber; nothing runs yet. `FIBER_RESUME(fiber,
+value)` runs it until it yields, returns or throws, and returns `[0, value]`,
+`[1, result]` or `[2, error]`. The first resume passes its value as the
+function's argument; later ones make it the result of the `FIBER_YIELD` that
+suspended the fiber. **R**
+
+A fiber has its own 512 active calls and shadow stack. It shares slots, cells,
+memory and the promise queue. Resuming a fiber that is running, that is resuming
+another or that has finished is an error.
+
+## Collection
+
+A runner frees unreachable values at times it chooses. A program can observe
+that only through weak references, finalization callbacks and the `GC_*`
+builtins, and must not depend on when it happens. Values reachable from slots,
+active functions, cells, live memory entries, pending work and host callbacks
+stay.
+
+## Limits
+
+These are the limits of the reference runners. Another runner may set its own,
+but reports what it cannot do as an error, never as a wrong result.
+
+| Limit | Value |
+| --- | ---: |
+| Active calls in one execution | 512 |
+| Linear memory | 4 GiB − 64 KiB |
+| Largest single allocation | 2 GiB |
+| Shadow stack, main execution | 1 MiB |
+| Shadow stack, each fiber | 64 KiB |
+| Units in one string | 2,147,483,647 |
+| `DELAY` | 2,147,483,647 ms |
+| Image | 4 GiB − 1 byte |
+
+## Numbers as text
+
+`PRINT` and `STRING` write a Number in the shortest decimal form that reads back
+to the same value, laid out as ECMA-262's `Number::toString` with radix 10. Both
+zeros print as `0`, and the special values as `NaN`, `Infinity` and `-Infinity`.
+**R**
+
+## What must match between runners
+
+Two runners agree when the same image, input and host answers give the same
+output, results, errors caught, order of effects and ending. Speed, memory use,
+the text of uncaught error reports, the values of addresses and `VALUE_ID`, and
+the time of collection may differ.

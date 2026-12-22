@@ -3,9 +3,11 @@
 Start with [Open a ZX01 file, one step at a time](docs/guide.md): a real
 128-byte file, original accessible diagrams, annotated layout, arithmetic example
 and glossary. [Compare ZX01 with Dis, Uxn, Wasm, the JVM and Lua](docs/compare.md)
-using the same two numbers. Continue to the [canonical specification](docs/image.md),
-[opcode and exact algorithm reference](docs/reference.md), or
-[completeness audit](docs/audit.md). Website consumers use the self-contained
+using the same two numbers. Continue to the [canonical specification](docs/image.md) and its chapters:
+[how a program runs](docs/execution.md), [builtin functions](docs/builtins.md),
+the [host interface](docs/host.md) and [canonical images](docs/encoding.md).
+Look things up in the [opcode and exact algorithm reference](docs/reference.md)
+or the [completeness audit](docs/audit.md). Website consumers use the self-contained
 [source/build contract](docs/integration.md) and its JSON manifest.
 
 ```sh
@@ -37,7 +39,15 @@ make -j1
 ./build/zx01-check --help
 ./build/zx01-check application.zx
 make -j1 check
+python3 tests/run.py --runner 'ziran-run {}'
+python3 tests/canonical.py application.zx
 ```
+
+`tests/run.py` runs small programs with known results through any runner that
+starts an image from the command line and shows its exit status.
+`tests/canonical.py` lists where an image departs from the
+[canonical form](docs/encoding.md), and `--same` tells whether two images hold
+the same program.
 
 The CLI build requires only Make and a C99 compiler with the standard C library.
 The conformance suite additionally needs Python 3 and its standard library.
@@ -98,7 +108,7 @@ operand types, signatures, direct-call/closure agreement, argument pack uses,
 compatibility intrinsic selectors and operand roles, and exact result proofs.
 It does not execute guest instructions or resolve providers.
 
-Remaining semantic gaps are explicit: general non-memory instruction type
+Remaining gaps of the scanner are explicit: general non-memory instruction type
 agreement, module dependency cycles and host/provider availability are unchecked.
 The production loader remains responsible for these checks. Host availability and
 authorization are separate from portable declaration conformance. Nonempty

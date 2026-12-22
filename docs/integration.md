@@ -17,6 +17,10 @@ ZX01 is the sole magic. Revisions 1 and 2 are layouts within ZX01, not new magic
 | [guide.md](guide.md) | Beginner entry, illustrations, annotated examples and glossary |
 | [compare.md](compare.md) | Worked comparisons with Dis, Uxn, WebAssembly, the JVM and Lua 5.4 |
 | [image.md](image.md) | Authoritative prose facts and hex vectors |
+| [execution.md](execution.md) | Order, values, errors, traps, tasks, fibers and limits |
+| [builtins.md](builtins.md) | Every builtin ID with its operands and result |
+| [host.md](host.md) | Starting an image, imports and what a host provides |
+| [encoding.md](encoding.md) | The canonical form of an image |
 | [reference.md](reference.md) | Generated opcode index and exact checked source algorithms |
 | [audit.md](audit.md) | Verification scope and completeness findings |
 | [library.zx](../examples/library.zx) | Complete 128-byte revision 1 container |
@@ -82,8 +86,11 @@ make -j1 check
 image.md and src headers. It writes a source SHA256 inventory to
 `build/zx-reader.json`. `check-reader` rejects stale generated inputs, broken local
 links and anchors, malformed/inaccessible SVG structure, wrong binary words or
-layout, and disagreement with the built C99 checker. `check` runs the existing
-full conformance corpus and graph oracle. Neither command executes guest code.
+layout, and disagreement with the built C99 checker. Both compare the builtin
+IDs, memory operations and descriptor tags in the text with the headers. `check`
+runs the full conformance corpus, the graph oracle and the canonical-form cases,
+and verifies the images of the shared programs. None of them executes guest code;
+`tests/run.py --runner` does, with the runner you name.
 
 The build inventory identifies inputs; pin the Git commit as the compatibility
 boundary. Headers live directly in `src/`, documents in `docs/`, fixtures and
@@ -100,7 +107,8 @@ layout; SDK source changes are outside this repository.
 
 ## Authoring boundary
 
-Edit facts in image.md or the owning C99 declaration/algorithm, then regenerate.
+Edit facts in image.md, its four companion chapters or the owning C99
+declaration/algorithm, then regenerate.
 The guide explains those facts through examples. New reader predicates require
 corresponding conformance fixtures. A build must fail on stale inputs; it must
 not substitute another implementation, an old artifact or a second fact table.

@@ -19,7 +19,7 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 5 | null | empty | `dyn` for the corresponding sentinel | supported |
 | 6 | box | `x` | `T → dyn` or `dyn → T`, excluding `dyn, void, cell`. Exact tag check, failed unbox throws, no implicit numeric conversion | supported |
 | 7 | unbox | `x` | `T → dyn` or `dyn → T`, excluding `dyn, void, cell`. Exact tag check, failed unbox throws, no implicit numeric conversion | supported |
-| 8 | `is` | `x type` | `dyn → bool` using the same tag test as unbox | rejected |
+| 8 | reserved |  | Never used. `VALUE_TYPE` and `unbox` test a dynamic value | rejected |
 | 9 | convert | `mode x` | `N → N`, modes below | supported |
 | 10 | bits | `x` | Equal-width numeric bit reinterpretation | supported |
 | 11 | select | `c x y` | `bool, T, T → T`, both operands already evaluated | supported |
@@ -38,7 +38,7 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 24 | shl | `x y` | `I, I → I` | supported |
 | 25 | lshr | `x y` | `I, I → I` | supported |
 | 26 | ashr | `x y` | `I, I → I` | supported |
-| 27 | compare | `predicate x y` | Matching numeric operands → `bool`. Booleans, pointers, functions, cells and handles permit only equality and inequality | supported |
+| 27 | compare | `predicate x y` | Matching numeric operands → `bool`. Booleans, functions and cells permit only equality and inequality | supported |
 | 28 | neg | `x` | `N → N` | supported |
 | 29 | not | `x` | `bool → bool` | supported |
 | 30 | global.get | `module slot` | Declared slot type | supported |
@@ -49,8 +49,8 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 35 | capture | `ordinal` | `cell`, ordinal below captureCount | supported |
 | 36 | closure | `function values…` | `fn`, exactly the declared number of cells in capture order | supported |
 | 37 | call | `function values…` | Declared result and parameters, capture-free target | supported |
-| 38 | `call.indirect` | `signature x values…` | x is `fn`. Check signature at runtime before entry. Remaining operands match parameters | rejected |
-| 39 | `host.call` | `import values…` | Imported result and parameters, all effects assumed | rejected |
+| 38 | reserved |  | Never used. The `CALL` compatibility operation calls a function value, and `host.bind` turns an import into one | rejected |
+| 39 | reserved |  | Never used. The `CALL` compatibility operation calls a function value, and `host.bind` turns an import into one | rejected |
 | 40 | resource | `resourceIndex` | `bytes` with the associated immutable MIME metadata | supported |
 | 41 | intrinsic | `operation operands…` | Closed semantic operation table below | supported |
 | 42 | reserved |  | Retired block-handle pointer operations | rejected |
@@ -64,14 +64,14 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 50 | reserved |  | Retired block-handle pointer operations | rejected |
 | 51 | reserved |  | Retired block-handle pointer operations | rejected |
 | 52 | host.bind | `import` | `fn` bound to exactly the declared host operation | supported |
-| 53 | `argument.pack` | `values…` | `dyn` pack of dynamic values with explicit count | rejected |
+| 53 | reserved |  | Never used. A dynamic call makes the pack | rejected |
 | 54 | argument.get | `x ordinal` | `dyn` pack → `dyn`, zero-based, absent yields undefined | supported |
 | 55 | argument.rest | `x ordinal` | `dyn` pack → `dyn` pack from ordinal through end, possibly empty | supported |
 | 56 | cell.renew | `c x` | Rebind a local cell to fresh storage initialized to `dyn` x. Closures keep their previous storage. Captures cannot be rebound | supported |
 | 57 | reserved |  | Retired block-handle pointer operations | rejected |
 | 58 | reserved |  | Retired block-handle pointer operations | rejected |
 | 59 | reserved |  | Retired block-handle pointer operations | rejected |
-| 60 | `function.check` | `x signature` | `fn → fn`, throws on mismatch | rejected |
+| 60 | reserved |  | Never used. A dynamic call checks the arguments | rejected |
 | 61 | line | `line` | Record a source line for diagnostics | supported |
 | 62 | debug.info | `first last names…` | First instruction in a body that carries debugger metadata. Source line range and text ids for named captures, excluding the environment | supported |
 | 63 | debug.scope | `line position (name cell)…` | Report the current line and source instruction position to the debug hook. Pairs bind text names to mutable local cells. Line zero denotes call entry | supported |
@@ -81,8 +81,8 @@ Operand notation is defined in [Types, storage and control flow](image.md#types-
 | 81 | branch | `c edge edge` | `bool`, true edge first | supported |
 | 82 | return | empty or `x` | Match function result exactly | supported |
 | 83 | throw | `x` | Raise `dyn`, unwind to nearest active handler | supported |
-| 84 | `tail` | `signature x values…` | As indirect call with identical result type, replace current frame | rejected |
-| 85 | `unreachable` | empty | Trap if executed, never permission for host undefined behavior | rejected |
+| 84 | reserved |  | Never used | rejected |
+| 85 | reserved |  | Never used. A path that cannot happen ends in `throw` | rejected |
 | 86 | reserved |  | Retired dynamic tail call | rejected |
 | 87 | scope.exit | `edge` | End lifetimes of block temporaries and jump. Preserve entry values, live dominating values and live cells. The entry block cannot use this terminator | supported |
 

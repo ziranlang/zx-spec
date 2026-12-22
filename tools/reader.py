@@ -85,7 +85,7 @@ def outputs():
                   '## Compatibility frame index', '',
                   'These are operation IDs inside opcode 41, not opcode bytes.',
                   'Count includes the operation ID; negative counts mean a minimum.',
-                  '`v` is a dyn SSA value, `s` a text index, `i` an immediate, and `*` repeats the final role',
+                  '`v` is a dyn SSA value, `s` a text index, `f` a function index, `i` an immediate, and `*` repeats the final role',
                   '(OBJECT repeats its `sv` pair). Selector and grouping checks remain required.', '',
                   '| ID | Name | Count | Roles after ID |', '| --- | --- | --- | --- |']
     intrinsic = (ROOT / 'src/intrinsics01.h').read_text()

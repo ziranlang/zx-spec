@@ -24,7 +24,8 @@ def body(revision, operation, operands, result=8, parameters=None):
 def fixtures():
     # Concrete documented records; role positions deliberately independent of
     # the implementation table. No guest operation or callback is executed.
-    samples = ((13, [0, 0, 1], 'ivv'), (14, [0, 0], 'iv'),
+    samples = ((78, [0, 0, 1], 'ivv'), (78, [0, 0, 1, 1, 3], 'ivvfv'),
+               (79, [1, 0], 'iv'), (79, [1, 0, 1, 2], 'ivfv'),
                (17, [0], 'v'), (20, [0, 1], 'vv'), (21, [0, 0], 'sv'),
                (22, [0, 1], 'vv'), (23, [0, 1, 2], 'vvv'), (24, [0], 'i'),
                (25, [0, 0, 1], 'vsv'), (44, [0], 'i'),
@@ -47,7 +48,8 @@ def fixtures():
                 yield case(f'result-{operation}-{wrong}', False, operation, operands, result=wrong)
             for index, role in enumerate(roles):
                 for invalid in ((8, NONE) if role == 'v' else
-                                (1, NONE) if role == 's' else ()):
+                                (1, NONE) if role == 's' else
+                                (0, 2, NONE) if role == 'f' else ()):
                     changed = operands[:]
                     changed[index] = invalid
                     yield case(f'role-{operation}-{index}-{invalid}', False,
@@ -57,15 +59,21 @@ def fixtures():
                     parameters[operands[index]] = 4
                     yield case(f'type-{operation}-{index}', False, operation, operands,
                                result=result, parameters=parameters)
-            if operation in (13, 14, 22, 23, 24, 44, 66, 67, 70, 71, 72, 73, 74):
+            if operation in (22, 23, 24, 44, 66, 67, 70, 71, 72, 73, 74):
                 yield case(f'short-{operation}', False, operation, operands[:-1], result=result)
                 yield case(f'long-{operation}', False, operation, operands + [0], result=result)
-        for operation in (0, 1, 19, 26, 64, 75, NONE):
+        for operation in (0, 1, 13, 14, 19, 26, 64, 75, 80, NONE):
             yield case(f'unknown-{operation}', False, operation, [])
         for selector in (*range(22), NONE):
-            yield case(f'binary-{selector}', selector <= 20, 13, [selector, 0, 1])
+            yield case(f'arith-{selector}', selector <= 17, 78, [selector, 0, 1])
         for selector in (*range(5), NONE):
-            yield case(f'unary-{selector}', selector <= 3, 14, [selector, 0])
+            yield case(f'unary-{selector}', selector <= 3, 79, [selector, 0])
+        # One function and at most four further operands follow the inputs.
+        for extra in range(7):
+            yield case(f'arith-extra-{extra}', extra <= 5, 78, [0, 0, 1, *([1] * extra)])
+            yield case(f'unary-extra-{extra}', extra <= 5, 79, [1, 0, *([1] * extra)])
+        yield case('arith-short', False, 78, [0, 0])
+        yield case('unary-short', False, 79, [1])
         for selector in (*range(38), NONE):
             width = widths.get(selector, 4)
             operands = [selector, *([0] * (width - 2))]
@@ -110,12 +118,12 @@ def fixtures():
                 (1, 0, [block([1, 8], op(81, 0, 0, 1, 0, 2, 0)),
                         block([], op(4, 8), op(80, 0, 3, 0)),
                         block([], op(80, 0, 3, 0)),
-                        block([], op(41, 8, 14, 0, value), op(82))])])
+                        block([], op(41, 8, 79, 0, value), op(82))])])
         for operation, operands, unboxed, valid in (
                 (20, [], 15, True), (21, [], 16, True),
-                (14, [0, 0], 1, True), (14, [2, 0], 7, True),
+                (79, [0, 0], 1, True), (79, [2, 0], 7, True),
                 (20, [], 16, False), (21, [], 15, False),
-                (14, [1, 0], 15, False), (14, [0, 0], 4, False)):
+                (79, [1, 0], 15, False), (79, [0, 0], 4, False)):
             yield f'rev{revision}-result-proof-{operation}-{unboxed}', valid, image(revision,
                 signatures=[([], 0, 0), ([8], 0, 0)], functions=[
                 (0, 0, [block([], op(82))]),

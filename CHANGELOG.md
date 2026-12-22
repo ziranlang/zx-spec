@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ARITH` (78) and `UNARY` (79) replace `BINARY` (13) and `UNARY` (14). They convert nothing: for other operands an image names a function.
 - `LOCALE` (288) reads locale data; `INTL` (173) is retired.
 - `MAP_GROUP_BY` (111) is retired.
 - Add the typed operations `floor`, `ceil`, `trunc` and `sqrt` (66 to 69).

@@ -19,12 +19,12 @@ DISTANCES = range(12, 27)
 JUMP, BRANCH, SCOPE_EXIT, INTRINSIC = 80, 81, 87, 41
 CALL, CLOSURE = 37, 36
 # These have no effect and make no new value of the dynamic kind.
-PURE = {1, 2, 4, 5, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+PURE = {1, 2, 4, 5, 10, 11, 12, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
         66, 67, 68, 69}
 INTERFACES = ('zx.native', 'zx.service', 'zx.value-service')
-ROLES = {13: 'ivv', 14: 'iv', 17: 'v*', 20: 'v*', 21: 'sv', 22: 'vv', 23: 'vvv', 24: 'i',
+ROLES = {17: 'v*', 20: 'v*', 21: 'sv', 22: 'vv', 23: 'vvv', 24: 'i',
          25: 'vsv*', 44: 'i', 66: 'vvv', 67: 'v', 70: 'v*', 71: 'v*', 72: 'v*',
-         73: 'vsv*', 74: 'ivv*'}
+         73: 'vsv*', 74: 'ivv*', 78: 'ivvfv*', 79: 'ivfv*'}
 MEMORY_COUNTS = (1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3)
 
 
@@ -104,6 +104,14 @@ def value_uses(op, args):
             'v' if roles[-1] == '*' and i >= len(roles) - 1 else roles[i]
         return tuple(a for i, a in enumerate(args[1:]) if pick(i) == 'v')
     return args
+
+
+def functions(op, args):
+    """The functions that an instruction names."""
+    if op in (CALL, CLOSURE):
+        return args[:1]
+    at = {78: 4, 79: 3}.get(args[0]) if op == INTRINSIC else None
+    return args[at:at + 1] if at else ()
 
 
 def edges(op, args):
@@ -244,9 +252,10 @@ class Image:
         while pending:
             for _, code in self.functions[pending.pop()].blocks:
                 for op, args, _ in code:
-                    if op in (CALL, CLOSURE) and args[0] not in seen:
-                        seen.add(args[0])
-                        pending.append(args[0])
+                    for called in functions(op, args):
+                        if called not in seen:
+                            seen.add(called)
+                            pending.append(called)
         return seen
 
     def problems(self):

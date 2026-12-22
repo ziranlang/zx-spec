@@ -591,12 +591,14 @@ enum {
      A matcher limit reached, a start inside a surrogate pair of a
      code-point pattern and any other operand are errors. */
   ZX_BUILTIN_PATTERN_MATCH,
+  /* STATE_NAME(value) is the class name given to the value's hidden state
+     by STATE_SET, or undefined when it has none. It runs no program code. */
+  ZX_BUILTIN_STATE_NAME,
   /* METHOD_DEFINE(core, name, length, other, ...) registers methods of plain
      values. METHOD runs the core operation of that number for operands it
      covers and calls other(receiver, arguments, method) for the rest, where
      method runs this same method whatever its name leads to by then. An
-     undefined `other` keeps the one already registered. The number before
-     this one is not given out yet. */
+     undefined `other` keeps the one already registered. */
   ZX_BUILTIN_METHOD_DEFINE = 287,
   /* LOCALE(operation, operands) reads the host's locale data: tags, patterns,
      number, date and list text, plural forms, names, order, text boundaries
@@ -637,7 +639,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
-         (id < 94 || id > 102) && id != 286 && id != 111 &&
+         (id < 94 || id > 102) && id != 111 &&
          id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;
 }

@@ -26,7 +26,7 @@
 - `DATE`, `DATE_PARSE`, `DATE_UTC` and `DATE_STRING` (94–97) are retired. `LOCAL_TIME` (25) can give one part, such as the zone.
 - Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.
 - `Iterator.from` and the question whether a value is one of the runner's iterators are retired from the runner too; `ITERATOR_OPEN` (134) opens any iterable.
-- `METHOD_DEFINE` (287) names the methods of numbers, texts, arrays and numeric arrays and their core operations; the runner knows no such names itself. `NUMERIC_ARRAY` operations 6 to 8 tell the kind and length of a numeric array.
+- `METHOD_DEFINE` (287) names the methods of numbers, texts, arrays, numeric arrays, maps, sets and weak tables and their core operations; the runner knows no such names itself. `NUMERIC_ARRAY` operations 6 to 8 tell the kind and length of a numeric array.
 - `PATTERN_COMPILE` and `PATTERN_MATCH` (284–285) compile and run PCRE2 patterns for every language.
 - `PATTERN_MATCH` can give the texts of the groups, all matches at once as offsets or texts, or only whether there is a match.
 - `BIND` (283) makes a function with a fixed receiver and leading arguments, which can also be constructed.

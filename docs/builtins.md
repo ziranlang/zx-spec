@@ -118,7 +118,8 @@ the operation one of those in the second.
 
 ### Methods of plain values
 
-A number or text has no methods of its own. The image names each one it uses with
+A number, a text, an array or a keyed table has no methods of its own. The image
+names each one it uses with
 `METHOD_DEFINE`, before the first `METHOD` that needs it:
 
 - `core` is the operation below that the method runs.
@@ -246,6 +247,35 @@ without `other` and unless that name is registered already.
 A numeric array whose bytes were taken away is a type error. An argument of
 another type goes to `other`. So does a receiver of 197, 207, 209 or 232 that has
 its own class or `constructor`.
+
+The receiver of the operations from 256 is a keyed table, made by a built-in from
+105 to 110. An image registers each operation once, for all classes that have it.
+Keys are the same when `===` says so or both are NaN, and entries keep the order in
+which their keys were added. The four weak classes hold their keys weakly.
+
+| Core | Classes | Arguments | Result |
+| --- | --- | --- | --- |
+| 256 | `Map`, `WeakMap` | key | Its value, or undefined |
+| 257 | `Map`, `WeakMap` | key, value | The table, after adding or replacing the entry |
+| 258 | `Set`, `WeakSet` | key | The table, after adding the key |
+| 259 | `Map`, `Set`, `WeakMap`, `WeakSet` | key | Whether the table has it |
+| 260 | `Map`, `Set`, `WeakMap`, `WeakSet` | key | Whether the table had it, after removing it |
+| 261 | `Map`, `Set` | | Undefined, after removing all entries |
+| 262 | `Map`, `Set` | | The number of entries. A property to read, not a method |
+| 263 | `Map`, `Set` | function, receiver? | Undefined, after calling the function with the value, the key and the table of each entry, also of those added meanwhile |
+| 264–266 | `Map`, `Set` | | An iterator over the keys, the values or arrays of both. The key of a `Set` is its value, and its 264 is the same function as 265 |
+| 267 | `WeakRef` | | Its object, or undefined once that is gone |
+| 268 | `FinalizationRegistry` | object, held value, token? | Undefined. The registry's function gets the held value after the object is gone |
+| 269 | `FinalizationRegistry` | token | Whether a registration with that token was removed |
+| 270 | | | No method. See below |
+
+A new `Map`, `Set`, `WeakMap` or `WeakSet` adds what its operand's iterator gives: an
+array of a key and a value for a map, and a key for a set. Two cases go to the `other`
+of 270, which has an empty name. It is called with the table, the operand, undefined,
+undefined and whether the table is a map if 257 or 258 was replaced or the table has a
+class of its own. It is called with the table, undefined, the open iterator, its last
+item and true if that item is another object than a plain array. Without 270 both
+cases are type errors.
 
 ### Pattern callouts
 

@@ -176,6 +176,50 @@ end, unless the result says otherwise.
 Any other argument, and any other receiver, goes to `other`. For a text receiver
 of 91 to 96 the runner still applies ECMAScript's pattern rules itself.
 
+The receiver of the operations from 128 is an array. Positions are Numbers and
+count from the end when negative; otherwise the rules above apply. An array can
+have holes, positions without an element. A function gets the element, its
+position and the array, and the argument after it as its receiver. The count of
+elements is read once, before the first call.
+
+| Core | Arguments | Result |
+| --- | --- | --- |
+| 128 | – | None: every call goes to `other` |
+| 129, 130, 131 | any, ignored | An iterator of the positions, the elements or pairs of both |
+| 132 | at = 0 | The element there, undefined outside |
+| 133 | start = 0, end = length | A new array of the part between them |
+| 134 | value, from = 0 | Whether the value occurs. NaN equals NaN, a hole counts as undefined |
+| 135 | value, from = 0 | The first position of the value, or -1. Holes are skipped |
+| 136 | value, from = length - 1 | Its last position no later than `from`, or -1 |
+| 137, 138 | function, receiver? | The first (137) or last (138) element the function accepts, or undefined |
+| 139, 140 | function, receiver? | The position of that element, or -1 |
+| 141, 142 | function, receiver? | Whether the function accepts every (141) or some (142) element. Holes are skipped here and from 143 to 148 |
+| 143 | function, receiver? | A new array of the elements it accepts |
+| 144 | function, receiver? | Undefined, after a call for each element |
+| 145 | function, receiver? | A new array of its results, with the same holes |
+| 146 | function, receiver? | The same, with the elements of a result that is an array in its place |
+| 147, 148 | function, start? | One value, from the first (147) or the last (148) element. The function gets the value so far, the element, the position and the array. An empty array without a start is a type error |
+| 149 | depth = 1 | A new array with the elements of inner arrays in their place, that many levels deep |
+| 150 | any number | A new array of the elements and the arguments, or an argument's elements when it is an array |
+| 151 | at = 0, value | A copy with the value there. A position outside is a range error |
+| 152 | any, ignored | A copy in reverse order |
+| 153 | function? | A copy in order. The function returns a Number below, at or above 0; without one, texts are compared. Undefined comes last |
+| 154 | start = 0, count = rest, any number | A copy with that many elements replaced by the arguments that follow |
+| 155, 156 | any, ignored | The last (155) or first (156) element, which is removed |
+| 157, 158 | any number | The new length, after adding them at the end (157) or the start (158) |
+| 159 | start = 0, count = rest, any number | A new array of that many elements, which are replaced by the arguments that follow |
+| 160 | any, ignored | The array, now in reverse order |
+| 161 | function? | The array, now in the order of 153. Holes come last |
+| 162 | value, start = 0, end = length | The array, with the value at each position between them |
+| 163 | to = 0, start = 0, end = length | The array, with the part between them copied to that position |
+| 164 | separator = `,` | The texts of all elements joined, empty for a hole, undefined or null |
+| 165 | any, ignored | What the array's own `join` returns |
+
+An argument of another type goes to `other`. So does a receiver of 133, 143, 145,
+146, 149, 150 or 159 whose `constructor` or prototype was changed, and an object
+that may not be a plain element for 150. The operations 129 to 131 take any object
+with a length.
+
 ### Pattern callouts
 
 A callout in a pattern fails the path being tried:

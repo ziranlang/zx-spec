@@ -466,6 +466,11 @@ A runner without that engine recognizes the identifier and raises
 `HANDLE_CALL requires the shared C engine; this web runner does not include it`.
 Such a runner supports the operation once it uses the shared C engine.
 
+`RESULT_TYPE(value)` requires exactly one operand. For a closure it returns the
+result type its function declares, as the function record stores it. Every other
+value, including a builtin or host function, returns -1. A compiler can use it
+to choose a direct call when a callee returns one ordinary value.
+
 On a dynamic call, pack arguments once for convention 1. For convention 0,
 apply the public signature adapter and check the resulting argument types.
 The adapter maps a void result to undefined and boxes a typed result exactly

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add RESULT_TYPE (269): the result type a closure's function declares, or -1
+  for any other value. The builtin table now has 270 slots.
+
 - Add HANDLE_CALL (268): run a body function with a handler function that
   receives an exception before the failing frames unwind. The result is
   [true, value] or [false, handlerResult], and both operands must be

@@ -490,6 +490,12 @@ enum {
      the result is [false, newException]; this handler is not called again.
      Both operands must be functions. Values cross unchanged. */
   ZX_BUILTIN_HANDLE_CALL,
+  /* RESULT_TYPE(value) is the result type a closure's function declares: a
+     storage category, 0 for void, 253 for an async function, 254 for one
+     that returns result packs or 255 for one that returns any value. A value
+     that is not a closure, a builtin or host function included, declares none
+     and gives -1. Any other number of operands is an error. */
+  ZX_BUILTIN_RESULT_TYPE,
   ZX_BUILTIN_COUNT
 };
 

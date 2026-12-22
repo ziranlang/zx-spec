@@ -118,6 +118,184 @@ def pair_diagram(table, sizes):
     return BeautifulSoup('<figure class="zx-pair">' + ''.join(lanes) + '</figure>', 'html.parser')
 
 
+# JVM instructions used on the compare page: name, operand bytes and stack
+# effect in values. Each figure is decoded with this table before it is drawn.
+JVM_OPS = {0x02: ('iconst_m1', 0, 1), 0x03: ('iconst_0', 0, 1), 0x04: ('iconst_1', 0, 1),
+           0x05: ('iconst_2', 0, 1), 0x06: ('iconst_3', 0, 1), 0x07: ('iconst_4', 0, 1),
+           0x08: ('iconst_5', 0, 1), 0x10: ('bipush', 1, 1), 0x11: ('sipush', 2, 1),
+           0x12: ('ldc', 1, 1), 0x15: ('iload', 1, 1), 0x1a: ('iload_0', 0, 1),
+           0x1b: ('iload_1', 0, 1), 0x1c: ('iload_2', 0, 1), 0x1d: ('iload_3', 0, 1),
+           0x1e: ('lload_0', 0, 1), 0x3b: ('istore_0', 0, -1), 0x22: ('fload_0', 0, 1), 0x26: ('dload_0', 0, 1),
+           0x59: ('dup', 0, 1), 0x60: ('iadd', 0, -1), 0x61: ('ladd', 0, -1),
+           0x62: ('fadd', 0, -1), 0x63: ('dadd', 0, -1), 0x64: ('isub', 0, -1),
+           0x68: ('imul', 0, -1), 0x84: ('iinc', 2, 0), 0x9e: ('ifle', 2, -1),
+           0xac: ('ireturn', 0, -1), 0xb8: ('invokestatic', 2, None)}
+ZX_TYPES = {'i32': 4, 'i64': 5, 'f32': 6, 'f64': 7}
+
+
+def jvm_decode(code):
+    """Splits bytecode into (name, operand, bytes, stack effect) instructions."""
+    out, at = [], 0
+    while at < len(code):
+        if code[at] == 0xc4:
+            if at + 1 >= len(code) or code[at + 1] != 0x15:
+                raise ValueError('Only wide iload is described')
+            out.append(('iload', int.from_bytes(code[at + 2:at + 4], 'big'), code[at:at + 4], 1))
+            at += 4
+            continue
+        if code[at] not in JVM_OPS:
+            raise ValueError(f'Undescribed JVM opcode {code[at]:02x}')
+        name, size, effect = JVM_OPS[code[at]]
+        raw = code[at + 1:at + 1 + size]
+        if len(raw) != size:
+            raise ValueError(f'Truncated JVM {name}')
+        signed = name in ('bipush', 'sipush', 'ifle')
+        operand = int.from_bytes(raw, 'big', signed=signed) if size else None
+        if name == 'iinc':
+            operand = (raw[0], int.from_bytes(raw[1:], 'big', signed=True))
+        out.append((name, operand, code[at:at + 1 + size], effect))
+        at += 1 + size
+    return out
+
+
+def zx_encode(op, kind, operands):
+    """One ZX01 instruction: header, then every operand at the smallest common width."""
+    width = 0 if max(operands, default=0) < 256 else 1 if max(operands) < 65536 else 2
+    if len(operands) > 2:
+        raise ValueError('Compare examples use at most two operands')
+    header = op | kind << 7 | width << 12 | len(operands) << 14
+    return header.to_bytes(2, 'little') + b''.join(v.to_bytes(1 << width, 'little') for v in operands)
+
+
+def hex_bytes(text):
+    return bytes.fromhex(text.replace('`', ''))
+
+
+def byte_boxes(data, kind=''):
+    cells = ''.join(f'<b>{b:02x}</b>' for b in data)
+    return f'<span class="zx-bytes{" " + kind if kind else ""}" aria-label="{len(data)} bytes: {data.hex(" ")}">{cells}</span>'
+
+
+def jvm_trace(table):
+    """Draws a checked JVM run: the bytes of each instruction and the stack after it."""
+    depth, steps, total = 0, [], 0
+    for row in table.select('tbody tr'):
+        raw, instruction, after = (cell.get_text(strip=True) for cell in row.select('td'))
+        code = hex_bytes(raw)
+        decoded = jvm_decode(code)
+        if len(decoded) != 1 or decoded[0][0] != instruction.split()[0].removeprefix('wide'):
+            if not (instruction.startswith('wide ') and decoded[0][0] == instruction.split()[1]):
+                raise ValueError(f'{raw} is not {instruction}')
+        effect = decoded[0][3]
+        values = [] if after in ('—', '') else after.split()
+        if effect is None:
+            depth = len(values)
+        else:
+            depth += effect
+        if depth != len(values) or depth < 0:
+            raise ValueError(f'Stack after {instruction} should hold {depth} values')
+        total += len(code)
+        stack = ''.join(f'<b>{escape(v)}</b>' for v in values) or '<i>empty</i>'
+        steps.append(f'<li>{byte_boxes(code)}<code>{escape(instruction)}</code>'
+                     f'<span class="zx-stack-row" aria-label="Stack after: {escape(after)}">{stack}</span></li>')
+    caption = f'{total} {"byte" if total == 1 else "bytes"} of bytecode · the stack after each instruction, top on the right'
+    return BeautifulSoup(f'<figure class="zx-trace"><figcaption>{caption}</figcaption><ol>{"".join(steps)}</ol></figure>',
+                         'html.parser')
+
+
+def bit_figure(table, block):
+    """Draws the bits of one JVM opcode byte or of the ZX01 add header, field by field."""
+    rows = [[cell.get_text(strip=True) for cell in row.select('td')] for row in table.select('tbody tr')]
+    headers = [cell.get_text(strip=True) for cell in table.select('thead th')]
+    if headers[0] == 'JVM byte':
+        (raw, bits, holds), = rows
+        value = int(raw, 16)
+        if bits.replace(' ', '') != f'{value:08b}' or JVM_OPS[value][0] != holds.split()[0]:
+            raise ValueError(f'JVM byte {raw} is not {bits} {holds}')
+        fields, width = [(7, 0, holds)], 8
+    else:
+        value, fields = 0, []
+        for span, field, holds in rows:
+            low, high = (int(n) for n in span.replace('–', '-').split('-'))
+            number = int(holds.split()[0])
+            if number >= 1 << (high - low + 1):
+                raise ValueError(f'{field} does not fit bits {span}')
+            value |= number << low
+            fields.append((high, low, f'{field}: {holds}'))
+        if value.to_bytes(2, 'little') != block[4:6]:
+            raise ValueError('Header bits differ from the checked add instruction')
+        fields.reverse()
+        width = 16
+    parts = []
+    for n, (high, low, label) in enumerate(sorted(fields, reverse=True)):
+        bits = ''.join(f'<i>{value >> b & 1}</i>' for b in range(high, low - 1, -1))
+        parts.append(f'<span class="zx-field zx-field-{n}"><span>{bits}</span><small>{escape(label)}</small></span>')
+    shown = value.to_bytes(width // 8, 'little')
+    caption = (f'{escape(headers[0])} {shown.hex(" ")} · {width} bits, highest bit on the left'
+               if width == 8 else f'Header bytes {shown.hex(" ")} read as 0x{value:04x} · highest bit on the left')
+    return BeautifulSoup(f'<figure class="zx-bits" role="img" aria-label="{caption}"><figcaption>{caption}</figcaption>'
+                         f'<div>{"".join(parts)}</div></figure>', 'html.parser')
+
+
+def byte_table(table, headers, block):
+    """Checks each JVM and ZX01 byte cell of a comparison table and draws it as boxes."""
+    for row in table.select('tbody tr'):
+        cells = row.select('td')
+        text = [cell.get_text(strip=True) for cell in cells]
+        if headers == ['Type', 'JVM add', 'ZX01 add']:
+            kind = text[0].split()[0]
+            jvm = jvm_decode(hex_bytes(text[1]))
+            if len(jvm) != 1 or jvm[0][0][0] != {'i32': 'i', 'i64': 'l', 'f32': 'f', 'f64': 'd'}[kind]:
+                raise ValueError(f'{text[1]} is not the {kind} add')
+            if hex_bytes(text[2]) != zx_encode(12, ZX_TYPES[kind], [1, 0]):
+                raise ValueError(f'{text[2]} is not the ZX01 {kind} add')
+        elif headers == ['Constant', 'JVM code', 'JVM constant pool', 'ZX01']:
+            value = int(text[0].replace(',', ''))
+            (name, operand, _, _), = jvm_decode(hex_bytes(text[1]))
+            if name == 'ldc':
+                pool = hex_bytes(text[2])
+                if pool[0] != 3 or int.from_bytes(pool[1:], 'big', signed=True) != value:
+                    raise ValueError(f'Pool entry for {value} is wrong')
+            elif text[2] != '—' or (value != (operand if operand is not None else int(name.split('_')[1].replace('m1', '-1')))):
+                raise ValueError(f'{text[1]} does not push {value}')
+            if hex_bytes(text[3]) != zx_encode(1, 4, [value & 0xffffffff]):
+                raise ValueError(f'{text[3]} is not the ZX01 constant {value}')
+        elif headers == ['Local', 'JVM bytes', 'Instruction']:
+            (name, operand, _, _), = jvm_decode(hex_bytes(text[1]))
+            local = operand if operand is not None else int(name.split('_')[1])
+            if local != int(text[0].replace(',', '')) or not text[2].startswith(('wide iload', name)):
+                raise ValueError(f'{text[1]} does not read local {text[0]}')
+        elif headers == ['Pool entry', 'Bytes', 'Holds']:
+            raw = hex_bytes(text[1])
+            sizes = {1: 3 + int.from_bytes(raw[1:3], 'big') if len(raw) > 2 else 0, 7: 3, 10: 5, 12: 5}
+            if raw[0] not in sizes or len(raw) != sizes[raw[0]]:
+                raise ValueError(f'Malformed pool entry {text[1]}')
+            if raw[0] == 1 and raw[3:].decode() != text[2].split('“')[1].split('”')[0]:
+                raise ValueError(f'Pool text {text[1]} differs from {text[2]}')
+        elif headers == ['Method part', 'Bytes', 'Holds'] and text[0] == 'Total':
+            parts = [hex_bytes(r.select('td')[1].get_text(strip=True)) for r in table.select('tbody tr')[:-1]]
+            named = {r.td.get_text(strip=True): hex_bytes(r.select('td')[1].get_text(strip=True))
+                     for r in table.select('tbody tr')[:-1]}
+            after = list(named)[list(named).index('Attribute length') + 1:]
+            if (int(text[1].split()[0]) != sum(map(len, parts))
+                    or int.from_bytes(named['Attribute length'], 'big') != sum(len(named[k]) for k in after)
+                    or int.from_bytes(named['Code length'], 'big') != len(named['Code'])
+                    or jvm_decode(named['Code'])[-1][0] != 'ireturn'):
+                raise ValueError('Method layout does not add up')
+            continue
+        elif headers == ['ZX01 block part', 'Bytes', 'Holds'] and text[0] == 'Total':
+            parts = b''.join(hex_bytes(r.select('td')[1].get_text(strip=True)) for r in table.select('tbody tr')[:-1])
+            if parts != block or int(text[1].split()[0]) != len(block):
+                raise ValueError('Block parts differ from the checked add block')
+            continue
+        for cell in cells[1:]:
+            words = cell.get_text(strip=True)
+            if cell.code and re.fullmatch(r'(?:[0-9a-f]{2} ?)+', words.replace('`', '')):
+                cell.clear()
+                cell.append(BeautifulSoup(byte_boxes(hex_bytes(words)), 'html.parser'))
+    table['class'] = 'zx-bytes-table'
+
+
 # Reflow the guide figures as linked text in the reader and its PDFs.
 FIGURES = {
     'journey': ("What to check before loading", [
@@ -321,6 +499,16 @@ class Reader:
                     if raw != block[4:8]:
                         raise ValueError('Comparison differs from checked add instruction')
                     table['class'] = 'zx-encoding'
+                elif headers == ['Bytes', 'JVM instruction', 'Stack after']:
+                    table.replace_with(jvm_trace(table))
+                    continue
+                elif headers in (['JVM byte', 'Bits', 'Holds'], ['Header bits', 'Field', 'Holds']):
+                    table.replace_with(bit_figure(table, block))
+                    continue
+                elif headers in (['Type', 'JVM add', 'ZX01 add'], ['Constant', 'JVM code', 'JVM constant pool', 'ZX01'],
+                                 ['Local', 'JVM bytes', 'Instruction'], ['Pool entry', 'Bytes', 'Holds'],
+                                 ['Method part', 'Bytes', 'Holds'], ['ZX01 block part', 'Bytes', 'Holds']):
+                    byte_table(table, headers, block)
                 elif headers == ['Machine', 'Read', 'Do', 'Write']:
                     table.replace_with(pair_diagram(table, sizes))
                     continue

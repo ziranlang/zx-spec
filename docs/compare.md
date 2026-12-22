@@ -138,16 +138,179 @@ The JVM runs methods from class files. A JAR is an archive that can carry many c
 | ZX01 | `v0`, `v1` | `add.i32` | Next ID `v2` |
 | JVM | Two local reads | `iadd` | Stack `[5]` |
 
-### Why only four bytes from arguments to return?
+### Why does the JVM add take one byte?
 
-In a static method with two integer arguments, `1a 1b 60 ac` loads slots 0 and 1, adds, then returns an integer. The first four integer slots have their own one-byte load instructions. Slot 4 needs `15 04`. Slot 256 needs the widened form `c4 15 01 00`. The same logical read costs one, two or four bytes.
+Because the byte says everything. A JVM opcode is one byte, so there are 256 of them, and `60` means exactly one thing: take the top two `int` values off the stack, add them and push the sum. The type is part of the name. The inputs are always the top of the stack. The result always goes back on top. Nothing is left to write down.
 
-For the square, `1a 1b 60 59 68 ac` duplicates 5 with `59` and multiplies with `68`. There are six instructions. ZX01 does the work with three instructions and more bytes. Counting dispatches alone misses the work inside each operation.
+| JVM byte | Bits | Holds |
+| --- | --- | --- |
+| `60` | `0110 0000` | iadd — pops two int values and pushes their sum |
+
+ZX01 writes down what the JVM leaves out. Its first two bytes, read as one number, hold four fields: the operation, the type, how wide each input is and how many inputs follow. Then come the inputs themselves, one byte each here.
+
+| Header bits | Field | Holds |
+| --- | --- | --- |
+| `0–6` | Operation | 12 (add) |
+| `7–11` | Type | 4 (i32) |
+| `12–13` | Input width | 0 (one byte each) |
+| `14–15` | Inputs | 2 |
+
+So the JVM pays one byte and ZX01 four. The three extra bytes buy two things. One add serves every type, and the inputs can be any earlier values, not only the top two.
+
+### One add per type, or one opcode per type?
+
+The JVM spends a separate opcode on each type. ZX01 keeps one add and changes five bits of its header.
+
+| Type | JVM add | ZX01 add |
+| --- | --- | --- |
+| i32 (`int`) | `60` | `0c 82 01 00` |
+| i64 (`long`) | `61` | `8c 82 01 00` |
+| f32 (`float`) | `62` | `0c 83 01 00` |
+| f64 (`double`) | `63` | `8c 83 01 00` |
+
+The same holds for subtraction, multiplication, loads, stores and returns. Many of the JVM’s opcodes are typed copies like these.
+
+### Where do the inputs come from?
+
+The add itself is one byte, but the numbers must be on the stack first. In a static method `int add(int a, int b)`, the arguments wait in local slots 0 and 1. Follow the stack as the method runs:
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `1a` | iload_0 | 2 |
+| `1b` | iload_1 | 2 3 |
+| `60` | iadd | 5 |
+| `ac` | ireturn | — |
+
+Four bytes from arguments to return. ZX01 needs seven: no reads, because the add names its inputs, then four for the add and three for the return.
+
+| ZX01 block part | Bytes | Holds |
+| --- | --- | --- |
+| Counts and parameter types | `02 04 04 02` | two parameters, both i32 |
+| Add | `0c 82 01 00` | `v2 = add.i32 v0 v1` |
+| Return | `52 40 02` | `return v2` |
+| Padding | `00` | ends the block on a four-byte boundary |
+| Total | 12 bytes | |
+
+### What does reading a local cost?
+
+The JVM gives the first four slots their own one-byte loads. After that a load needs a second byte for the slot number, and past slot 255 a `wide` prefix and a two-byte number.
+
+| Local | JVM bytes | Instruction |
+| --- | --- | --- |
+| 0 | `1a` | iload_0 |
+| 3 | `1d` | iload_3 |
+| 4 | `15 04` | iload 4 |
+| 255 | `15 ff` | iload 255 |
+| 256 | `c4 15 01 00` | wide iload 256 |
+| 65535 | `c4 15 ff ff` | wide iload 65535 |
+
+ZX01 has no separate read. Its add counts back from the newest value instead, so what matters is how far back the input is, not where it was stored. See [how small it could be](#how-small-could-it-be).
+
+### What if we use the answer twice?
+
+To square the sum, the JVM copies it with `dup` and multiplies:
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `1a` | iload_0 | 2 |
+| `1b` | iload_1 | 2 3 |
+| `60` | iadd | 5 |
+| `59` | dup | 5 5 |
+| `68` | imul | 25 |
+| `ac` | ireturn | — |
+
+Six instructions in six bytes. ZX01 needs no copy: `0e 82 00 00` multiplies the newest value by itself. That makes three instructions in eleven bytes. The JVM runs twice as many instructions, each doing less.
+
+### What does a constant cost?
+
+Small numbers have their own opcodes. Larger ones carry their value, and the largest live in the constant pool, a table at the start of the class file.
+
+| Constant | JVM code | JVM constant pool | ZX01 |
+| --- | --- | --- | --- |
+| 2 | `05` | — | `01 42 02` |
+| -1 | `02` | — | `01 62 ff ff ff ff` |
+| 100 | `10 64` | — | `01 42 64` |
+| 1000 | `11 03 e8` | — | `01 52 e8 03` |
+| 100000 | `12 01` | `03 00 01 86 a0` | `01 62 a0 86 01 00` |
+
+ZX01 stores the 32-bit pattern of the number at the smallest width that holds it, so -1 takes four bytes of `ff`. The JVM's `iconst_m1` takes one.
+
+### What does a branch cost?
+
+`if (x > 0) return 1; return 0;` jumps over two instructions when x is not positive. The jump distance is counted in bytes from the `ifle`.
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `1a` | iload_0 | x |
+| `9e 00 05` | ifle +5 | — |
+| `04` | iconst_1 | 1 |
+| `ac` | ireturn | — |
+| `03` | iconst_0 | 0 |
+| `ac` | ireturn | — |
+
+Eight bytes of code. Since Java 7 the class file must also say what the stack and locals hold where the jump lands, in a stack map frame next to the code. ZX01 has no byte offsets: a branch names a block, and the reader [checks the edges](#how-does-a-reader-check-branches) itself.
+
+### Two ways to add one
+
+`x = x + 1` can be four instructions, or one special instruction that changes the local without touching the stack:
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `1a` | iload_0 | x |
+| `04` | iconst_1 | x 1 |
+| `60` | iadd | x+1 |
+| `3b` | istore_0 | — |
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `84 00 01` | iinc 0 1 | — |
+
+Opcodes like `iinc`, `iload_0` and `iconst_1` exist because they are common. Each one saves a byte or two where it fits and costs an opcode number forever.
+
+### What does a call cost?
+
+`invokestatic` is three bytes: the opcode and a two-byte index into the constant pool. The index does not point at code. It points at a chain of entries that spell out the class, the name and the types.
+
+| Bytes | JVM instruction | Stack after |
+| --- | --- | --- |
+| `1a` | iload_0 | 2 |
+| `1b` | iload_1 | 2 3 |
+| `b8 00 01` | invokestatic #1 | 5 |
+| `ac` | ireturn | — |
+
+| Pool entry | Bytes | Holds |
+| --- | --- | --- |
+| #1 method | `0a 00 02 00 03` | class #2, name and type #3 |
+| #2 class | `07 00 04` | name #4 |
+| #3 name and type | `0c 00 05 00 06` | name #5, type #6 |
+| #4 text | `01 00 04 43 61 6c 63` | “Calc” |
+| #5 text | `01 00 03 61 64 64` | “add” |
+| #6 text | `01 00 05 28 49 49 29 49` | “(II)I”: two ints in, one int out |
+| #7 text | `01 00 04 43 6f 64 65` | “Code”: names the attribute that holds a method’s bytecode |
+
+The first call to `Calc.add` costs entries #1 to #6, 34 bytes, once. Entry #7 is shared by every method in the class. Every later call in the class costs only its three. The JVM finds the method by its name when the class is linked, which lets classes be compiled and replaced separately.
 
 ### What does the class file add?
 
-A method’s Code attribute gives limits for the stack and locals, the bytecode length, exception handlers and nested attributes. Branches use byte offsets. Stack map frames describe expected types at selected points. Symbolic references in a constant pool support linking. A JAR may compress the whole class entry, including all that repeated structure.
+The four bytes of `add` sit inside a method record and its Code attribute. Here is that whole record, with the pool entries above:
 
+| Method part | Bytes | Holds |
+| --- | --- | --- |
+| Access flags | `00 09` | public static |
+| Name | `00 05` | pool entry #5, “add” |
+| Type | `00 06` | pool entry #6, “(II)I” |
+| Attribute count | `00 01` | one attribute: Code |
+| Attribute name | `00 07` | pool entry #7, “Code” |
+| Attribute length | `00 00 00 10` | 16 bytes follow |
+| Max stack | `00 02` | at most two values on the stack |
+| Max locals | `00 02` | two local slots |
+| Code length | `00 00 00 04` | four bytes of code |
+| Code | `1a 1b 60 ac` | the method itself |
+| Exception table | `00 00` | no handlers |
+| Code attributes | `00 00` | no stack maps, no line numbers |
+| Total | 30 bytes | |
+
+So a one-byte add lives in four bytes of code, inside thirty bytes of method, next to a pool of names. The class file also has a header, the class's own pool entries and its fields. A JAR may then compress each class, which removes much of that repeated structure. To compare whole programs, see [real apps](#real-apps).
 
 [JVM instructions](https://docs.oracle.com/javase/specs/jvms/se24/html/jvms-6.html) · [Class file and verification](https://docs.oracle.com/javase/specs/jvms/se24/html/jvms-4.html) · [JAR specification](https://docs.oracle.com/en/java/javase/24/docs/specs/jar/jar.html)
 

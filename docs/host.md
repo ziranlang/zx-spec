@@ -81,7 +81,7 @@ one answers as shown; it does not refuse the image.
 | Builtins | Host provides | Without it |
 | --- | --- | --- |
 | `PRINT`, `C_STREAM` | Standard output, as UTF-8 | Output is always available |
-| `NOW`, `TODAY`, `DATE`, `DELAY`, `LOCAL_TIME`, `DATE_STRING` | A clock and the local time zone | Always available |
+| `NOW`, `TODAY`, `DELAY`, `LOCAL_TIME` | A clock and the local time zone | Always available |
 | `HOST_LOCALE` | The user's locale | Empty string |
 | `RANDOM`, `RANDOM_ID` | Unpredictable bytes | Error |
 | `READ_DATA`, `WRITE_DATA` | A store for small values, one per application | Error |

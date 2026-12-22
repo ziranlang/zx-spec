@@ -105,11 +105,7 @@ enum {
   ZX_BUILTIN_C_TERMINATE,
   ZX_BUILTIN_C_ENVIRONMENT,
   ZX_BUILTIN_C_SYSTEM,
-  ZX_BUILTIN_DATE,
-  ZX_BUILTIN_DATE_PARSE,
-  ZX_BUILTIN_DATE_UTC,
-  ZX_BUILTIN_DATE_STRING,
-  /* Retired slots 98 through 102 stay unassigned. */
+  /* Retired slots 94 through 102 stay unassigned. */
   ZX_BUILTIN_GET_PROTOTYPE_OF = 103,
   ZX_BUILTIN_PROTOTYPE,
   ZX_BUILTIN_MAP,
@@ -175,8 +171,7 @@ enum {
   /* Retired slots 186 and 187 stay unassigned. */
   ZX_BUILTIN_STRING_RAW = 188,
   ZX_BUILTIN_TEMPLATE_OBJECT,
-  ZX_BUILTIN_TEMPORAL,
-  ZX_BUILTIN_CREATE_REALM,
+  ZX_BUILTIN_CREATE_REALM = 191,
   ZX_BUILTIN_DYNAMIC_IMPORT,
   ZX_BUILTIN_FOR_IN_KEYS,
   ZX_BUILTIN_ASYNC_GET,
@@ -382,8 +377,8 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 141) && (id < 198 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 172) && (id < 58 || id > 61) &&
-         (id < 98 || id > 102) && id != 113 && id != 135 && id != 186 &&
-         id != 187;
+         (id < 94 || id > 102) && id != 113 && id != 135 && id != 186 &&
+         id != 187 && id != 190;
 }
 
 #endif

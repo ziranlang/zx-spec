@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 278 slots (0 to
-277): 225 are in use and [53 are retired](#retired-numbers). A reader rejects a
+277): 220 are in use and [58 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 278 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -256,7 +256,7 @@ happens on a host that lacks one.
 | ---: | --- | --- | --- |
 | 3 | `TODAY` | | Whole days since 1 January 1970, in UTC |
 | 18 | `NOW` | | Whole milliseconds since then |
-| 25 | `LOCAL_TIME` | seconds since then | `{year, month, day, hour, minute, second, offset}` in the local time zone. The offset is in minutes, positive west of UTC |
+| 25 | `LOCAL_TIME` | seconds since then, part? | `{year, month, day, hour, minute, second, offset}` in the local time zone. The offset is in minutes, positive west of UTC. With a part, only the value of that name; `zone` is the time zone's English name |
 | 26 | `RANDOM_ID` | | 32 random hexadecimal digits |
 | 53 | `HOST_LOCALE` | | The user's locale as a string |
 | 12 | `READ_DATA` | namespace, key, default | The stored value, or the default when there is none. The default is a string or a signed 32-bit integer, and the stored value has the same type |
@@ -300,10 +300,6 @@ operations.
 | 84 | `PARSE_INT` | `parseInt` |
 | 85 | `ARRAY_FROM` | `Array.from` |
 | 86 | `ARRAY_OF` | `Array.of` |
-| 94 | `DATE` | `new Date(…)` |
-| 95 | `DATE_PARSE` | `Date.parse` |
-| 96 | `DATE_UTC` | `Date.UTC` |
-| 97 | `DATE_STRING` | `Date()` |
 | 103 | `GET_PROTOTYPE_OF` | `Object.getPrototypeOf` |
 | 105 | `MAP` | `new Map(…)` |
 | 106 | `SET` | `new Set(…)` |
@@ -360,7 +356,6 @@ operations.
 | 182 | `DECODE_URI` | `decodeURI` |
 | 183 | `DECODE_COMPONENT` | `decodeURIComponent` |
 | 188 | `STRING_RAW` | `String.raw` |
-| 190 | `TEMPORAL` | Gives the `Temporal` object; takes no operands |
 
 These have no function of their own in JavaScript. A JavaScript frontend emits
 them for a part of the language.
@@ -385,6 +380,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 53 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 98 to 102, 113, 135, 139 to 141, 157 to
-168, 170 to 172, 186, 187, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+These 58 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 113, 135, 139 to 141, 157 to
+168, 170 to 172, 186, 187, 190, 198 to 205, 207 to 210, 212, 219, 221, 224 and 226.

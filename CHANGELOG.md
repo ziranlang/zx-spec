@@ -33,7 +33,7 @@
 
 ### Tools and tests
 
-- `tests/run.py` runs 49 programs with known results through any command-line runner.
+- `tests/run.py` runs 54 programs with known results through any command-line runner.
 - `tests/canonical.py` checks the canonical form, and `--same` compares the programs in two images.
 - `make reader` fails when a chapter and a header disagree on a builtin, a memory operation or a descriptor tag.
 - Comparisons with a production compiler need its path as an argument.
@@ -41,7 +41,7 @@
 ### The reader
 
 - The web reader has six tabs, a byte-by-byte view of real images, searchable operations and print editions on A4, A5 and booklets.
-- It explores Hello World from six languages and compares ZX01 with Dis, Uxn, WebAssembly, the JVM and Lua 5.4.
+- It shows the source code of Hello World in every language beside the compiled images, and compares ZX01 with Dis, Uxn, WebAssembly, the JVM and Lua 5.4.
 - A beginner guide explains a complete 128-byte library.
 
 ### Repository

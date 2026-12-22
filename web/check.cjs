@@ -361,8 +361,31 @@ const url = pathToFileURL(
           await page.locator("#panel-compare").textContent(),
           /What to simplify first|What should ZX01 borrow|What should we measure next/
         );
-        const languages = { "hello-world": 6, "hello-window": 1 };
-        for (const [key, count] of Object.entries(languages)) {
+        // On a host page, the open site menu covers the reader's sticky tabs.
+        const menu = page.locator(".site-header .menu-button");
+        if ((await menu.count()) && (await menu.isVisible())) {
+          await page.evaluate(() => scrollTo(0, 0));
+          await menu.click();
+          assert(
+            await page.evaluate(() => {
+              const nav = document.querySelector(".header-nav").getBoundingClientRect();
+              const tabs = document.querySelector(".zx-tools").getBoundingClientRect();
+              const y =
+                (Math.max(nav.top, tabs.top) + Math.min(nav.bottom, tabs.bottom)) / 2;
+              return (
+                tabs.top < nav.bottom &&
+                !!document.elementFromPoint(nav.width / 2, y).closest(".header-nav")
+              );
+            }),
+            "The site menu must open above the reader's tabs"
+          );
+          await menu.click();
+        }
+        const languages = {
+          "hello-world": ["ts", "tsx", "js", "lua", "py", "java", "c"],
+          "hello-window": ["tsx", "jsx", "lua", "c"]
+        };
+        for (const [key, entries] of Object.entries(languages)) {
           await chooser.selectOption(`explore/${key}`);
           const view = page.locator(`[id="explore/${key}"]`);
           assert.equal(await page.locator("[data-example]:visible").count(), 1);
@@ -370,7 +393,19 @@ const url = pathToFileURL(
           const routes = await view
             .locator("[data-variant]")
             .evaluateAll((nodes) => nodes.map((node) => node.id));
-          assert.equal(routes.length, count);
+          assert.equal(routes.length, entries.length);
+          // Every language's file shows at once, byte for byte as compiled.
+          const manifest = JSON.parse(
+            fs.readFileSync(`${__dirname}/../examples/${key}/example.json`)
+          );
+          assert.deepEqual(
+            manifest.variants.map((variant) => variant.source.name),
+            entries.map((entry) => `main.${entry}`)
+          );
+          assert.deepEqual(
+            await view.locator(".zx-code:visible pre").allTextContents(),
+            manifest.variants.map((variant) => variant.source.text)
+          );
           for (const route of routes) {
             await page.goto(url + "#" + route);
             const variant = page.locator(`[id="${route}"]`);

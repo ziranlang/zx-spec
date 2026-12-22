@@ -36,6 +36,8 @@ ROUTES = {'walk': 'explore', 'guide': 'guide', 'compare': 'compare', 'image': 'r
           'library-layout': 'appendix/library-layout'}
 LIBRARY = 'explore/library'
 EXAMPLES = SOURCE / 'examples'
+# Two source files fit side by side when no line is longer than this.
+SOURCE_COLUMNS = 52
 
 
 def listing(names):
@@ -390,6 +392,7 @@ class Reader:
             raise ValueError('The public walkthrough omits bytes')
         library_walk = f'''<div id="{LIBRARY}" data-example="library"><div class="zx-file-title"><h2>Inside library.zx</h2>
           <span>{len(library)} bytes · {len(items)} words</span></div>
+          <p>This file has no source code. Its bytes are written by hand, as the smallest valid library.</p>
           {file_map(layout['fields'], len(library))}
           <p class="zx-map-note">Each stripe holds four bytes. Choose a stripe or use the left and right arrows.</p>
           <p class="zx-paper-note">Read from byte zero. Each pair of hex digits is one byte. Four bytes make a word.</p>
@@ -410,16 +413,18 @@ class Reader:
         examples = [(LIBRARY, 'Minimal library', library_walk)]
         for key, manifest in self.explored.items():
             examples.append((f'explore/{key}', manifest['title'], self.example_walk(key, manifest)))
-        options = ''.join(f'<option value="{key}">{escape(title)}</option>' for key, title, _ in examples)
+        # Open the first example that has source code.
+        options = ''.join(f'<option value="{key}"{" selected" if index == 1 else ""}>{escape(title)}</option>'
+                          for index, (key, title, _) in enumerate(examples))
         return ('<div id="explore"><div class="zx-example-picker zx-interactive" hidden>'
                 '<label for="zx-example">Example</label><select id="zx-example">' + options + '</select></div>'
                 + ''.join(body for _, _, body in examples) + '</div>')
 
     def example_walk(self, key, manifest):
-        """One example in every language: how their images compare, then each one."""
+        """One example: its source in every language, how the images compare, then each image."""
         variants = manifest['variants']
         route = f'explore/{key}'
-        rows, links, views = [], [], []
+        rows, links, views, sources = [], [], [], []
         for index, variant in enumerate(variants):
             data = (EXAMPLES / key / variant['file']).read_bytes()
             if len(data) != variant['bytes'] or digest(data) != variant['sha256']:
@@ -444,6 +449,12 @@ class Reader:
                         f'<td>{variant["functions"]}</td><td>{escape(compared)}</td></tr>')
             links.append(f'<a href="#{at}">{escape(variant["language"])}</a>')
             views.append(self.variant_walk(at, key, variant, data, index > 0))
+            source = variant['source']
+            wide = max(map(len, source['text'].splitlines())) > SOURCE_COLUMNS
+            sources.append(f'<figure class="zx-code{" zx-wide" if wide else ""}"><figcaption>'
+                           f'<b>{escape(variant["language"])}</b> '
+                           f'<a href="{escape(source["url"])}">{escape(source["name"])}</a></figcaption>'
+                           f'<pre tabindex="0"><code>{escape(source["text"])}</code></pre></figure>')
         summary = ''
         if len(variants) > 1:
             first = escape(variants[0]['language'])
@@ -457,10 +468,11 @@ class Reader:
         return f'''<div id="{route}" data-example="{key}">
           <div class="zx-file-title"><h2>{escape(manifest['title'])}</h2><span>{count}</span></div>
           <p>{escape(manifest['description'])} <a href="{escape(manifest['source'])}">Sources in ziran/ziran</a></p>
-          {summary}{''.join(views)}</div>'''
+          <h3>Source code</h3><div class="zx-sources">{''.join(sources)}</div>
+          <h3>Compiled {'images' if len(variants) > 1 else 'image'}</h3>{summary}{''.join(views)}</div>'''
 
     def variant_walk(self, route, key, variant, data, secondary):
-        """A language's source, its table map and, for small images, every field."""
+        """A language's image: its table map and, when small, every field."""
         source = variant['source']
         name = escape(variant['file'])
         at = 0
@@ -477,9 +489,7 @@ class Reader:
                        + '</p>')
         head = f'''<section id="{route}" class="zx-variant" data-variant="{escape(variant['key'])}"
           aria-label="{escape(variant['language'])}"><h3>{escape(variant['language'])} · <code>{escape(source['name'])}</code></h3>
-          <pre class="zx-source" tabindex="0"><code>{escape(source['text'])}</code></pre>
-          <p><a href="{escape(source['url'])}">{escape(source['name'])} in ziran/ziran</a> ·
-          <a href="assets/zx-spec/{escape(key)}/{name}">Download {name} · {len(data):,} bytes</a></p>{modules}'''
+          <p><a href="assets/zx-spec/{escape(key)}/{name}">Download {name} · {len(data):,} bytes</a></p>{modules}'''
         if 'fields' not in variant:
             bars = ''.join(f'<span style="--words:{max(1, table["bytes"] // 4)}"><span>{escape(table["table"])}</span>'
                            f'<span class="zx-stripes" aria-hidden="true"><i></i></span>'

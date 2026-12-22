@@ -87,6 +87,9 @@ the operation one of those in the second.
 | 3 | `ArrayBuffer.isView`, with kind 1 only |
 | 4 | `Uint8Array.fromHex`, with kind 3 only |
 | 5 | `Uint8Array.fromBase64`, with kind 3 only |
+| 6 | With kind 1: the kind of a numeric array, 0 for any other value |
+| 7 | With kind 1: the length of a numeric array, -1 while it lies outside its buffer |
+| 8 | With kind 1: whether the length of a numeric array follows its buffer's |
 
 ## Identity, calls and storage
 
@@ -222,6 +225,27 @@ with a length.
 
 An array needs no registration to become text: without a registered `toString` it
 is the text of 165, and without a registered `join` that of 164.
+
+The receiver of the operations from 192 is a numeric array. 192 to 229 are the
+operations 128 to 165 on it, with three differences: a result of its elements is
+a numeric array of the same kind, sorting without a function compares the Numbers,
+and 209 and 215 convert the new values as storing them does. The operations that
+would change its length, 146, 149, 150 and 154 to 159, have no counterpart.
+Registering one of the others also registers its counterpart under the same name,
+without `other` and unless that name is registered already.
+
+| Core | Arguments | Result |
+| --- | --- | --- |
+| 232 | start = 0, end = length | A numeric array over the same bytes, from start to end |
+| 233 | list, position = 0 | Undefined, after copying the elements of an array or a numeric array to that position |
+| 234 | options? | The Base64 text of a `Uint8Array` |
+| 235 | any, ignored | Its text in hexadecimal digits |
+| 236 | text, options? | What was read and written, after decoding Base64 into a `Uint8Array` |
+| 237 | text | The same for hexadecimal digits |
+
+A numeric array whose bytes were taken away is a type error. An argument of
+another type goes to `other`. So does a receiver of 197, 207, 209 or 232 that has
+its own class or `constructor`.
 
 ### Pattern callouts
 

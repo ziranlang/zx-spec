@@ -96,7 +96,7 @@ Every other opcode is rejected. IDs are never inferred from row order.
 
 These are operation IDs inside opcode 41, not opcode bytes.
 Count includes the operation ID; negative counts mean a minimum.
-`v` is a dyn SSA value, `s` a text index, `i` an immediate, and `*` repeats the final role
+`v` is a dyn SSA value, `s` a text index, `f` a function index, `i` an immediate, and `*` repeats the final role
 (OBJECT repeats its `sv` pair). Selector and grouping checks remain required.
 
 | ID | Name | Count | Roles after ID |
@@ -116,8 +116,8 @@ Count includes the operation ID; negative counts mean a minimum.
 | 72 | CALL_SPREAD | -4 | `v*` |
 | 73 | METHOD_SPREAD | -5 | `vsv*` |
 | 74 | GUARDED | -4 | `ivv*` |
-| 78 | ARITH | -4 | `ivv*` |
-| 79 | UNARY | -3 | `iv*` |
+| 78 | ARITH | -4 | `ivvfv*` |
+| 79 | UNARY | -3 | `ivfv*` |
 
 ## Rejection diagnostics
 
@@ -1402,7 +1402,8 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
 #include "builtin_ids.h"
 
 /* Count includes the compatibility operation word. Negative counts give
- * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate. */
+ * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate,
+ * f = function without captures that is no initializer. */
 #define ZX01_COMPATIBILITY(X)                                                          \
   X(CALL, 17, -2, "v*")                                                                \
   X(ARRAY, 20, -1, "v*")                                                               \
@@ -1419,8 +1420,8 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
   X(CALL_SPREAD, 72, -4, "v*")                                                         \
   X(METHOD_SPREAD, 73, -5, "vsv*")                                                     \
   X(GUARDED, 74, -4, "ivv*")                                                           \
-  X(ARITH, 78, -4, "ivv*")                                                             \
-  X(UNARY, 79, -3, "iv*")
+  X(ARITH, 78, -4, "ivvfv*")                                                             \
+  X(UNARY, 79, -3, "ivfv*")
 
 #define ZX01_COMPAT_ID(name, id, count, roles) ZX01_COMPAT_##name = id,
 
@@ -2482,7 +2483,7 @@ typedef struct {
 
 typedef struct {
   uint32_t target, count, result;
-  int closure;
+  int closure, operand; /* An operand only names the function. */
   uint32_t first_use;
   uint32_t *types;
 } LinkCheck;
@@ -2646,6 +2647,10 @@ static void references(SsaScan *s, uint32_t op, const uint32_t *a, uint32_t n,
         typed_use(s, a[i], ZX01_DYN);
       } else if (role == 's') {
         require(a[i] < texts);
+      } else if (role == 'f') {
+        require(a[i] < functions);
+        links = reserve(links, link_count, &link_capacity, sizeof *links);
+        links[link_count++] = (LinkCheck){.target = a[i], .operand = 1};
       }
     }
     return;
@@ -3013,7 +3018,9 @@ static void scan(void) {
     FunctionView target = function_views[link->target];
     ZxWireSignature signature = signature_views[target.signature];
     require(!target.initializer);
-    if (link->closure) {
+    if (link->operand) {
+      require(!target.captures && !target.initializer);
+    } else if (link->closure) {
       require(target.captures == link->count);
     } else {
       require(!target.captures && !signature.convention &&

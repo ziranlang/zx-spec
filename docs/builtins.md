@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 283 slots (0 to
-282): 223 are in use and [60 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 283 up.
+that is taken out of use is never given out again. There are 284 slots (0 to
+283): 224 are in use and [60 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 284 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -106,6 +106,7 @@ the operation one of those in the second.
 | 280 | `BOXED_VALUE` | object | The plain value the object wraps, read from the object itself; an error for one that wraps none |
 | 281 | `KEY_DESCRIPTION` | unique key | The description the key was made with; undefined for one made without |
 | 282 | `DIGITS` | big integer, radix 2–36 | The integer written in that radix, with lowercase letters and a leading `-` when negative |
+| 283 | `BIND` | function, receiver, array | A function that calls the function with that receiver and the array's items before its own arguments. Constructing it constructs the function with them, and an instance test asks the function. It has no own name or length |
 
 ## Errors, fibers and tasks
 

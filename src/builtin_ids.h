@@ -358,6 +358,12 @@ enum {
   ZX_BUILTIN_BOXED_VALUE,
   ZX_BUILTIN_KEY_DESCRIPTION,
   ZX_BUILTIN_DIGITS,
+  /* BIND(function, receiver, array) is a function that calls the function
+     with that receiver and the array's items before its own arguments.
+     Constructing it constructs the function with the same arguments and
+     ignores the receiver; an instance test asks the function. It has no own
+     name or length. Any other operand is an error. */
+  ZX_BUILTIN_BIND,
   ZX_BUILTIN_COUNT
 };
 

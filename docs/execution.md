@@ -69,10 +69,10 @@ A call through `CALL` packs its arguments. For a positional target, missing
 arguments are undefined and extra ones are dropped. A packed target sees the
 exact count through `argument.get` and `argument.rest`. **R**
 
-Up to 512 calls can be active at a time in one execution. The next one is an
-error with the text `stack overflow (function call depth exceeded)`. A runner
-whose host has less stack than that reports the same error earlier; it never
-crashes and never lets the overflow pass unnoticed. **R**
+Up to 512 calls can be active at a time in one execution. The next one throws a
+`RangeError` with the message `stack overflow (function call depth exceeded)`.
+A runner whose host has less stack than that reports the same error earlier; it
+never crashes and never lets the overflow pass unnoticed. **R**
 
 ## Errors
 

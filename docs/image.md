@@ -565,8 +565,10 @@ Preserve protected-call, stack-inspection and debug behavior during adaptation.
 before invocation. It calls `body()` and returns `[true, result]`. On an
 exception, it calls `handler(exception)` exactly once before the failing
 frames unwind and returns `[false, handlerResult]`. If that handler throws,
-the result is `[false, newException]`. Values, including promises and arrays,
-cross this boundary unchanged; the operation does not unpack or await them.
+the result is `[false, newException]`. A handler that starts close to the limit
+of active calls can still make 32 calls, so it can handle a stack overflow.
+Values, including promises and arrays, cross this boundary unchanged; the
+operation does not unpack or await them.
 Invalid operands raise `HandledCallArgumentError`.
 
 The shared C engine implements this operation on every host using it.

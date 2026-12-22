@@ -19,11 +19,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_programs import fixtures  # noqa: E402
 
 
-def run(command, image):
+def run(command, image, seconds=60):
+    """The finished process, or None when it ran out of time."""
     words = [str(image) if word == '{}' else word for word in command]
     if '{}' not in command:
         words.append(str(image))
-    return subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    try:
+        return subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return None
 
 
 def main():
@@ -34,6 +38,8 @@ def main():
     parser.add_argument('--skip', action='append', default=[], metavar='NAME=REASON',
                         help='a program this runner does not support; reported, never hidden')
     parser.add_argument('--only', action='append', default=[], metavar='NAME')
+    parser.add_argument('--timeout', type=float, default=60, metavar='SECONDS',
+                        help='time limit for one program')
     parser.add_argument('--jobs', type=int, default=min(8, os.cpu_count() or 1))
     args = parser.parse_args()
     programs = fixtures()
@@ -61,18 +67,22 @@ def main():
             name, image, _, _ = item
             path = Path(temporary) / (name + '.zx')
             path.write_bytes(image)
-            return run(command, path)
+            return run(command, path, args.timeout)
         if args.check:
             for item in programs:
                 image = Path(temporary) / 'check.zx'
                 image.write_bytes(item[1])
                 checked = run([args.check], image)
-                assert not checked.returncode, (item[0], checked.stderr.decode())
+                assert checked and not checked.returncode, (item[0], checked and checked.stderr.decode())
             print(f'{len(programs)} programs are valid images')
         if not args.runner:
             return 0
         with ThreadPoolExecutor(args.jobs) as pool:
             for (name, _, output, ends), result in zip(chosen, pool.map(one, chosen)):
+                if result is None:
+                    failures += 1
+                    print(f'FAIL {name}: no result within {args.timeout:g} seconds')
+                    continue
                 shown = result.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
                 # A signal or a shell's report of one is a crash, not an ending.
                 ended = (result.returncode == 0 if ends == 'normally'

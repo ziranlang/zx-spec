@@ -4,6 +4,7 @@
 
 ### The specification
 
+- A call beyond the depth limit throws a `RangeError`.
 - `BOXED_IS` also answers for big integers and symbols; any other kind is an error.
 - New chapters define how a program runs, every builtin function, the host interface and the canonical form of an image.
 - An access outside linear memory traps: the program ends and no handler runs. Allocation returns zero when memory cannot grow.
@@ -16,6 +17,7 @@
 ### Builtins and types
 
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.
+- Builtins 0–28 have names in `builtin_ids.h`. Their numbers did not change.
 - `RESULT_TYPE` (269) gives the result type that a closure declares.
 - `HANDLE_CALL` (268) runs a handler before the failing functions end.
 - `FIBER_*` (263–267) run a function on its own stack and pass one value at each switch.

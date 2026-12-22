@@ -73,10 +73,11 @@ enum {
 #define ZX_TYPE_NON_PRIMITIVE 18
 #define ZX_TYPE_SYMBOL 19
 
-/* The kinds of NOTE. Only the first is written so far; the others are reserved:
-   the text names a tuple position, the position is optional, it collects the
-   rest, and the type is the receiver's own. A program that records an imported
-   type again may drop the kinds it does not know. */
+/* The kinds of NOTE: a readonly array or tuple, the name of a tuple position, a
+   position that may be left out, one that collects the rest into the list it
+   notes, and a type that is the receiver's own. Names and receivers are reserved:
+   readers accept them, but nothing writes them yet. A program that records an
+   imported type again may drop the kinds it does not know. */
 #define ZX_TYPE_NOTE_READONLY 0
 #define ZX_TYPE_NOTE_LABEL 1
 #define ZX_TYPE_NOTE_OPTIONAL 2

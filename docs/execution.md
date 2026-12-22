@@ -166,7 +166,8 @@ One queue holds the bodies and callbacks that are ready to continue:
   registered.
 - `DELAY(ms)` returns a promise that settles once the time has passed. Delays
   settle by deadline, and equal deadlines in the order of registration. The
-  queue is emptied between two delays. **R**
+  queue is emptied between two delays. A program that settles the promise itself
+  ends the delay; it is no longer pending work. **R**
 
 Pending work is anything in the queue, an unfinished delay, a suspended body or
 an operation the host has not finished. A callback registered on a promise that
@@ -200,8 +201,11 @@ awaitable fails without the function. **R**
 An awaitable has no parent object of its own unless a program sets one. Its
 members are looked up on the object that the running module gave to
 `AWAITABLE_PARENT`. If that module gave none, the module that called it decides,
-and so on outward. Null means that there are no members and ends the search. So
-each language sees every awaitable with its own members. **R**
+and so on outward. If none of them gave one, the object that applied in the same
+way where the awaitable was made is used; for the awaitable of an async function
+that search starts with the function's own module. Null means that there are no
+members and ends the search. So each language sees every awaitable with its own
+members. **R**
 
 ## Fibers
 

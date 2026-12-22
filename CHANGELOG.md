@@ -19,6 +19,7 @@
 - Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.
 - Builtins 0–28 have names in `builtin_ids.h`. Their numbers did not change.
+- `STATE_SET` and `STATE_GET` (276–277) keep a module's own state in an object, out of reach of property operations.
 - `RESULT_TYPE` (269) gives the result type that a closure declares.
 - `HANDLE_CALL` (268) runs a handler before the failing functions end.
 - `FIBER_*` (263–267) run a function on its own stack and pass one value at each switch.

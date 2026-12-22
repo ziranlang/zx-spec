@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 276 slots (0 to
-275): 224 are in use and [52 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 276 up.
+that is taken out of use is never given out again. There are 278 slots (0 to
+277): 226 are in use and [52 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 278 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -170,6 +170,8 @@ gives 1 or 0.
 | 259 | `EXOTIC_NEW` | methods, state, kind, backing | An object that calls `methods[operation](state, operands…)` for every operation below. Bit 0 of the kind makes it callable and bit 1 constructible |
 | 260 | `EXOTIC_STATE` | value | The state of such an object; undefined for any other value |
 | 262 | `EXOTIC_REVOKE` | object | Ends its operations. Each later one is an error and calls no method |
+| 276 | `STATE_SET` | object, key, name, value | Gives an ordinary object a hidden state and the class name it reports. The key is an object, compared by identity; a second key is an error |
+| 277 | `STATE_GET` | value, key | The hidden state; undefined when the value has none under this key |
 
 The methods of `EXOTIC_NEW` are an array in this order:
 

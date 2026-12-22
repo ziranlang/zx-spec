@@ -339,6 +339,14 @@ enum {
   ZX_BUILTIN_AWAITABLE_PARENT,
   ZX_BUILTIN_JOB_ENQUEUE,
   ZX_BUILTIN_TASK_FINISH,
+  /* Hidden object state. STATE_SET(object, key, name, value) gives an
+     ordinary object a state and the class name it reports, neither of which
+     any property operation or copy can see. The key is an object that the
+     owning module keeps to itself and is compared by identity: the same key
+     replaces the state, another key is a type error. STATE_GET(value, key)
+     gives the state, and undefined for a value without one under that key. */
+  ZX_BUILTIN_STATE_SET,
+  ZX_BUILTIN_STATE_GET,
   ZX_BUILTIN_COUNT
 };
 

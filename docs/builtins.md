@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 280 slots (0 to
-279): 221 are in use and [59 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 280 up.
+that is taken out of use is never given out again. There are 283 slots (0 to
+282): 224 are in use and [59 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 283 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -103,6 +103,9 @@ the operation one of those in the second.
 | 223 | `IS_ACCESSOR` | value | Whether the value is a getter and setter pair as stored in a record ¹ |
 | 225 | `USERDATA_CLASS` | value | The name of a host object's kind; undefined for anything else |
 | 269 | `RESULT_TYPE` | value | The [declared result](image.md#typed-compatibility-intrinsics) of a closure; −1 for anything else |
+| 280 | `BOXED_VALUE` | object | The plain value the object wraps, read from the object itself; an error for one that wraps none |
+| 281 | `KEY_DESCRIPTION` | unique key | The description the key was made with; undefined for one made without |
+| 282 | `DIGITS` | big integer, radix 2–36 | The integer written in that radix, with lowercase letters and a leading `-` when negative |
 
 ## Errors, fibers and tasks
 
@@ -382,5 +385,5 @@ them for a part of the language.
 ## Retired numbers
 
 These 59 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 113, 135, 139 to 141, 157 to
-168, 170 to 172, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 113, 135, 139 to 141,
+157 to 168, 170 to 172, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

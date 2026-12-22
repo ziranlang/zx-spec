@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 280 slots (0 to
-279): 221 are in use and [59 are retired](#retired-numbers). A reader rejects a
+279): 220 are in use and [60 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 280 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -308,7 +308,6 @@ operations.
 | 108 | `WEAK_SET` | `new WeakSet(…)` |
 | 109 | `WEAK_REF` | `new WeakRef(…)` |
 | 110 | `FINALIZATION_REGISTRY` | `new FinalizationRegistry(…)` |
-| 111 | `MAP_GROUP_BY` | `Map.groupBy` |
 | 112 | `ARRAY` | `Array(…)` |
 | 114 | `BIGINT` | `BigInt(…)` |
 | 115 | `BIGINT_AS_INT_N` | `BigInt.asIntN` |
@@ -381,6 +380,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 59 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 113, 135, 139 to 141, 157 to
+These 60 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 135, 139 to 141, 157 to
 168, 170 to 172, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

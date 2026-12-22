@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `MAP_GROUP_BY` (111) is retired.
 - `STATE_SET` (276) can make the object, with a parent and its state in one step.
 ### The specification
 

@@ -45,10 +45,9 @@ A `dyn` value is one of these. The storage category is what the builtin
 | 5 | object: a record with ordered keys | |
 | 6 | function | `fn` |
 | 7 | null | |
-| 9 | host object | |
-| 11 | promise | |
+| 9 | host object, such as an awaitable | |
 
-Categories 8 (cell), 10 and 12 to 15 never reach a program as a value. An `i64`
+Categories 8 (cell) and 10 to 15 never reach a program as a value. An `i64`
 cannot be boxed. Boxing −1 as an `i32` gives 4294967295; a frontend with signed
 integers converts to `f64` with mode 3 first. **R**
 
@@ -94,7 +93,7 @@ An error leaves each active function until something catches it. These do:
 | Operation | What it does |
 | --- | --- |
 | `TRY(body, catch, finally)` | Calls `body()`. After an error, calls `catch(error)` when `catch` is a function; otherwise the error continues. Then calls `finally()` when it is a function, on every path. Its result is ignored, but an error from it replaces the outcome before it. **R** |
-| `PROTECT(body)` | Calls `body()` and returns `[true, result]` or `[false, error]`. |
+| `PROTECT(body, x…)` | Calls `body(x…)` and returns `[true, result]` or `[false, error]`. |
 | `HANDLE_CALL(body, handler)` | Like `PROTECT`, but calls `handler(error)` first, while the failing functions are still active, and returns `[false, handlerResult]`. **R** |
 | A promise | An error in an async body, a promise callback or a promise constructor's function rejects that promise. |
 | `FIBER_RESUME` | An error that leaves a fiber's body finishes the fiber and returns `[2, error]`. **R** |
@@ -183,6 +182,28 @@ an error, and so is any `AWAIT` inside a fiber. A frontend with a top-level
 A run whose entry returned a promise ends with that promise's error when it is
 rejected. Another rejection that nothing handles does not end the run; a host
 may report it.
+
+An awaitable is a result that arrives later, such as the one an async function
+returns. `AWAITABLE_NEW` makes one that only `AWAITABLE_SETTLE` settles, with the
+value as it is: an awaitable or any other object inside stays what it is. A
+second attempt changes nothing. `AWAITABLE_REACT` puts its call in the queue when
+the awaitable settles, or at once when it is settled already, and counts as
+handling an error. `JOB_ENQUEUE` puts any call in the queue. An error that such a
+call throws is an error that nothing handles. **R**
+
+`TASK_FINISH(function)` applies to the async body that is running; outside one it
+is an error. When the body returns, the function runs in the same queue item with
+the body's awaitable and its result, and decides when and how to settle it. If the
+function throws, the awaitable fails with that error. When the body throws, its
+awaitable fails without the function. **R**
+
+### Awaitables without a parent object
+
+An awaitable has no parent object of its own unless a program sets one. Its
+members are looked up on the object that the running module gave to
+`AWAITABLE_PARENT`. If that module gave none, the module that called it decides,
+and so on outward. Null means that there are no members and ends the search. So
+each language sees every awaitable with its own members. **R**
 
 ## Fibers
 

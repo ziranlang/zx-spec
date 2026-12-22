@@ -25,7 +25,9 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                PROMISE_RESOLVE=59, INVOKE_VALUES=213, GC_COLLECT=245,
                GC_AUTOMATIC=247, BYTES_OF=211, IS_BYTES=220, IS_CLOSURE=215, PROMISE_INFO=62,
                FROM_CHAR_CODE=22, FLOOR=5, CEIL=6, MINIMUM=10, MAXIMUM=11, POW=38, ROUND=43,
-               SIGN=44, HYPOT=46, CLZ32=69, IMUL=77, IS_FINITE=79, IS_NAN=81)
+               SIGN=44, HYPOT=46, CLZ32=69, IMUL=77, IS_FINITE=79, IS_NAN=81,
+               AWAITABLE_NEW=270, AWAITABLE_SETTLE=271, AWAITABLE_REACT=272,
+               AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275)
 
 
 class Function:
@@ -863,6 +865,143 @@ def delays_run_by_deadline(p):
     for t in tasks:
         f.invoke(f.closure(t))
     f.say('main ends')
+    f.ret()
+
+
+@program()
+def awaitables_settle_once(p):
+    """
+    waits
+    1 0
+    main ends
+    2
+    9
+    """
+    f, waits = p.main, p.function([DYN, DYN], DYN, convention=3)
+    waits.say('waits')
+    waits.print(waits.builtin('LENGTH_OF', waits.intrinsic(67, waits.values[0])))
+    waits.print(waits.builtin('VALUE_TYPE', waits.intrinsic(67, waits.values[1])))
+    waits.ret(waits.undefined())
+    n, call = f.number, f.builtin
+    first, second = call('AWAITABLE_NEW'), call('AWAITABLE_NEW')
+    f.invoke(f.closure(waits), first, second)
+    f.print(call('AWAITABLE_SETTLE', first, f.array(n(1), n(2)), n(0)),
+            call('AWAITABLE_SETTLE', first, n(3), n(1)))
+    # An open awaitable is a value like any other: nothing waits for it.
+    call('AWAITABLE_SETTLE', second, call('AWAITABLE_NEW'), n(0))
+    f.say('main ends')
+    f.ret()
+
+
+@program()
+def reactions_and_jobs_share_the_queue(p):
+    """
+    main ends
+    done early early
+    job 1 2
+    failed bad bad
+    caught again again
+    done open late
+    """
+    f = p.main
+    n, call = f.number, f.builtin
+    names = {}
+    for name in ('done', 'failed', 'caught'):
+        g = names[name] = p.function([DYN, DYN], DYN)
+        g.print(g.string(name), *g.values)
+        g.ret(g.undefined())
+    job = p.function([DYN, DYN], DYN)
+    job.print(job.string('job'), *job.values)
+    job.ret(job.undefined())
+    late = p.function([DYN], DYN)
+    late.builtin('AWAITABLE_SETTLE', late.values[0], late.string('late'), late.number(0))
+    late.ret(late.undefined())
+    react = lambda a, state, no='failed': call(
+        'AWAITABLE_REACT', a, f.closure(names['done']), f.closure(names[no]), f.string(state))
+    early, open_one, bad = (call('AWAITABLE_NEW') for _ in range(3))
+    react(open_one, 'open')
+    call('AWAITABLE_SETTLE', early, f.string('early'), n(0))
+    react(early, 'early')
+    call('JOB_ENQUEUE', f.closure(job), f.array(n(1), n(2)))
+    call('JOB_ENQUEUE', f.closure(late), f.array(open_one))
+    react(bad, 'bad')
+    call('AWAITABLE_SETTLE', bad, f.string('bad'), n(1))
+    call('AWAITABLE_SETTLE', bad, f.string('ignored'), n(0))
+    again = call('AWAITABLE_NEW')
+    react(again, 'again', 'caught')
+    call('AWAITABLE_SETTLE', again, f.string('again'), f.box(f.bool(True)))
+    f.say('main ends')
+    f.ret()
+
+
+@program()
+def bodies_can_name_who_settles_them(p):
+    """
+    finish result
+    main ends
+    changed
+    refused
+    thrown
+    """
+    f = p.main
+    finish, refuse = (p.function([DYN, DYN], DYN) for _ in range(2))
+    finish.print(finish.string('finish'), finish.values[1])
+    finish.builtin('AWAITABLE_SETTLE', finish.values[0], finish.string('changed'), finish.number(0))
+    finish.ret(finish.undefined())
+    refuse.throw(refuse.string('refused'))
+    body, refused, thrown = (p.function([], DYN, convention=3) for _ in range(3))
+    for b, name in ((body, finish), (refused, refuse), (thrown, finish)):
+        b.builtin('TASK_FINISH', b.closure(name))
+    body.ret(body.string('result'))
+    refused.ret(refused.undefined())
+    thrown.throw(thrown.string('thrown'))
+    show = p.function([DYN, DYN], DYN)
+    show.print(show.values[1])
+    show.ret(show.undefined())
+    for b in (body, refused, thrown):
+        f.builtin('AWAITABLE_REACT', f.invoke(f.closure(b)), f.closure(show), f.closure(show),
+                  f.undefined())
+    f.say('main ends')
+    f.ret()
+
+
+@program(modules=3)
+def each_module_sees_its_own_members(p):
+    """
+    first
+    undefined
+    undefined
+    first
+    """
+    helper, first, last = p.modules
+    label = p.text('label')
+    helper['slots'], first['slots'] = [DYN], [DYN, DYN, DYN]
+    first['needs'], last['needs'] = [0], [1]
+    helper['exports'] = [(p.text('shows'), 0)]
+    first['exports'] = [(p.text('awaitable'), 0), (p.text('shows'), 1),
+                        (p.text('through'), 2)]
+    shows = p.function([DYN], DYN)
+    shows.print(shows.intrinsic(22, shows.values[0], shows.string('label')))
+    shows.ret(shows.undefined())
+    f = helper['main']
+    f.emit(31, VOID, 0, 0, f.closure(shows))
+    f.ret()
+    through = p.function([DYN], DYN, module=1)
+    through.ret(through.invoke(through.emit(30, DYN, 0, 0), through.values[0]))
+    f = first['main']
+    f.builtin('AWAITABLE_PARENT', f.intrinsic(21, label, f.string('first')))
+    awaitable = f.builtin('AWAITABLE_NEW')
+    f.emit(31, VOID, 1, 0, awaitable)
+    f.emit(31, VOID, 1, 1, f.emit(30, DYN, 0, 0))
+    f.emit(31, VOID, 1, 2, f.closure(through))
+    f.invoke(f.emit(30, DYN, 0, 0), awaitable)
+    f.ret()
+    f = last['main']
+    f.builtin('AWAITABLE_PARENT', f.null())
+    awaitable = f.emit(30, DYN, 1, 0)
+    f.invoke(f.emit(30, DYN, 1, 1), awaitable)
+    f.print(f.intrinsic(22, awaitable, f.string('label')))
+    f.invoke(f.emit(30, DYN, 1, 2), awaitable)
     f.ret()
 
 

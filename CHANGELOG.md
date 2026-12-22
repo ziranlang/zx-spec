@@ -14,6 +14,7 @@
 
 ### Builtins and types
 
+- `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.
 - `RESULT_TYPE` (269) gives the result type that a closure declares.
 - `HANDLE_CALL` (268) runs a handler before the failing functions end.
 - `FIBER_*` (263–267) run a function on its own stack and pass one value at each switch.

@@ -304,6 +304,24 @@ enum {
      that is not a closure, a builtin or host function included, declares none
      and gives -1. Any other number of operands is an error. */
   ZX_BUILTIN_RESULT_TYPE,
+  /* Awaitables: results that arrive later. AWAITABLE_NEW() makes an open one.
+     AWAITABLE_SETTLE(awaitable, value, failed) settles it with exactly that
+     value and gives 1, or 0 when it was settled before. AWAITABLE_REACT(
+     awaitable, done, failed, state) calls the matching function with the state
+     and the value in a queue item of its own once it is settled, and counts as
+     observing it.
+     AWAITABLE_PARENT(object or null) sets where the calling module's code looks
+     up members of awaitables; a module without a setting uses its caller's.
+     JOB_ENQUEUE(function, array) calls the function with the array's items in a
+     queue item of its own. TASK_FINISH(function) makes the running body, when
+     it ends without an error, call function(awaitable, value) instead of
+     settling its awaitable. */
+  ZX_BUILTIN_AWAITABLE_NEW,
+  ZX_BUILTIN_AWAITABLE_SETTLE,
+  ZX_BUILTIN_AWAITABLE_REACT,
+  ZX_BUILTIN_AWAITABLE_PARENT,
+  ZX_BUILTIN_JOB_ENQUEUE,
+  ZX_BUILTIN_TASK_FINISH,
   ZX_BUILTIN_COUNT
 };
 

@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 270 slots (0 to
-269): 230 are in use and [40 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 270 up.
+that is taken out of use is never given out again. There are 276 slots (0 to
+275): 236 are in use and [40 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 276 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -107,13 +107,19 @@ the operation one of those in the second.
 
 | ID | Name | Operands | Result and effects |
 | ---: | --- | --- | --- |
-| 64 | `PROTECT` | function | Calls it. `[true, result]` or `[false, error]` |
+| 64 | `PROTECT` | function, x… | Calls it with the other operands. `[true, result]` or `[false, error]` |
 | 268 | `HANDLE_CALL` | function, handler | [Calls the handler](execution.md#errors) before the failing functions end |
 | 263 | `FIBER_NEW` | function | A new fiber that has not started |
 | 264 | `FIBER_RESUME` | fiber, value | Runs the fiber until it stops. `[0, value]` after a yield, `[1, result]` after a return, `[2, error]` after an error |
 | 265 | `FIBER_YIELD` | value | Suspends the running fiber. The value given to its next resume |
 | 266 | `FIBER_STATE` | fiber | 0 not started or suspended, 1 running, 2 resuming another fiber, 3 finished |
 | 267 | `FIBER_CURRENT` | | The running fiber; undefined outside every fiber |
+| 270 | `AWAITABLE_NEW` | | A new open awaitable |
+| 271 | `AWAITABLE_SETTLE` | awaitable, value, failed | Settles it with exactly this value, or with this error when *failed* is not 0. 1, or 0 when it was settled before |
+| 272 | `AWAITABLE_REACT` | awaitable, function, function, state | Once it is settled, calls the first function with the state and the value, or the second with the state and the error, as a queue item. Undefined |
+| 273 | `AWAITABLE_PARENT` | object or null | Sets where the calling module [looks up members](execution.md#awaitables-without-a-parent-object) of awaitables. Undefined |
+| 274 | `JOB_ENQUEUE` | function, array | Calls the function with the array's items, as a queue item. Undefined |
+| 275 | `TASK_FINISH` | function | When the running async body ends without an error, the function gets the awaitable and the result, and the runner does not settle it. Undefined |
 | 196 | `DELAY` | integer 0–2147483647 | A promise that settles with undefined after that many milliseconds |
 | 62 | `PROMISE_INFO` | value | `[status, value]` of a promise; undefined for anything else |
 | 63 | `TASK_PROMISE` | | The promise of the async body that is running; undefined outside one |

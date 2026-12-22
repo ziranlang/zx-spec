@@ -9,10 +9,9 @@
 #include "builtin_ids.h"
 
 /* Count includes the compatibility operation word. Negative counts give
- * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate. */
+ * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate,
+ * f = function without captures that is no initializer. */
 #define ZX01_COMPATIBILITY(X)                                                          \
-  X(BINARY, 13, 4, "ivv")                                                              \
-  X(UNARY, 14, 3, "iv")                                                                \
   X(CALL, 17, -2, "v*")                                                                \
   X(ARRAY, 20, -1, "v*")                                                               \
   X(OBJECT, 21, -1, "sv*")                                                             \
@@ -27,13 +26,18 @@
   X(SPREAD_OBJECT, 71, -4, "v*")                                                       \
   X(CALL_SPREAD, 72, -4, "v*")                                                         \
   X(METHOD_SPREAD, 73, -5, "vsv*")                                                     \
-  X(GUARDED, 74, -4, "ivv*")
+  X(GUARDED, 74, -4, "ivv*")                                                           \
+  X(ARITH, 78, -4, "ivvfv*")                                                             \
+  X(UNARY, 79, -3, "ivfv*")
 
 #define ZX01_COMPAT_ID(name, id, count, roles) ZX01_COMPAT_##name = id,
 
 enum { ZX01_COMPATIBILITY(ZX01_COMPAT_ID) };
 
 #undef ZX01_COMPAT_ID
+
+/* The longest ARITH: two inputs, a function and four further operands. */
+enum { ZX01_ARITH_WORDS = 9 };
 
 typedef struct {
   uint32_t id;
@@ -68,10 +72,10 @@ static inline int zx_wire_intrinsic_shape(ZxWireIntrinsic schema, uint32_t count
     return 0;
   }
   switch (schema.id) {
-  case ZX01_COMPAT_BINARY:
-    return selector <= 20;
+  case ZX01_COMPAT_ARITH:
+    return selector <= 17 && count <= ZX01_ARITH_WORDS;
   case ZX01_COMPAT_UNARY:
-    return selector <= 3;
+    return selector <= 3 && count <= ZX01_ARITH_WORDS - 1;
   case ZX01_COMPAT_GUARDED:
     return count == zx_wire_guard_count(selector);
   case ZX01_COMPAT_BUILTIN:
@@ -105,7 +109,7 @@ static inline uint32_t zx_wire_intrinsic_type(uint32_t id, uint32_t selector) {
   case ZX01_COMPAT_OBJECT:
     return ZX01_OBJECT;
   case ZX01_COMPAT_UNARY:
-    return selector == 0 ? ZX01_BOOL : selector == 2 ? ZX01_F64 : 0;
+    return selector == 0 ? ZX01_BOOL : 0;
   default:
     return 0;
   }

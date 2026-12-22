@@ -463,13 +463,12 @@ the declared interfaces.
 ### Typed compatibility intrinsics
 
 Each `v` is a `dyn` SSA input. `v…` denotes zero or more of them. `s` is a text
-index. Results are `dyn` unless an exact result type is permitted below; `SET`
+index and `f` a function index. Results are `dyn` unless an exact result type is permitted below; `SET`
 is `void`. Evaluate inputs in source order before the operation. Reject unknown
 IDs, selectors and malformed lists.
 
 | ID     | Operation                     | Operands after ID                                                          |
 | ------ | ----------------------------- | -------------------------------------------------------------------------- |
-| 13, 14 | `BINARY, UNARY`               | `selector v v` or `selector v`                                             |
 | 17     | `CALL`                        | `v v…` for callee and arguments                                            |
 | 20, 21 | `ARRAY, OBJECT`               | `v…` or repeated `s v` pairs                                               |
 | 22, 23 | `GET, SET`                    | `v v` or `v v v` for object, key and optional stored value                 |
@@ -480,6 +479,8 @@ IDs, selectors and malformed lists.
 | 70, 71 | `SPREAD_ARRAY, SPREAD_OBJECT` | Repeated `v v` or `v v v` groups using the base spread markers             |
 | 72, 73 | `CALL_SPREAD, METHOD_SPREAD`  | `v` or `v s` followed by repeated `v v` groups                             |
 | 74     | `GUARDED`                     | `selector callee arg…` where the callee and each argument are `dyn` values |
+| 78     | `ARITH`                       | `selector left right` or `selector left right f v…`                        |
+| 79     | `UNARY`                       | `selector v` or `selector v f v…`                                          |
 
 | Operation | What it does |
 | --- | --- |
@@ -517,12 +518,30 @@ For the function wrapper builtin, argument mode `2` supplies a fresh array
 of only the rest arguments as the last private parameter. Mode `1` keeps the
 strict arguments object. Mode `0` omits that private parameter.
 
-For `BINARY`, selectors `0..5` are add, subtract, multiply, divide, remainder
-and power. `6..11` are strict equal, strict unequal, less, less-or-equal,
-greater and greater-or-equal. `12..17` are bitwise and, or, xor, left shift,
-signed right shift and unsigned right shift. `18..20` are membership, loose
-equal and loose unequal. `UNARY` selectors `0..3` are logical not, minus, plus
-and bitwise complement. Each behaves as the ECMA-262 operator of the same name. The standalone checker validates these frames without executing language coercions.
+For `ARITH`, selectors `0..5` are add, subtract, multiply, divide, remainder
+and power. `6..11` are identical, not identical, less, less-or-equal, greater
+and greater-or-equal. `12..17` are bitwise and, or, xor, left shift, signed
+right shift and unsigned right shift. `UNARY` selectors `0..3` are logical not,
+minus, plus and bitwise complement.
+
+These operations are computed directly, and no program code runs:
+
+- every selector on two Numbers. Power is IEEE 754 `pow`: 1 when the base is 1.
+  Bitwise selectors take each Number modulo 2^32.
+- identity, not identical and logical not on any values;
+- add (join) and the four orders on two strings. Strings order by code units;
+- without `f`, every selector except `17` on two BigInts, and minus and
+  complement on one. Division by zero is a RangeError.
+
+For other operands the image names what happens. `f` is the index of a function
+that has no captures and is no initializer. It is called with the inputs and
+then the further operands, at most four, and its result is the result of the
+operation. An image without `f` raises a
+TypeError that names the operator and the type. The operation never converts a
+value and never looks at the source language.
+
+IDs `13` and `14` were earlier forms that converted operands by the rules of
+ECMAScript. They are retired; readers reject them.
 
 Service and provider references use declared imports. Language semantics such as Lua indexing, metamethods and multiple
 results must become explicit calls into that language's C99 compatibility
@@ -602,7 +621,7 @@ profile, without changing the broader operation semantics.
 
 Compatibility frames require dyn results except SET, which is void. ARRAY and
 OBJECT supply exact tag proofs without changing the result register from dyn.
-UNARY selector 0 proves bool and selector 2 proves f64. Object operands after
+UNARY selector 0 proves bool. Object operands after
 its ID form text/value pairs. Spread-array groups have two dyn inputs;
 spread-object groups have three; call-spread has a callee then two-input groups;
 method-spread has callee and text name then two-input groups. VARARGS ID 44 has
@@ -627,9 +646,7 @@ this schema. Review a format change against native and web consumers together.
 ## Exact intrinsic result types
 
 A successful array or object creation has the exact `array` or `object` tag.
-The `UNARY` semantic intrinsic produces `bool` for selector 0 and `f64` for
-selector 2. Numeric normalization still evaluates its operand, performs the
-specified coercion and may throw. These facts belong to immutable SSA values.
+`UNARY` produces `bool` for selector 0. These facts belong to immutable SSA values.
 A boxed value retains its proven source type; a dynamic block parameter does
 not inherit a proof from one incoming edge.
 

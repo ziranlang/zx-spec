@@ -21,7 +21,7 @@ typedef struct {
 
 typedef struct {
   uint32_t target, count, result;
-  int closure;
+  int closure, operand; /* An operand only names the function. */
   uint32_t first_use;
   uint32_t *types;
 } LinkCheck;
@@ -185,6 +185,10 @@ static void references(SsaScan *s, uint32_t op, const uint32_t *a, uint32_t n,
         typed_use(s, a[i], ZX01_DYN);
       } else if (role == 's') {
         require(a[i] < texts);
+      } else if (role == 'f') {
+        require(a[i] < functions);
+        links = reserve(links, link_count, &link_capacity, sizeof *links);
+        links[link_count++] = (LinkCheck){.target = a[i], .operand = 1};
       }
     }
     return;
@@ -552,7 +556,9 @@ static void scan(void) {
     FunctionView target = function_views[link->target];
     ZxWireSignature signature = signature_views[target.signature];
     require(!target.initializer);
-    if (link->closure) {
+    if (link->operand) {
+      require(!target.captures && !target.initializer);
+    } else if (link->closure) {
       require(target.captures == link->count);
     } else {
       require(!target.captures && !signature.convention &&

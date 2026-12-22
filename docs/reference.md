@@ -96,13 +96,11 @@ Every other opcode is rejected. IDs are never inferred from row order.
 
 These are operation IDs inside opcode 41, not opcode bytes.
 Count includes the operation ID; negative counts mean a minimum.
-`v` is a dyn SSA value, `s` a text index, `i` an immediate, and `*` repeats the final role
+`v` is a dyn SSA value, `s` a text index, `f` a function index, `i` an immediate, and `*` repeats the final role
 (OBJECT repeats its `sv` pair). Selector and grouping checks remain required.
 
 | ID | Name | Count | Roles after ID |
 | --- | --- | --- | --- |
-| 13 | BINARY | 4 | `ivv` |
-| 14 | UNARY | 3 | `iv` |
 | 17 | CALL | -2 | `v*` |
 | 20 | ARRAY | -1 | `v*` |
 | 21 | OBJECT | -1 | `sv*` |
@@ -118,6 +116,8 @@ Count includes the operation ID; negative counts mean a minimum.
 | 72 | CALL_SPREAD | -4 | `v*` |
 | 73 | METHOD_SPREAD | -5 | `vsv*` |
 | 74 | GUARDED | -4 | `ivv*` |
+| 78 | ARITH | -4 | `ivvfv*` |
+| 79 | UNARY | -3 | `ivfv*` |
 
 ## Rejection diagnostics
 
@@ -1402,10 +1402,9 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
 #include "builtin_ids.h"
 
 /* Count includes the compatibility operation word. Negative counts give
- * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate. */
+ * the minimum. Roles after that word: v = dyn SSA, s = text, i = immediate,
+ * f = function without captures that is no initializer. */
 #define ZX01_COMPATIBILITY(X)                                                          \
-  X(BINARY, 13, 4, "ivv")                                                              \
-  X(UNARY, 14, 3, "iv")                                                                \
   X(CALL, 17, -2, "v*")                                                                \
   X(ARRAY, 20, -1, "v*")                                                               \
   X(OBJECT, 21, -1, "sv*")                                                             \
@@ -1420,13 +1419,18 @@ static inline int zx_descriptors_read(ZxDescriptors *d, const unsigned char *dat
   X(SPREAD_OBJECT, 71, -4, "v*")                                                       \
   X(CALL_SPREAD, 72, -4, "v*")                                                         \
   X(METHOD_SPREAD, 73, -5, "vsv*")                                                     \
-  X(GUARDED, 74, -4, "ivv*")
+  X(GUARDED, 74, -4, "ivv*")                                                           \
+  X(ARITH, 78, -4, "ivvfv*")                                                             \
+  X(UNARY, 79, -3, "ivfv*")
 
 #define ZX01_COMPAT_ID(name, id, count, roles) ZX01_COMPAT_##name = id,
 
 enum { ZX01_COMPATIBILITY(ZX01_COMPAT_ID) };
 
 #undef ZX01_COMPAT_ID
+
+/* The longest ARITH: two inputs, a function and four further operands. */
+enum { ZX01_ARITH_WORDS = 9 };
 
 typedef struct {
   uint32_t id;
@@ -1461,10 +1465,10 @@ static inline int zx_wire_intrinsic_shape(ZxWireIntrinsic schema, uint32_t count
     return 0;
   }
   switch (schema.id) {
-  case ZX01_COMPAT_BINARY:
-    return selector <= 20;
+  case ZX01_COMPAT_ARITH:
+    return selector <= 17 && count <= ZX01_ARITH_WORDS;
   case ZX01_COMPAT_UNARY:
-    return selector <= 3;
+    return selector <= 3 && count <= ZX01_ARITH_WORDS - 1;
   case ZX01_COMPAT_GUARDED:
     return count == zx_wire_guard_count(selector);
   case ZX01_COMPAT_BUILTIN:
@@ -1498,7 +1502,7 @@ static inline uint32_t zx_wire_intrinsic_type(uint32_t id, uint32_t selector) {
   case ZX01_COMPAT_OBJECT:
     return ZX01_OBJECT;
   case ZX01_COMPAT_UNARY:
-    return selector == 0 ? ZX01_BOOL : selector == 2 ? ZX01_F64 : 0;
+    return selector == 0 ? ZX01_BOOL : 0;
   default:
     return 0;
   }
@@ -2479,7 +2483,7 @@ typedef struct {
 
 typedef struct {
   uint32_t target, count, result;
-  int closure;
+  int closure, operand; /* An operand only names the function. */
   uint32_t first_use;
   uint32_t *types;
 } LinkCheck;
@@ -2643,6 +2647,10 @@ static void references(SsaScan *s, uint32_t op, const uint32_t *a, uint32_t n,
         typed_use(s, a[i], ZX01_DYN);
       } else if (role == 's') {
         require(a[i] < texts);
+      } else if (role == 'f') {
+        require(a[i] < functions);
+        links = reserve(links, link_count, &link_capacity, sizeof *links);
+        links[link_count++] = (LinkCheck){.target = a[i], .operand = 1};
       }
     }
     return;
@@ -3010,7 +3018,9 @@ static void scan(void) {
     FunctionView target = function_views[link->target];
     ZxWireSignature signature = signature_views[target.signature];
     require(!target.initializer);
-    if (link->closure) {
+    if (link->operand) {
+      require(!target.captures && !target.initializer);
+    } else if (link->closure) {
       require(target.captures == link->count);
     } else {
       require(!target.captures && !signature.convention &&

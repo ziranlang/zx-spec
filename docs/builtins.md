@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 284 slots (0 to
-283): 224 are in use and [60 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 284 up.
+that is taken out of use is never given out again. There are 288 slots (0 to
+287): 225 are in use, [60 are retired](#retired-numbers), and 284 to 286 are not
+given out yet. A reader rejects those and any number from 288 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -107,6 +107,30 @@ the operation one of those in the second.
 | 281 | `KEY_DESCRIPTION` | unique key | The description the key was made with; undefined for one made without |
 | 282 | `DIGITS` | big integer, radix 2–36 | The integer written in that radix, with lowercase letters and a leading `-` when negative |
 | 283 | `BIND` | function, receiver, array | A function that calls the function with that receiver and the array's items before its own arguments. Constructing it constructs the function with them, and an instance test asks the function. It has no own name or length |
+| 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each. Gives undefined |
+
+### Methods of plain values
+
+A number has no methods of its own. The image names each one it uses with
+`METHOD_DEFINE`, before the first `METHOD` that needs it:
+
+- `core` is the operation below that the method runs.
+- `name` is the name `METHOD` looks for, and `length` the count of declared parameters.
+- `other` is a function of the source language, called with the receiver, an
+  array of the arguments and the method itself when the operation does not cover
+  the arguments. With undefined, the function registered before stays; without
+  any, such a call is an error.
+
+| Core | Receiver | Argument | Result |
+| --- | --- | --- | --- |
+| 1 | Number | any, ignored | The Number itself |
+| 2 | Number | radix 2–36? | Its text in that radix, 10 when left out |
+| 3 | Number | digits 0–100? | Its text with that many decimals, none when left out |
+| 4 | Number | digits 0–100? | Its text with an exponent and that many decimals, as many as needed when left out |
+| 5 | Number | digits 1–100? | Its text with that many significant digits, the shortest text when left out |
+
+An argument that is not a Number or undefined goes to `other`. A Number outside
+the range is a range error.
 
 ## Errors, fibers and tasks
 

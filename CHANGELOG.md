@@ -24,6 +24,7 @@
 - `DATE`, `DATE_PARSE`, `DATE_UTC` and `DATE_STRING` (94–97) are retired. `LOCAL_TIME` (25) can give one part, such as the zone.
 - Twelve functions with JavaScript's promise and disposal rules are retired; `ziran/javascript` has them now. 62 and 63 are called `AWAITABLE_INFO` and `TASK_AWAITABLE`.
 - `Iterator.from` and the question whether a value is one of the runner's iterators are retired from the runner too; `ITERATOR_OPEN` (134) opens any iterable.
+- `METHOD_DEFINE` (287) names the methods of numbers and their core operations; the runner knows no such names itself.
 - `BIND` (283) makes a function with a fixed receiver and leading arguments, which can also be constructed.
 - `BOXED_VALUE`, `KEY_DESCRIPTION` and `DIGITS` (280–282) read the plain value inside an object, a unique key's description and a big integer's digits for every language.
 - `AWAITABLE_*`, `JOB_ENQUEUE` and `TASK_FINISH` (270–275) give every language results that arrive later, without the rules of one language.

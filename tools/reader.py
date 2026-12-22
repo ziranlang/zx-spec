@@ -157,9 +157,10 @@ def verify_facts():
     text = (ROOT / 'docs/builtins.md').read_text()
     operations = text.split('The methods of `EXOTIC_NEW`', 1)[1].split('\n## ', 1)[0]
     kinds = text.split('### Numeric arrays', 1)[1].split('\n## ', 1)[0]
+    methods = text.split('### Methods of plain values', 1)[1].split('\n#', 1)[0]
     rows = {}
     for columns in (3, 4):
-        found = table_ids(text.replace(operations, '').replace(kinds, ''), columns)
+        found = table_ids(text.replace(operations, '').replace(kinds, '').replace(methods, ''), columns)
         assert not rows.keys() & found.keys(), rows.keys() & found.keys()
         rows.update(found)
     assert rows.keys() == set(range(count)) - retired, rows.keys() ^ (set(range(count)) - retired)
@@ -169,11 +170,12 @@ def verify_facts():
     section = text.split('## Retired numbers', 1)[1].split(':', 1)[1]
     for low, high in re.findall(r'(\d+)(?: to (\d+))?', section):
         listed |= set(range(int(low), int(high or low) + 1))
-    assert listed == retired, listed ^ retired
-    claim = re.search(r'There are (\d+) slots \(0 to\s+(\d+)\): (\d+) are in use and '
+    later = {int(n) for n in re.findall(r'and (\d+) is not given out\s+yet', text)}
+    assert not listed & later and listed | later == retired, listed ^ retired
+    claim = re.search(r'There are (\d+) slots \(0 to\s+(\d+)\): (\d+) are in use(?: and|,) '
                       r'\[(\d+) are retired\]', text)
     assert claim, 'builtins.md states no counts'
-    assert tuple(map(int, claim.groups())) == (count, count - 1, count - len(retired), len(retired))
+    assert tuple(map(int, claim.groups())) == (count, count - 1, count - len(retired), len(listed))
     assert table_ids(operations, 3).keys() == set(range(values['ZX_OPERATION_COUNT']))
 
     wire = enum_values((ROOT / 'src/wire.h').read_text())

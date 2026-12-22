@@ -7,8 +7,8 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 288 slots (0 to
-287): 225 are in use, [60 are retired](#retired-numbers), and 284 to 286 are not
-given out yet. A reader rejects those and any number from 288 up.
+287): 227 are in use, [60 are retired](#retired-numbers), and 286 is not given out
+yet. A reader rejects a retired number, 286 and any number from 288 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -107,6 +107,8 @@ the operation one of those in the second.
 | 281 | `KEY_DESCRIPTION` | unique key | The description the key was made with; undefined for one made without |
 | 282 | `DIGITS` | big integer, radix 2–36 | The integer written in that radix, with lowercase letters and a leading `-` when negative |
 | 283 | `BIND` | function, receiver, array | A function that calls the function with that receiver and the array's items before its own arguments. Constructing it constructs the function with them, and an instance test asks the function. It has no own name or length |
+| 284 | `PATTERN_COMPILE` | text, option bits | A pattern in the default syntax of PCRE2 10.49 over code units, without `\C`; the reason as text when it does not compile or the runner cannot match it exactly. Bits: 1 ignores case, 2 matches code points (a lone surrogate reads as U+FFFD), 4 lets a back reference to an unset group match the empty text, 8 allows a group set only in an earlier repetition to be left unset |
+| 285 | `PATTERN_MATCH` | pattern, text, start, option bits | The first match at or after start, as a start and end offset per group (-1 for an unset one), or null. Bit 1 matches at start only; bit 2 searches from 0 and leaves start to callout 2. The [callouts](#pattern-callouts) check what a pattern cannot say. A matcher limit reached is an error |
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each. Gives undefined |
 
 ### Methods of plain values
@@ -131,6 +133,17 @@ A number has no methods of its own. The image names each one it uses with
 
 An argument that is not a Number or undefined goes to `other`. A Number outside
 the range is a range error.
+
+### Pattern callouts
+
+A callout in a pattern fails the path being tried:
+
+| Callout | Fails |
+|---|---|
+| `(?C1)` | when the group closed last is empty |
+| `(?C2)` | before the start, and with option bit 1 anywhere but the start |
+| `(?C'U<a>-<b>')` | unless the text's own code unit there is from a to b, in decimal. A lone surrogate reads as U+FFFD, so this tells them apart |
+| `(?C'G<n>,<m>…')` | when another listed group ends after group n, or is set while group n is not |
 
 ## Errors, fibers and tasks
 

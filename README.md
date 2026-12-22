@@ -5,6 +5,7 @@ Start with [Open a ZX01 file, one step at a time](docs/guide.md): a real
 and glossary. [Compare ZX01 with Dis, Uxn, Wasm, the JVM and Lua](docs/compare.md)
 using the same two numbers. Continue to the [canonical specification](docs/image.md) and its chapters:
 [how a program runs](docs/execution.md), [builtin functions](docs/builtins.md),
+[value trees](docs/value-tree.md),
 the [host interface](docs/host.md) and [canonical images](docs/encoding.md).
 Look things up in the [opcode and exact algorithm reference](docs/reference.md)
 or the [completeness audit](docs/audit.md). Website consumers use the self-contained

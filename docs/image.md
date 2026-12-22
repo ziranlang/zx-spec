@@ -416,7 +416,7 @@ original error. Neither path repeats any already completed effect.
 - Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. An access that touches a byte outside the current size [traps](execution.md#traps), again as in Wasm. An access inside it is not checked further; a frontend that wants object bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation, by whole 65,536-byte pages, and never moves an address. Zero-length bulk operations touch no memory and are valid at any address. The portable C data model uses 32-bit int, size_t and ptrdiff_t, and 64-bit long and long long. C pointers are 32-bit offsets stored in eight-byte slots. Frontend struct layout and language library semantics are outside the wire format; they must not be inferred from a host ABI.
 - Load kinds `0..9` are u8, s8, u16, s16, i32, i64, f32, f64, pointer and dyn. Narrow integers extend to `i32`. A pointer load reads the low four bytes of an eight-byte pointer slot. Store kinds `0..7` are i8, i16, i32, i64, f32, f64, pointer and dyn. A pointer store writes the address and four zero bytes.
 - A `dyn` value stored in memory occupies four bytes holding a marker derived from its address, and the value itself lives in a side table keyed by that address. A later byte write over the marker makes the entry stale. The collector drops stale entries and traces the rest. `copy` moves live entries with their bytes. A `dyn` load of memory without a live entry yields the Number zero.
-- The 18 memory operations are listed below. An address, a size and a count are unsigned `i32` values. `alloc`, `resize`, `zeroed` and `utf8` return zero when memory cannot grow far enough.
+- The 20 memory operations are listed below. An address, a size and a count are unsigned `i32` values. `alloc`, `resize`, `zeroed` and `utf8` return zero when memory cannot grow far enough.
 - A module slot is `dyn`, `i32`, `i64`, `f32` or `f64`. A `dyn` slot starts as undefined and the others at zero. Only the owning module reads or writes a numeric slot; other modules reach it through a function.
 
 | ID | Operation | Operands | Result |
@@ -439,6 +439,8 @@ original error. Neither path repeats any already completed effect.
 | 15 | bytes | address, bytes | `dyn` byte string of exactly those bytes |
 | 16 | units | address, count | `dyn` string of that many 16-bit units |
 | 17 | unit-data | address, `dyn` string, capacity | `i32` number of units in the string. Stores at most the capacity of them as 16-bit units |
+| 18 | tree-data | address, `dyn` value, capacity | `i32` size of the value's [tree](value-tree.md) in bytes, or −1 if it is not plain. Stores it if it is at most the capacity |
+| 19 | tree | address, bytes | `dyn` value of exactly those [tree](value-tree.md) bytes |
 
 ### Effects and code motion
 

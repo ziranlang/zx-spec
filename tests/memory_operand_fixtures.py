@@ -24,15 +24,15 @@ def fixtures():
                                   ([4, 7 if value == 4 else 4], False)):
             yield f'store-{kind}-{parameters}', valid, image([
                 block(parameters, op(48, 0, kind, 0, 1), op(82))], parameters, 0)
-    counts = (1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3)
+    counts = (1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2)
     for selector, count in enumerate(counts):
         parameters = [4] * count
-        if selector in (11, 17):  # data, unit data: address, dyn string
+        if selector in (11, 17, 18):  # data, unit data, tree data: address, dyn value
             parameters[1] = 8
         if selector == 12:  # utf8: dyn text
             parameters[0] = 8
         result = (0 if selector in (1, 3, 4, 9, 11) else
-                  8 if selector in (7, 13, 14, 15, 16) else 4)
+                  8 if selector in (7, 13, 14, 15, 16, 19) else 4)
         variants = [(parameters, True)]
         for operand in range(count):
             wrong = parameters[:]

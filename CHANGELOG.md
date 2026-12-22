@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The memory operations `tree-data` (18) and `tree` (19) turn a whole plain value into bytes and back.
 - `convert` mode 10 turns a float into an `i32` modulo 2³², with zero for NaN and infinities. It never throws.
 - Parents: an image may name the function that makes the parent of a kind of value, such as arrays, when it is first needed. Feature bit 4 marks images that have them.
 - Lazy members: a function record may name one key whose value an initializer computes for each closure when it is first touched. Feature bit 3 marks images that have them.

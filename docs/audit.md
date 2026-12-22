@@ -14,7 +14,7 @@ or portable host implementation is claimed. ZX01 is the only format covered.
 | Container, table and record layouts | [image.md](image.md#encoding) | Field order, counts, units, padding, sentinel and revisions | Binary framing corpus and generated 32-word layout |
 | Descriptor tags and offsets | [descriptors.h](../src/descriptors.h) and image.md | All 19 tags; flags, exact starts, earlier children, callable properties | Descriptor fixtures, revision 1 and 2 |
 | Register types and supported opcodes | [wire.h](../src/wire.h) | Generated numeric index labels supported subset separately | Generation rejects missing opcode documentation |
-| Operand semantics | [image.md](image.md#core-operations) | Core operations, terminators, 18 memory operations, numeric modes and effects | Selected typed predicates; not complete general typing |
+| Operand semantics | [image.md](image.md#core-operations) | Core operations, terminators, 20 memory operations, numeric modes and effects | Selected typed predicates; not complete general typing |
 | Running a program | [execution.md](execution.md) | Order, values, errors, traps, tasks, fibers and limits | Programs with known results, run in each runner |
 | Builtin functions | [builtins.md](builtins.md) | Every ID in use, its operands and result; every retired ID | Generation compares IDs, names and counts with the header; selected programs |
 | Host boundary | [host.md](host.md) | Entries, imports, binding and what a host may lack | Capability fixtures for declarations; behavior is up to each host's tests |

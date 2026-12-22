@@ -16,7 +16,8 @@ MEMORY = {name: (index, result) for index, (name, result) in enumerate((
     ('alloc', I32), ('free', VOID), ('resize', I32), ('copy', VOID), ('fill', VOID),
     ('compare', I32), ('zeroed', I32), ('text', DYN), ('enter', I32), ('leave', VOID),
     ('length', I32), ('data', VOID), ('utf8', I32), ('text_bytes', DYN), ('array', DYN),
-    ('bytes', DYN), ('units', DYN), ('unit_data', I32)))}
+    ('bytes', DYN), ('units', DYN), ('unit_data', I32), ('tree_data', I32),
+    ('tree', DYN)))}
 BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227, UNIT_AT=228,
                UNITS=229, JOIN=230, UNIT_STRING=231, ITEMS_APPEND=232, ITEMS_SPLICE=233,
                ITEMS_RANGE=234, ITEMS_FIND=235, UNITS_FIND=236, OWN_KEYS=237, PROTECT=64,
@@ -751,6 +752,8 @@ traps('bytes', lambda f: f.print(f.memory('bytes', far(f), f.i32(1))))
 traps('units', lambda f: f.print(f.memory('units', far(f), f.i32(1))))
 traps('data', lambda f: f.memory('data', far(f), f.string('x')))
 traps('unit_data', lambda f: f.show(f.memory('unit_data', far(f), f.string('x'), f.i32(1))))
+traps('tree_data', lambda f: f.show(f.memory('tree_data', far(f), f.string('x'), f.i32(1))))
+traps('tree', lambda f: f.print(f.memory('tree', far(f), f.i32(1))))
 
 
 @program()

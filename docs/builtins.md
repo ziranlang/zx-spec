@@ -220,6 +220,9 @@ An argument of another type goes to `other`. So does a receiver of 133, 143, 145
 that may not be a plain element for 150. The operations 129 to 131 take any object
 with a length.
 
+An array needs no registration to become text: without a registered `toString` it
+is the text of 165, and without a registered `join` that of 164.
+
 ### Pattern callouts
 
 A callout in a pattern fails the path being tried:

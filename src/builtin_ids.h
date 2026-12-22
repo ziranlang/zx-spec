@@ -366,9 +366,9 @@ enum {
   /* PATTERN_COMPILE(text, options) compiles a pattern in the default syntax
      of PCRE2 10.49 over UTF-16 code units, without \C. Option bits: 1
      ignores case; 2 matches Unicode code points, where a lone surrogate in
-     a text reads as U+FFFD; 4 lets a back reference to an unset group match
-     the empty text; 8 says the caller ignores a group that was set in an
-     earlier repetition of a group around it, so a match may leave it unset.
+     a text reads as U+FFFD; 4 says the caller ignores a group that was set
+     in an earlier repetition of a group around it, so a match may leave it
+     unset.
      It gives a pattern, or the reason as text when the pattern does not
      compile or this runner cannot match it exactly. Any other operand is
      an error. */
@@ -385,14 +385,16 @@ enum {
      A matcher limit reached, a start inside a surrogate pair of a
      code-point pattern and any other operand are errors. */
   ZX_BUILTIN_PATTERN_MATCH,
+  /* STATE_NAME(value) is the class name given to the value's hidden state
+     by STATE_SET, or undefined when it has none. It runs no program code. */
+  ZX_BUILTIN_STATE_NAME,
   /* METHOD_DEFINE(core, name, length, other, ...) registers methods of plain
      values. METHOD runs the core operation of that number for operands it
      covers and calls other(receiver, arguments, method) for the rest, where
      method runs this same method whatever its name leads to by then. An
      undefined `other` keeps the one already registered. A single text lists
      methods without a function of their own: each name, then its core number
-     and its length as code units from 256 up. The number before this one is
-     not given out yet. */
+     and its length as code units from 256 up. */
   ZX_BUILTIN_METHOD_DEFINE = 287,
   /* LOCALE(operation, operands) reads the host's locale data: tags, patterns,
      number, date and list text, plural forms, names, order, text boundaries
@@ -433,7 +435,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && (id < 58 || id > 61) &&
-         (id < 94 || id > 102) && id != 286 && id != 111 &&
+         (id < 94 || id > 102) && id != 111 &&
          id != 113 && id != 135 && id != 186 &&
          id != 187 && id != 190;
 }

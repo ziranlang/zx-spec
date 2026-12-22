@@ -268,7 +268,7 @@ def integer_arithmetic(p):
 @program()
 def comparisons(p):
     """
-    1 0
+    true false
     false true
     false true false false
     true

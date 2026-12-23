@@ -93,6 +93,17 @@ one answers as shown; it does not refuse the image.
 | `QUERY_SELECTOR`, `ELEMENT_BY_ID`, `DOM_PARSER`, `PARSE_HTML_UNSAFE` | An HTML document | Error |
 | `C_ENVIRONMENT`, `C_SYSTEM`, `C_TERMINATE` | A process | Undefined, −1, error |
 
+**Is there a page?** The import `html.document` gives the same document. Called with
+the operand `true` it gives the document only if the program shows a page: always in a
+browser's page, elsewhere for a program with a view. Otherwise it gives undefined, also on
+a host that has no HTML documents. A host from before this rule ignores the operand and
+gives the document, or stops the start if it has none. Compilers use this for code that
+asks where it runs, such as `typeof window`.
+
+**Limit.** An app compiled to a native program has no HTML document yet, so it gives
+undefined there even while it shows a window. A browser's worker shows no page either.
+JavaScript's `self` follows the page as well, so for now it is missing in a worker.
+
 ## Ending
 
 The host closes the services and frees the program after its last pending work.

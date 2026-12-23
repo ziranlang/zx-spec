@@ -499,8 +499,11 @@ happens on a host that lacks one.
 
 `LOCALE` gives a language module the host's locale data. Tags are BCP 47
 language tags. An operand that the data rejects, such as a malformed tag, gives
-undefined; an operand of the wrong type is an error. So is every operation but
-0 and 5 on a host without locale data.
+undefined; an operand of the wrong type is an error.
+
+A host without locale data gives undefined for 0 and 5. It still answers 8 for a zone
+that its system knows, and 13 for patterns of the letters `y`, `M`, `d`, `H`, `m` and
+`s`, in digits. Every other operation is an error there.
 
 | No. | Operands | Result |
 | ---: | --- | --- |

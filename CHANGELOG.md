@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The import `html.document` called with `true` gives the document only if the program shows a page.
+- `LOCALE` without locale data still knows the time zones of the system and writes dates in digits.
 - Leading mode `4` of `FUNCTION_WRAP` (185) gives a function its receiver and the function being constructed.
 - Argument mode `1` of `FUNCTION_WRAP` (185) gives a fresh array of all arguments instead of a JavaScript arguments object.
 - Eight functions of JavaScript's `Object` (132, 137, 142, 146, 149, 151, 154, 155) are retired; `ziran/javascript` has them.

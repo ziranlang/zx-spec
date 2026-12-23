@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Up to 4,000 calls can be active in one execution, instead of 512.
 - `METHODS` (290) gives the methods that an image registered for a kind of value, and the functions that only the runner has for iterators and functions.
 - `INSTANCE` makes a record an instance of a class, whose parent the Parents table names.
 - The memory operations `tree-data` (18) and `tree` (19) turn a whole plain value into bytes and back.

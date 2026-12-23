@@ -103,6 +103,8 @@ each other, in these points.
 | `HANDLE_CALL`, `FIBER_…`, `FRAME_…`, `FUNCTION_INFO`, `FUNCTION_LINES`, `CAPTURE`, `GC_COUNT`, `GC_AUTOMATIC` | Browser runner without the C engine | An error says that the runner lacks them |
 | Byte strings, `INVOKE_VALUES`, `VALUE_ID`, `IS_CLOSURE`, `PARAMETER_TYPE`, `USERDATA_STATE`, `IS_ACCESSOR` | Browser runner without the C engine | An error says `invalid builtin` |
 | Access outside memory in compiled code | 32-bit hosts | Unchecked, as [Traps](execution.md#traps) allows |
+| Active calls | C engine for the browser | 512 at most, because the stack of a page ends before 1,000 |
+| Active calls | Browser runner without the C engine | As many as the stack of the page allows. The error is a `RangeError` with the browser's own message |
 | Active calls | C engine built with Asyncify for the browser | JavaScript's own stack ends before 512 calls. The page reports it as its own error |
 | Exit status after a stack switch | C engine built with Asyncify under Node.js | An uncaught error or a trap is reported, but Emscripten ends the process with status 0 |
 | Access outside memory, and an error from `finally` | Ziran 0.11.0 and older | The access is unchecked, and the C engine drops the error |

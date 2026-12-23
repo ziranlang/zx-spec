@@ -164,7 +164,7 @@ A call through `CALL` packs its arguments. For a positional target, missing
 arguments are undefined and extra ones are dropped. A packed target sees the
 exact count through `argument.get` and `argument.rest`. **R**
 
-Up to 512 calls can be active at a time in one execution. The next one throws a
+Up to 4,000 calls can be active at a time in one execution. The next one throws a
 `RangeError` with the message `stack overflow (function call depth exceeded)`.
 A runner whose host has less stack than that reports the same error earlier; it
 never crashes and never lets the overflow pass unnoticed. **R**
@@ -310,7 +310,7 @@ value)` runs it until it yields, returns or throws, and returns `[0, value]`,
 function's argument; later ones make it the result of the `FIBER_YIELD` that
 suspended the fiber. **R**
 
-A fiber has its own 512 active calls and shadow stack. It shares slots, cells,
+A fiber has its own 4,000 active calls and shadow stack. It shares slots, cells,
 memory and the promise queue. Resuming a fiber that is running, that is resuming
 another or that has finished is an error.
 
@@ -329,7 +329,7 @@ but reports what it cannot do as an error, never as a wrong result.
 
 | Limit | Value |
 | --- | ---: |
-| Active calls in one execution | 512 |
+| Active calls in one execution | 4,000 |
 | Linear memory | 4 GiB − 64 KiB |
 | Largest single allocation | 2 GiB |
 | Shadow stack, main execution | 1 MiB |

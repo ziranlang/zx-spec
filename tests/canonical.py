@@ -189,10 +189,10 @@ class Function:
             if len(given) == 1 and block not in pinned:
                 yield 'parameter', f'parameter {value} of block {block} is always {given.pop()}'
         if not debug:
+            exits = any(code[-1][0] == SCOPE_EXIT for _, code in self.blocks)
             for index in range(1, len(self.blocks)):
                 if len(incoming[index]) == 1 and not self.blocks[index][0]:
                     source, op, _ = incoming[index][0]
-                    exits = self.blocks[index][1][-1][0] == SCOPE_EXIT
                     if source == index - 1 and op == JUMP and not (exits and source == 0):
                         yield 'block', f'block {index} only continues block {source}'
 

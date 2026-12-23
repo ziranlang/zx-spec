@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The canonical form joins no block of a function with a `scope.exit` to its entry block, whose values outlive all others.
 - The import `html.document` called with `true` gives the document only if the program shows a page.
 - `LOCALE` without locale data still knows the time zones of the system and writes dates in digits.
 - Leading mode `4` of `FUNCTION_WRAP` (185) gives a function its receiver and the function being constructed.

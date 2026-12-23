@@ -67,8 +67,8 @@ Three exceptions keep the meaning of a program:
 
 - The entry block keeps all its parameters, because they are the function's.
 - The target of a `scope.exit` keeps all its parameters, because their number
-  says which values stay alive. A block that ends in `scope.exit` is not joined
-  to the entry block.
+  says which values stay alive. No block of a function with a `scope.exit` is
+  joined to the entry block, whose values outlive all others.
 - A function with `debug.info` or `debug.scope` keeps its blocks, because a
   debugger can stop there.
 

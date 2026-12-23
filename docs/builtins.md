@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 290 slots (0 to
-289): 227 are in use and [63 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 290 up.
+that is taken out of use is never given out again. There are 291 slots (0 to
+290): 228 are in use and [63 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 291 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -116,6 +116,7 @@ the operation one of those in the second.
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each or one text that lists several. Gives undefined |
 | 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
 | 289 | `INSTANCE` | kind, record, optional number of fields | Makes a record that nothing changed yet an instance of the class with this [kind](execution.md#parents), and gives it. The number, 0 to 65535, is how many fields the record is going to have; it changes nothing but speed |
+| 290 | `METHODS` | kind | An array with the name, the core number and a function for each [method](#methods-of-plain-values) that the image has registered for this [kind](execution.md#parents) of value, in no set order. The function runs the method on its receiver and is a new one each time |
 
 ### Methods of plain values
 

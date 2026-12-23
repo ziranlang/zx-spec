@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `METHODS` (290) gives the methods that an image registered for a kind of value.
 - `INSTANCE` makes a record an instance of a class, whose parent the Parents table names.
 - The memory operations `tree-data` (18) and `tree` (19) turn a whole plain value into bytes and back.
 - `convert` mode 10 turns a float into an `i32` modulo 2³², with zero for NaN and infinities. It never throws.

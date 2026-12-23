@@ -31,7 +31,7 @@ BUILTIN = dict(PRINT=0, STRING=2, SAME_VALUE=206, VALUE_TYPE=218, LENGTH_OF=227,
                AWAITABLE_PARENT=273, JOB_ENQUEUE=274, TASK_FINISH=275,
                STATE_SET=276, STATE_GET=277, TEXT_HASH=278, TABLE_CHANGES=279,
                MAP=105, CONSTRUCT=257, METHOD_DEFINE=287,
-               CALL_THIS=256)
+               CALL_THIS=256, ERROR_TEXT=291)
 
 
 def settled(function, value):
@@ -603,6 +603,24 @@ def uncaught_error(p):
     """
     f = p.main
     f.say('before')
+    f.throw(f.string('gone'))
+
+
+@program(ends='with an error')
+def programs_describe_uncaught_errors(p):
+    """
+    first gone
+    second gone
+    """
+    first, second, third = (p.function([DYN], DYN) for _ in range(3))
+    for f, name in ((first, 'first'), (second, 'second'), (third, 'third')):
+        f.print(f.string(name), f.values[0])
+    first.throw(first.string('no answer'))
+    second.ret(second.string('described'))
+    third.ret(third.undefined())
+    f = p.main
+    for g in (first, second, first, third):
+        f.builtin('ERROR_TEXT', f.closure(g))
     f.throw(f.string('gone'))
 
 

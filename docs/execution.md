@@ -203,6 +203,17 @@ on unchanged. Frontends use that to carry a `return` (tag 2), `break` (3) or
 The shadow stack returns to its level at the `TRY` before `catch` runs. Changes
 to slots, cells, objects and memory that happened before the error stay.
 
+### Errors that nothing catches
+
+An error that leaves the program, or that an awaitable keeps and nothing asks for,
+is reported by the runner. Only the program knows how its language writes such a
+value. `ERROR_TEXT(function)` adds a function that does: the runner calls the
+added functions with the value, in the order they were added, and reports the
+first text that one returns. Any other result, or an error inside the function,
+means that it does not know the value. When none of them knows it, the runner uses
+its own words. The functions run at most once per error, after every `finally`,
+and may end the program. **R**
+
 ## Traps
 
 A trap ends the program. There is one cause: a load, a store or a bulk memory

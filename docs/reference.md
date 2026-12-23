@@ -613,6 +613,13 @@ enum {
   ZX_BUILTIN_LOCALE,
   ZX_BUILTIN_INSTANCE = 289,
   ZX_BUILTIN_METHODS = 290,
+  /* ERROR_TEXT(function) adds a function that describes thrown values. For a
+     value that nothing catches, the runner calls these functions with it in
+     the order they were added, and reports the first text that one gives. Any
+     other result, or an error in the function, means it does not know the
+     value; with none that does, the runner uses its own words. Adding the same
+     function again changes nothing. Any other operand is an error. */
+  ZX_BUILTIN_ERROR_TEXT = 291,
   ZX_BUILTIN_COUNT
 };
 

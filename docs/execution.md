@@ -128,7 +128,8 @@ which it makes first if needed, or none without a base. The initializer runs at
 most once per kind and realm, when the first of these needs the parent:
 
 - a read, a write or a check that comes to the parent with a key in the record's
-  names or with a symbol;
+  names, with the name of a method that the image has
+  [registered](builtins.md#methods-of-plain-values) for the kind, or with a symbol;
 - asking for the parent, for example with operation 7 or `PROTOTYPE`, listing
   keys through the parents, or following them to compare objects.
 
@@ -136,7 +137,7 @@ Any other text key passes over a parent that does not exist yet and goes on at
 the parent of its base kind by the same rule, without making the first. A key
 added later to the parent of records is thus found through an array whose own
 parent was never needed. The names must hold every own text key that the
-initializer gives the parent; another one is an error. Defining, deleting and
+initializer gives the parent, except registered methods; another one is an error. Defining, deleting and
 listing a value's own keys never need the parent.
 
 From then on the parent is an ordinary object. Changes to it are seen by every
@@ -151,8 +152,8 @@ parent it is making is an error. It can use operations on own keys, such as
 whose parent is being made, for an initializer that gives such an object as the parent.
 
 A parent can hold the functions of [`METHODS`](builtins.md#methods-of-plain-values).
-A method that the image registers after the parent was made is added to it when its
-names hold the name and it has no such key yet. **R**
+A method that the image registers after the parent was made is added to it when it
+has no such key yet. **R**
 
 ## Calls
 

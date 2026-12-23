@@ -336,29 +336,24 @@ enum {
   ZX_BUILTIN_SYMBOL_FOR,
   /* Retired slot 130 stays unassigned. */
   ZX_BUILTIN_WELL_KNOWN_SYMBOL = 131,
-  ZX_BUILTIN_OBJECT_SYMBOLS,
-  ZX_BUILTIN_JSX_BINDING,
+  /* Retired slot 132 stays unassigned. */
+  ZX_BUILTIN_JSX_BINDING = 133,
   ZX_BUILTIN_ITERATOR_OPEN,
   /* Retired slot 135 stays unassigned. */
   ZX_BUILTIN_OBJECT_VALUES = 136,
-  ZX_BUILTIN_OBJECT_NAMES,
-  ZX_BUILTIN_OBJECT_ENTRIES,
-  /* Retired slots 139 through 141 stay unassigned. */
-  ZX_BUILTIN_OBJECT_GROUP_BY = 142,
-  ZX_BUILTIN_OBJECT_ASSIGN,
+  /* Retired slot 137 stays unassigned. */
+  ZX_BUILTIN_OBJECT_ENTRIES = 138,
+  /* Retired slots 139 through 142 stay unassigned. */
+  ZX_BUILTIN_OBJECT_ASSIGN = 143,
   ZX_BUILTIN_OBJECT,
   ZX_BUILTIN_OBJECT_DESCRIPTOR,
-  ZX_BUILTIN_OBJECT_DESCRIPTORS,
-  ZX_BUILTIN_OBJECT_CREATE,
+  /* Retired slots 146, 149, 151, 154 and 155 stay unassigned. */
+  ZX_BUILTIN_OBJECT_CREATE = 147,
   ZX_BUILTIN_OBJECT_DEFINE,
-  ZX_BUILTIN_OBJECT_DEFINE_MANY,
-  ZX_BUILTIN_OBJECT_FREEZE,
-  ZX_BUILTIN_OBJECT_SEAL,
-  ZX_BUILTIN_OBJECT_PREVENT,
+  ZX_BUILTIN_OBJECT_FREEZE = 150,
+  ZX_BUILTIN_OBJECT_PREVENT = 152,
   ZX_BUILTIN_OBJECT_EXTENSIBLE,
-  ZX_BUILTIN_OBJECT_FROZEN,
-  ZX_BUILTIN_OBJECT_SEALED,
-  ZX_BUILTIN_OBJECT_SET_PROTOTYPE,
+  ZX_BUILTIN_OBJECT_SET_PROTOTYPE = 156,
   /* Retired slots 157 through 168, 170 through 173, 175 and 176 stay
      unassigned. */
   ZX_BUILTIN_DELETE = 169,
@@ -652,11 +647,13 @@ enum {
 /* Table capacity includes holes. Check before decoding or dispatching a slot. */
 static inline int zx_wire_builtin_valid(uint32_t id) {
   return id < ZX_BUILTIN_COUNT && (id < 15 || id > 17) && id != 23 && id != 24 &&
-         (id < 139 || id > 141) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
+         (id < 139 || id > 142) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 &&
          (id < 58 || id > 61) && (id < 94 || id > 102) && id != 111 && id != 113 &&
-         id != 130 && id != 135 && id != 186 && id != 187 && id != 190;
+         id != 130 && id != 135 && id != 186 && id != 187 && id != 190 &&
+         id != 132 && id != 137 && id != 146 && id != 149 && id != 151 && id != 154 &&
+         id != 155;
 }
 
 #endif

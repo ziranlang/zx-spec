@@ -576,25 +576,17 @@ operations.
 | 124 | `URI_ERROR` | `URIError(…)` |
 | 125 | `AGGREGATE_ERROR` | `AggregateError(…)` |
 | 126 | `SUPPRESSED_ERROR` | `SuppressedError(…)` |
-| 132 | `OBJECT_SYMBOLS` | `Object.getOwnPropertySymbols` |
 | 136 | `OBJECT_VALUES` | `Object.values` |
-| 137 | `OBJECT_NAMES` | `Object.getOwnPropertyNames` |
 | 138 | `OBJECT_ENTRIES` | `Object.entries` |
 | 21 | `OBJECT_KEYS` | `Object.keys` |
-| 142 | `OBJECT_GROUP_BY` | `Object.groupBy` |
 | 143 | `OBJECT_ASSIGN` | `Object.assign` |
 | 144 | `OBJECT` | `Object(…)` |
 | 145 | `OBJECT_DESCRIPTOR` | `Object.getOwnPropertyDescriptor` |
-| 146 | `OBJECT_DESCRIPTORS` | `Object.getOwnPropertyDescriptors` |
 | 147 | `OBJECT_CREATE` | `Object.create` |
 | 148 | `OBJECT_DEFINE` | `Object.defineProperty` |
-| 149 | `OBJECT_DEFINE_MANY` | `Object.defineProperties` |
 | 150 | `OBJECT_FREEZE` | `Object.freeze` |
-| 151 | `OBJECT_SEAL` | `Object.seal` |
 | 152 | `OBJECT_PREVENT` | `Object.preventExtensions` |
 | 153 | `OBJECT_EXTENSIBLE` | `Object.isExtensible` |
-| 154 | `OBJECT_FROZEN` | `Object.isFrozen` |
-| 155 | `OBJECT_SEALED` | `Object.isSealed` |
 | 156 | `OBJECT_SET_PROTOTYPE` | `Object.setPrototypeOf` |
 | 174 | `ATOMICS` | Gives the `Atomics` object; takes no operands |
 | 177 | `BOOLEAN` | `Boolean(…)` |
@@ -629,6 +621,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 64 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 130, 135, 139 to 141,
-157 to 168, 170 to 173, 175, 176, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+These 72 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 130, 132, 135, 137,
+139 to 142, 146, 149, 151, 154, 155, 157 to 168, 170 to 173, 175, 176, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

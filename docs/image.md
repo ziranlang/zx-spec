@@ -548,7 +548,10 @@ caller then performs the full iterator step exactly once. Length is read on
 every advance. Exhaustion, abrupt completion and iterator close retain their
 ordinary behavior.
 
-For the function wrapper builtin, argument mode `2` supplies a fresh array
+For the function wrapper builtin, leading mode `1` supplies the receiver as the
+first private parameter, `2` and `3` the function being constructed (`3` says that
+the body makes the object), and `4` an array of the receiver and the function being
+constructed. Mode `0` omits it. List mode `2` supplies a fresh array
 of only the rest arguments as the last private parameter. Mode `1` supplies a fresh
 array of all arguments. Mode `0` omits that private parameter.
 

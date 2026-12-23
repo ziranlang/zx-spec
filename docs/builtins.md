@@ -613,7 +613,7 @@ them for a part of the language.
 | 134 | `ITERATOR_OPEN` | value | The iterator that the value's `Symbol.iterator` method gives, or the value itself when it has none. An error unless that is an object |
 | 169 | `DELETE` | object, key | The `delete` operator |
 | 184 | `BOXED_IS` | value, kind | Whether the value is an object that wraps a string (kind 2), number (32), big integer (114), symbol (128) or boolean (177). It reads the wrapped value itself, so no property or prototype changes the result. Any other kind is an error |
-| 185 | `FUNCTION_WRAP` | closure, receiver?, new target?, mode | A function that also takes its receiver, the class that was constructed or a list of its arguments. The [mode](image.md#typed-compatibility-intrinsics) selects the list |
+| 185 | `FUNCTION_WRAP` | closure, leading, list, length | A function that also takes its receiver, the function being constructed or a list of its arguments. [Two modes](image.md#typed-compatibility-intrinsics) select them |
 | 189 | `TEMPLATE_OBJECT` | array, array | The strings of a tagged template: cooked and raw |
 | 191 | `CREATE_REALM` | | A separate set of builtin objects |
 | 192 | `DYNAMIC_IMPORT` | importing module, specifier, options | A promise of the namespace of the module that the specifier names for the importing one, which is given by index or name. It is rejected for a module that is not in the image |

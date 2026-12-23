@@ -147,7 +147,12 @@ having none: `PARENT_SET` gives 0 for it.
 If the initializer throws, nothing is stored and the operation throws the same
 value; the next one calls the initializer again. An initializer that needs the
 parent it is making is an error. It can use operations on own keys, such as
-`PROPERTY_DEFINE`, and the parent of any other kind. **R**
+`PROPERTY_DEFINE`, and the parent of any other kind. `OBJECT` can wrap a plain value
+whose parent is being made, for an initializer that gives such an object as the parent.
+
+A parent can hold the functions of [`METHODS`](builtins.md#methods-of-plain-values).
+A method that the image registers after the parent was made is added to it when its
+names hold the name and it has no such key yet. **R**
 
 ## Calls
 

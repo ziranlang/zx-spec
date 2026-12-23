@@ -116,7 +116,7 @@ the operation one of those in the second.
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each or one text that lists several. Gives undefined |
 | 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
 | 289 | `INSTANCE` | kind, record, optional number of fields | Makes a record that nothing changed yet an instance of the class with this [kind](execution.md#parents), and gives it. The number, 0 to 65535, is how many fields the record is going to have; it changes nothing but speed |
-| 290 | `METHODS` | kind | An array with the name, the core number and a function for each [method](#methods-of-plain-values) that the image has registered for this [kind](execution.md#parents) of value, in no set order. The function runs the method on its receiver and is a new one each time |
+| 290 | `METHODS` | kind | An array with the name, the core number and a function for each [method](#methods-of-plain-values) that the image has registered for this [kind](execution.md#parents) of value, in no set order. The function runs the method on its receiver and is a new one each time. Some kinds add [functions of the runner](#functions-of-the-runner), with core number 0 |
 
 ### Methods of plain values
 
@@ -278,6 +278,24 @@ undefined and whether the table is a map if 257 or 258 was replaced or the table
 class of its own. It is called with the table, undefined, the open iterator, its last
 item and true if that item is another object than a plain array. Without 270 both
 cases are type errors.
+
+### Functions of the runner
+
+`METHODS` also gives what only the runner can do for a kind, for the initializer of
+its parent. They are no methods of the values:
+
+| Kind | Name | The function |
+| --- | --- | --- |
+| 20 – 23 | `next` | Advances the iterator that is its receiver and gives `{value, done}` |
+| 20 – 23 | `open` | Gives a new iterator of this kind over its receiver, an array, a string, a `Map` or a `Set` |
+| 3 | `inherits` | Whether the function that is its receiver has its `prototype` among the parents of the operand |
+| 3 | `compile` | Makes a function from source text. Only on hosts that bring a compiler |
+| 17 | `kind` | The [kind](#numeric-arrays) of its operand, a numeric array; undefined for any other value |
+| 17 | `from`, `of` | Operations 2 and 1 of `NUMERIC_ARRAY` for the constructor that is its receiver |
+| 17 | `buffer`, `byteLength`, `byteOffset`, `length` | Reads that of its receiver, a numeric array |
+| 49 – 63 | `construct` | Makes a value of this kind when constructed. A new function each time |
+| 51 | `fromBase64`, `fromHex` | Operations 5 and 4 of `NUMERIC_ARRAY` |
+| 49, 60, 63 | the accessors and methods of `ArrayBuffer`, `DataView` and `SharedArrayBuffer` in ECMAScript | Reads or changes its receiver. An accessor gives its value when called without operands |
 
 ### Pattern callouts
 

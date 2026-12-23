@@ -651,9 +651,8 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 &&
          (id < 58 || id > 61) && (id < 94 || id > 102) && id != 111 && id != 113 &&
-         id != 130 && id != 135 && id != 186 && id != 187 && id != 190 &&
-         id != 132 && id != 137 && id != 146 && id != 149 && id != 151 && id != 154 &&
-         id != 155;
+         id != 130 && id != 135 && id != 186 && id != 187 && id != 190 && id != 132 &&
+         id != 137 && id != 146 && id != 149 && id != 151 && id != 154 && id != 155;
 }
 
 #endif
@@ -1602,9 +1601,8 @@ static inline int zx_signature_initializer(const ZxWireSignature *s,
   return !captures && !s->arity && !s->result && !s->convention;
 }
 
-/* A lazy member's initializer receives the closure and returns the value. The
-   initializer of a parent receives the kind and returns the parent. */
-static inline int zx_signature_lazy_initializer(const ZxWireSignature *s,
+/* The initializer of a parent receives the kind and returns the parent. */
+static inline int zx_signature_parent_initializer(const ZxWireSignature *s,
                                                 uint32_t captures) {
   return !captures && s->arity == 1 && zx_image_word(s->types) == ZX01_DYN &&
          s->result == ZX01_DYN && !s->convention;
@@ -1793,14 +1791,11 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 
 #define ZX_IMAGE_MAGIC "ZX01"
 #define ZX01_FEATURES 7u
-/* Optional: the image ends with a table of lazy members. */
-#define ZX01_FEATURE_LAZY_MEMBERS 8u
-/* Optional: a table of parents for kinds of values follows it. */
+/* Optional: the image ends with a table of parents for kinds of values. */
 #define ZX01_FEATURE_PARENTS 16u
 /* Optional: a list of source lines for each function comes last. */
 #define ZX01_FEATURE_LINES 32u
-#define ZX01_OPTIONAL_FEATURES                                                         \
-  (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS | ZX01_FEATURE_LINES)
+#define ZX01_OPTIONAL_FEATURES (ZX01_FEATURE_PARENTS | ZX01_FEATURE_LINES)
 /* The highest line that an image can name. */
 #define ZX01_LINE_MAX 0x3fffffu
 
@@ -2594,7 +2589,7 @@ static ZxWireSignature *signature_views;
 
 typedef struct {
   uint32_t signature, captures;
-  int initializer, lazy_initializer, debug_info;
+  int initializer, parent_initializer, debug_info;
   uint32_t instructions;
 } FunctionView;
 
@@ -3035,7 +3030,7 @@ static void scan(void) {
     f->initializer = initializers[owner] == i;
     ZxWireSignature signature = signature_views[f->signature];
     require(!f->initializer || zx_signature_initializer(&signature, f->captures));
-    f->lazy_initializer = zx_signature_lazy_initializer(&signature, f->captures);
+    f->parent_initializer = zx_signature_parent_initializer(&signature, f->captures);
     SsaScan s = {0};
     s.signature = signature;
     s.captures = f->captures;
@@ -3173,19 +3168,6 @@ static void scan(void) {
       word();
     }
   }
-  if (zx_image_word(data + 12) & ZX01_FEATURE_LAZY_MEMBERS) {
-    uint32_t members = vector(16);
-    require(members > 0);
-    uint32_t previous = 0;
-    for (uint32_t i = 0; i < members; i++) {
-      uint32_t record = index_of(functions);
-      require(!i || record > previous);
-      previous = record;
-      index_of(texts);
-      require(function_views[index_of(functions)].lazy_initializer);
-      require(word() <= 7);
-    }
-  }
   if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
     uint32_t parents = vector(16);
     require(parents > 0);
@@ -3196,7 +3178,7 @@ static void scan(void) {
       require(zx_parent_kind_valid(kind) && kind > previous);
       previous = kind;
       recorded[kind] = 1;
-      require(function_views[index_of(functions)].lazy_initializer);
+      require(function_views[index_of(functions)].parent_initializer);
       /* A base comes earlier in the table, so no parent can lead to itself. */
       uint32_t base = word();
       require(!base || (base < kind && recorded[base]));

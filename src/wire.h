@@ -11,14 +11,11 @@
 
 #define ZX_IMAGE_MAGIC "ZX01"
 #define ZX01_FEATURES 7u
-/* Optional: the image ends with a table of lazy members. */
-#define ZX01_FEATURE_LAZY_MEMBERS 8u
-/* Optional: a table of parents for kinds of values follows it. */
+/* Optional: the image ends with a table of parents for kinds of values. */
 #define ZX01_FEATURE_PARENTS 16u
 /* Optional: a list of source lines for each function comes last. */
 #define ZX01_FEATURE_LINES 32u
-#define ZX01_OPTIONAL_FEATURES                                                         \
-  (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS | ZX01_FEATURE_LINES)
+#define ZX01_OPTIONAL_FEATURES (ZX01_FEATURE_PARENTS | ZX01_FEATURE_LINES)
 /* The highest line that an image can name. */
 #define ZX01_LINE_MAX 0x3fffffu
 

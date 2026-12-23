@@ -213,7 +213,6 @@ class Image:
         self.root, self.entry, self.view = r.words(3)
         self.locations = r.vector(
             lambda: (tuple(r.words(6)), r.vector(lambda: tuple(r.words(2)))))
-        self.lazy = r.vector(lambda: tuple(r.words(4))) if features & 8 else []
         self.parents = r.vector(
             lambda: (*r.words(3), tuple(r.words(r.word())))) if features & 16 else []
         self.lines = self.source_lines(r) if features & 32 else None
@@ -282,14 +281,12 @@ class Image:
         return INTERFACES.index(name), entry[1]
 
     def reached(self):
-        """Functions that an initializer reaches through calls, closures and the
-        lazy members of the functions it reaches."""
+        """Functions that an initializer reaches through calls and closures."""
         pending = [m[1] for m in self.modules] + [parent[1] for parent in self.parents]
         seen = set(pending)
-        lazy = {owner: initializer for owner, _, initializer, _ in self.lazy}
         while pending:
             index = pending.pop()
-            found = [lazy[index]] if index in lazy else []
+            found = []
             for _, code in self.functions[index].blocks:
                 for op, args, _ in code:
                     found += functions(op, args)
@@ -362,8 +359,6 @@ class Image:
                 for j, (op, args, result) in enumerate(code):
                     yield (f'function {i}, block {b}, instruction {j}',
                            (op, result, operands(op, args)))
-        for owner, key, initializer, flags in self.lazy:
-            yield f'lazy member of function {owner}', (texts[key], initializer, flags)
         for kind, initializer, base, names in self.parents:
             yield f'parent of kind {kind}', (initializer, base, sorted(texts[n] for n in names))
 

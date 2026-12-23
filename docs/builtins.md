@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 292 slots (0 to
-291): 228 are in use and [64 are retired](#retired-numbers). A reader rejects a
+291): 220 are in use and [72 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 292 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may

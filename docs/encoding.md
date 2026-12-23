@@ -29,7 +29,7 @@ and padding is zero.
 - **revision.** An image has revision 2 exactly when it has a type descriptor.
 - **unused.** Every signature belongs to a function or an import, every byte
   record to a resource, and every function is reached from the initializer of a
-  module or a parent through `call`, `closure` and lazy members.
+  module or a parent through `call` and `closure`.
 - **order.** Each table has one order:
 
 | Table | Order |

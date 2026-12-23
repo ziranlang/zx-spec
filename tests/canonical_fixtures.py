@@ -168,36 +168,22 @@ def failing_operation_without_a_use(p):
     f.ret()
 
 
-def with_tables(p, lazy=(), parents=()):
+def with_parents(p, *parents):
     """The image of P with the tables that feature bits 3 and 4 announce."""
     data = bytearray(p.image())
-    if lazy:
-        data += struct.pack('<I', len(lazy)) + b''.join(struct.pack('<4I', *m) for m in lazy)
-    if parents:
-        data += struct.pack('<I', len(parents))
-        for kind, initializer, base, names in parents:
-            data += struct.pack(f'<{4 + len(names)}I', kind, initializer, base, len(names), *names)
-    struct.pack_into('<II', data, 8, len(data), 7 | 8 * bool(lazy) | 16 * bool(parents))
+    data += struct.pack('<I', len(parents))
+    for kind, initializer, base, names in parents:
+        data += struct.pack(f'<{4 + len(names)}I', kind, initializer, base, len(names), *names)
+    struct.pack_into('<II', data, 8, len(data), 7 | 16)
     return bytes(data)
 
 
 @case()
-def parent_and_lazy_member_keep_their_functions(p):
-    maker, member = p.function([DYN], DYN), p.function([DYN], DYN)
+def parent_keeps_its_function(p):
+    maker = p.function([DYN], DYN)
     maker.ret(0)
-    member.ret(0)
     p.main.ret()
-    return with_tables(p, [(p.index(maker), 0, p.index(member), 0)],
-                       [(1, p.index(maker), 0, [0]), (128, p.index(maker), 1, [])])
-
-
-@case('unused')
-def lazy_member_of_an_unused_function(p):
-    owner, member = p.function([DYN], DYN), p.function([DYN], DYN)
-    owner.ret(0)
-    member.ret(0)
-    p.main.ret()
-    return with_tables(p, [(p.index(owner), 0, p.index(member), 0)])
+    return with_parents(p, (1, p.index(maker), 0, [0]), (128, p.index(maker), 1, []))
 
 
 def with_lines(image, *lists):
@@ -263,8 +249,8 @@ def main():
         made.main.ret()
         for name, base in (('d', 1), ('e', 0)):
             paths[name] = Path(temporary) / name
-            paths[name].write_bytes(with_tables(
-                made, parents=[(1, 1, 0, []), (2, 1, base, [0])]))
+            paths[name].write_bytes(with_parents(
+                made, (1, 1, 0, []), (2, 1, base, [0])))
         for others, expected in (('dd', 0), ('de', 1)):
             result = subprocess.run([*tool, *(paths[o] for o in others)], capture_output=True)
             assert result.returncode == expected, (others, result)

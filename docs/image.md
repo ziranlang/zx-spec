@@ -69,11 +69,10 @@ space, reject any count that cannot fit in the remaining bytes.
 | 0           | Magic                 | ASCII `ZX01`, bytes `5a 58 30 31`         |
 | 4           | Revision              | `1` without descriptors, `2` with them    |
 | 8           | Total bytes           | Entire image including header and padding |
-| 12          | Required feature bits | `7` for compact instructions, blocks and text, plus `8` when the image has lazy members `16` when it has parents and `32` when it has lines |
+| 12          | Required feature bits | `7` for compact instructions, blocks and text, plus `16` when the image has parents and `32` when it has lines |
 
-Both revisions require bits 0–2. Bit 3 says the Lazy members table follows
-Locations, bit 4 that the Parents table comes after that, and bit 5 that Lines come
-last; without its bit a table is absent, not empty. Reject every other bit.
+Both revisions require bits 0–2. Bit 4 says that the Parents table follows
+Locations, and bit 5 that Lines come last; without its bit a table is absent, not empty. Reject every other bit.
 A zero feature word belongs to a superseded encoding. Reject it and rebuild the
 image from source.
 
@@ -93,14 +92,12 @@ one word. Forward table references are allowed and checked after decoding.
 | Resources  | `text mime, bytes payload`                                                                                                                           |
 | Entry      | `module root, global? program, global? view` with global indices relative to root                                                                    |
 | Locations  | `function, block, instruction, text file, line, column, vec(binding) names`                                                                          |
-| Lazy members | Only with feature bit 3. `function record, text key, function initializer, flags`, at least one, sorted by function record                          |
 | Parents    | Only with feature bit 4. `kind, function initializer, base kind or 0, vec(text name) names`, at least one, sorted by kind                                   |
 | Lines      | Only with feature bit 5. `blob` with a [list of source lines](#source-lines) for each function, in the order of the functions                             |
 
 <!-- zx-figure: layout -->
 
-- A lazy member gives every closure of one function record an own property that exists from the closure's creation and whose value the initializer computes when it is first needed, as [Execution](execution.md#lazy-members) describes. A function record has at most one. The initializer is capture-free, convention 0, `(dyn) → dyn`. Flags bit 0 makes the property writable, bit 1 enumerable and bit 2 configurable; readers reject every other bit. The key is text.
-- A parent record names the function that makes the parent of one [kind of value](execution.md#parents). A kind has at most one record, and unknown kinds are rejected. The initializer has the same form as that of a lazy member. The base is a kind with a lower number that has a record of its own, or 0 for none. The names, which may be none, are in increasing order of their text index without repeats.
+- A parent record names the function that makes the parent of one [kind of value](execution.md#parents). A kind has at most one record, and unknown kinds are rejected. The initializer is capture-free, convention 0, `(dyn) → dyn`. The base is a kind with a lower number that has a record of its own, or 0 for none. The names, which may be none, are in increasing order of their text index without repeats.
 - An export is `text name, global slot, descriptor?`. Revision 1 requires `none` in the third word. Revision 2 stores a descriptor word offset or `none` for an untyped export. Editor declarations derive from those descriptors.
 - An object descriptor has tag `2`, a text name or `none`, and a vector of fields. Each field contains a text name, the word offset of an earlier descriptor, and flags. Bit 0 marks an optional field and bit 1 marks a read-only field. Readers reject every other bit.
 

@@ -16,7 +16,7 @@ static ZxWireSignature *signature_views;
 
 typedef struct {
   uint32_t signature, captures;
-  int initializer, lazy_initializer, debug_info;
+  int initializer, parent_initializer, debug_info;
   uint32_t instructions;
 } FunctionView;
 
@@ -457,7 +457,7 @@ static void scan(void) {
     f->initializer = initializers[owner] == i;
     ZxWireSignature signature = signature_views[f->signature];
     require(!f->initializer || zx_signature_initializer(&signature, f->captures));
-    f->lazy_initializer = zx_signature_lazy_initializer(&signature, f->captures);
+    f->parent_initializer = zx_signature_parent_initializer(&signature, f->captures);
     SsaScan s = {0};
     s.signature = signature;
     s.captures = f->captures;
@@ -595,19 +595,6 @@ static void scan(void) {
       word();
     }
   }
-  if (zx_image_word(data + 12) & ZX01_FEATURE_LAZY_MEMBERS) {
-    uint32_t members = vector(16);
-    require(members > 0);
-    uint32_t previous = 0;
-    for (uint32_t i = 0; i < members; i++) {
-      uint32_t record = index_of(functions);
-      require(!i || record > previous);
-      previous = record;
-      index_of(texts);
-      require(function_views[index_of(functions)].lazy_initializer);
-      require(word() <= 7);
-    }
-  }
   if (zx_image_word(data + 12) & ZX01_FEATURE_PARENTS) {
     uint32_t parents = vector(16);
     require(parents > 0);
@@ -618,7 +605,7 @@ static void scan(void) {
       require(zx_parent_kind_valid(kind) && kind > previous);
       previous = kind;
       recorded[kind] = 1;
-      require(function_views[index_of(functions)].lazy_initializer);
+      require(function_views[index_of(functions)].parent_initializer);
       /* A base comes earlier in the table, so no parent can lead to itself. */
       uint32_t base = word();
       require(!base || (base < kind && recorded[base]));

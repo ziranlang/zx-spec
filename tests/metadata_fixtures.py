@@ -51,6 +51,7 @@ def fixtures():
                        (1, 0, [block(types, op(82))])])
     yield from lazy_fixtures()
     yield from parent_fixtures()
+    yield from line_fixtures()
 
 
 def lazy(members, signature=([8], 8, 0), captures=0, feature=15):
@@ -133,3 +134,55 @@ def parent_fixtures():
     yield 'parent-initializer-packed', False, parents([(1, 1, 0, [0])], signature=([8], 8, 1))
     yield 'parent-initializer-captures', False, parents([(1, 1, 0, [0])], captures=1)
     yield 'feature-bit-5', False, parents([(1, 1, 0, [0])], feature=55)
+
+
+def lines(*lists, raw=None, feature=39, padding=None):
+    """An image with a table of source lines. Both functions have six instructions."""
+    data = image(functions=[(0, 0, [block([], *([op(4, 8)] * 5), op(82))])] * 2)
+    lists = [bytes.fromhex(steps) for steps in lists]
+    table = bytes.fromhex(raw) if raw else b''.join(bytes([len(s)]) + s for s in lists)
+    padding = bytes(-len(table) % 4) if padding is None else padding
+    data = bytearray(data + words(len(table)) + table + padding)
+    data[8:16] = words(len(data), feature)
+    return bytes(data)
+
+
+def line_fixtures():
+    # Each wrong list stands beside the nearest right one. 14 is line 10.
+    for name, right, wrong in (
+            ('first-line', ('02', ''), ('00', '')),
+            ('first-line-negative', ('02', ''), ('01', '')),
+            ('first-line-highest', ('feffff03', ''), ('80808004', '')),
+            ('first-line-unfinished', ('9401', ''), ('94', '')),
+            ('second-from-first', ('04', '01'), ('04', '03')),
+            ('last-instruction', ('1435', ''), ('1436', '')),
+            ('every-instruction', ('14404040404040', ''), ('1440404040404040', '')),
+            ('step-back', ('0800', ''), ('0600', '')),
+            ('step-far', ('140f02c801', ''), ('14ff02c801', '')),
+            ('step-far-back', ('c8010f02c501', ''), ('c8010f02c701', '')),
+            ('step-highest', ('f8ffff0360', ''), ('f8ffff0370', '')),
+            ('step-without-change', ('143040', ''), ('143030', '')),
+            ('long-step-without-change', ('140f001a40', ''), ('140f001a0f051a0f0000', '')),
+            ('long-step-that-fits', ('140f001a', ''), ('140f0018', '')),
+            ('long-step-back-that-fits', ('140f0007', ''), ('140f0005', '')),
+            ('long-step-unfinished', ('140f00c801', ''), ('140f00c8', '')),
+            ('long-step-without-line', ('140f00c801', ''), ('140f00', '')),
+            ('long-step-empty', ('1400', ''), ('140f', '')),
+            ('long-step-gap-overlong', ('140f05c801', ''), ('140f8500c801', '')),
+            ('long-step-gap-overflow', ('140f05c801', ''), ('140fffffffff0fc801', '')),
+            ('long-step-change-overlong', ('140f05c801', ''), ('140f05c88100', '')),
+            ('long-step-change-overflow', ('140f05c801', ''), ('140f05ffffffff0f', ''))):
+        yield f'lines-{name}', True, lines(*right)
+        yield f'lines-{name}-wrong', False, lines(*wrong)
+    yield 'lines-second-function', True, lines('', '14')
+    yield 'lines-none', False, lines('', '')
+    yield 'lines-list-missing', False, lines('14')
+    yield 'lines-list-too-many', False, lines('14', '', '')
+    yield 'lines-list-size', True, lines(raw='011400')
+    yield 'lines-list-size-behind-the-end', False, lines(raw='051400')
+    yield 'lines-list-size-overlong', False, lines(raw='81001400')
+    yield 'lines-list-size-overflow', False, lines(raw='ffffffff7f00')
+    yield 'lines-without-bit', False, lines('14', '', feature=7)
+    yield 'lines-read-as-parents', False, lines('14', '', feature=23)
+    yield 'lines-padding', False, lines('14', '', padding=b'\1')
+    yield 'lines-padding-missing', False, lines('14', '', padding=b'')

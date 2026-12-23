@@ -216,7 +216,40 @@ class Image:
         self.lazy = r.vector(lambda: tuple(r.words(4))) if features & 8 else []
         self.parents = r.vector(
             lambda: (*r.words(3), tuple(r.words(r.word())))) if features & 16 else []
+        self.lines = self.source_lines(r) if features & 32 else None
         assert r.at == len(data), 'image length'
+
+    def source_lines(self, r):
+        """For each function None, or its first line and its (instruction, line) steps."""
+        def change():
+            word = r.leb()
+            return -(word >> 1) - 1 if word & 1 else word >> 1
+
+        end = r.word()
+        end += r.at
+        result, first = [], 0
+        for _ in self.functions:
+            stop = r.leb()
+            stop += r.at
+            if r.at == stop:
+                result.append(None)
+                continue
+            first += change()
+            line, after, steps = first, 0, []
+            while r.at < stop:
+                byte = r.data[r.at]
+                r.at += 1
+                gap, step = byte & 15, (byte >> 4) - 3
+                if gap == 15:
+                    gap, step = r.leb(), change()
+                line += step
+                steps.append((after + gap, line))
+                after += gap + 1
+            assert r.at == stop, 'line list'
+            result.append((first, steps))
+        assert r.at == end, 'lines'
+        r.align()
+        return result
 
     @staticmethod
     def module(r):
@@ -296,7 +329,11 @@ class Image:
         for i, function in enumerate(self.functions):
             for rule, detail in function.problems():
                 yield rule, f'function {i}: {detail}'
-
+        for i, lines in enumerate(self.lines or ()):
+            code = [op for _, block in self.functions[i].blocks for op, _, _ in block]
+            for at, line in lines[1] if lines else ():
+                if code[at] in PURE:
+                    yield 'lines', f'function {i}: line {line} begins at instruction {at}'
 
     def program(self):
         """Everything that affects a run, by content instead of by table index."""

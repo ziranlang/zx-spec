@@ -69,11 +69,11 @@ space, reject any count that cannot fit in the remaining bytes.
 | 0           | Magic                 | ASCII `ZX01`, bytes `5a 58 30 31`         |
 | 4           | Revision              | `1` without descriptors, `2` with them    |
 | 8           | Total bytes           | Entire image including header and padding |
-| 12          | Required feature bits | `7` for compact instructions, blocks and text, plus `8` when the image has lazy members and `16` when it has parents |
+| 12          | Required feature bits | `7` for compact instructions, blocks and text, plus `8` when the image has lazy members `16` when it has parents and `32` when it has lines |
 
 Both revisions require bits 0–2. Bit 3 says the Lazy members table follows
-Locations, and bit 4 that the Parents table comes after that; without its bit a
-table is absent, not empty. Reject every other bit.
+Locations, bit 4 that the Parents table comes after that, and bit 5 that Lines come
+last; without its bit a table is absent, not empty. Reject every other bit.
 A zero feature word belongs to a superseded encoding. Reject it and rebuild the
 image from source.
 
@@ -95,6 +95,7 @@ one word. Forward table references are allowed and checked after decoding.
 | Locations  | `function, block, instruction, text file, line, column, vec(binding) names`                                                                          |
 | Lazy members | Only with feature bit 3. `function record, text key, function initializer, flags`, at least one, sorted by function record                          |
 | Parents    | Only with feature bit 4. `kind, function initializer, base kind or 0, vec(text name) names`, at least one, sorted by kind                                   |
+| Lines      | Only with feature bit 5. `blob` with a [list of source lines](#source-lines) for each function, in the order of the functions                             |
 
 <!-- zx-figure: layout -->
 
@@ -314,6 +315,33 @@ first. Bit 7 means another group follows. Require a count of at least three,
 the shortest representation and at most five bytes. The fifth byte may be
 at most `0f`. Reject a missing final group or any redundant high zero group.
 Nested vectors, including branch arguments, retain their own counts as operands.
+
+### Source lines
+
+The Lines table tells which line of its source an instruction came from. Runners
+name lines in error traces with it. It never changes what a program does: an image
+without its Lines and without bit 5 is the same program.
+
+The table holds one list for each function and nothing else but the padding of the
+blob. A list starts with its size in bytes as an unsigned LEB128 integer. Size zero
+says that the image knows no lines of this function; at least one list must be
+longer. Next comes the line at which the function begins, as its difference from
+that of the nearest earlier function with a list, or from zero. The rest are steps:
+
+| Step | Meaning |
+| --- | --- |
+| One byte whose low four bits are 0–14 | They tell how many instructions to skip. The high four bits less 3 are the change of the line, from −3 to 12 |
+| Byte `0f`, then two unsigned LEB128 integers | How many instructions to skip, and the change of the line, for whatever does not fit one byte |
+
+A step gives the line of the instruction it stops at and of all after it, up to the
+next step. Instructions are counted through all blocks in the order of the file,
+and skipping starts behind the instruction of the step before. A difference `d` is
+written as `2d`, or as `−2d − 1` when it is negative.
+
+A reader rejects a list that ends inside a step or goes on behind its last one, a
+step that stops behind the last instruction of the function or at a `debug.info`,
+a line below 1 or above 4,194,303, a long step that fits one byte, and a step after
+the first that changes nothing.
 
 **Inputs.** For operations 12 through 26 only, both operands represent SSA
 values by distance. Let `next` count all parameters and non-void results so
@@ -602,7 +630,8 @@ reflected functions. Modules without a distinct source location use their
 identity as their diagnostic label. The compiler records the actual relative
 filename when a language adapter needs it. Literal output with no observable
 source frames needs no location record. The `line`, `debug.info` and
-`debug.scope` instructions remain separate from this table.
+`debug.scope` instructions remain separate from this table, and so do the
+[lines](#source-lines) of functions.
 
 Every operation that this page defines is recognized, and every reserved number
 is rejected. The generated [opcode index](reference.md#opcode-index)

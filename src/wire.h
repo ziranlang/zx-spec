@@ -15,7 +15,12 @@
 #define ZX01_FEATURE_LAZY_MEMBERS 8u
 /* Optional: a table of parents for kinds of values follows it. */
 #define ZX01_FEATURE_PARENTS 16u
-#define ZX01_OPTIONAL_FEATURES (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS)
+/* Optional: a list of source lines for each function comes last. */
+#define ZX01_FEATURE_LINES 32u
+#define ZX01_OPTIONAL_FEATURES                                                         \
+  (ZX01_FEATURE_LAZY_MEMBERS | ZX01_FEATURE_PARENTS | ZX01_FEATURE_LINES)
+/* The highest line that an image can name. */
+#define ZX01_LINE_MAX 0x3fffffu
 
 /* The kinds of values that can have a parent of their own. */
 static inline int zx_parent_kind_valid(uint32_t kind) {
@@ -383,6 +388,83 @@ static inline size_t zx01_write_u32(unsigned char *p, uint32_t value) {
     n++;
   } while (value);
   return n;
+}
+
+/* The lines of one function. After zx01_next_line returned 1, LINE is the line of
+ * the code from INSTRUCTION on, counted through all blocks. */
+typedef struct {
+  const unsigned char *at, *end;
+  uint32_t instruction, line, after;
+} Zx01Lines;
+
+static inline int64_t zx01_line_change(uint32_t word) {
+  return word & 1 ? -(int64_t)(word >> 1) - 1 : (int64_t)(word >> 1);
+}
+
+/* Opens the list at P and returns its size in bytes, or 0 when it is wrong. LINE
+ * goes from the first line of the function before to that of this one, and stays
+ * when this one has none. */
+static inline size_t zx01_open_lines(const unsigned char *p, size_t size,
+                                     uint32_t *line, Zx01Lines *out) {
+  uint32_t length, change = 0;
+  size_t head = zx01_read_u32(p, size, &length);
+  if (!head || length > size - head) {
+    return 0;
+  }
+  *out = (Zx01Lines){p + head, p + head + length, 0, 0, 0};
+  if (length) {
+    size_t span = zx01_read_u32(out->at, length, &change);
+    int64_t first = (int64_t)*line + zx01_line_change(change);
+    if (!span || first < 1 || first > ZX01_LINE_MAX) {
+      return 0;
+    }
+    out->at += span;
+    out->line = *line = (uint32_t)first;
+  }
+  return head + length;
+}
+
+/* 1 for another step, 0 at the end, -1 for a wrong list. */
+static inline int zx01_next_line(Zx01Lines *lines) {
+  if (lines->at == lines->end) {
+    return 0;
+  }
+  uint32_t byte = *lines->at++, gap = byte & 15, change;
+  int64_t step = (int64_t)(byte >> 4) - 3;
+  if (gap == 15) {
+    size_t span = zx01_read_u32(lines->at, (size_t)(lines->end - lines->at), &gap);
+    lines->at += span;
+    size_t rest = zx01_read_u32(lines->at, (size_t)(lines->end - lines->at), &change);
+    lines->at += rest;
+    step = rest ? zx01_line_change(change) : 0;
+    if (byte != 15 || !span || !rest || (gap < 15 && step >= -3 && step <= 12)) {
+      return -1;
+    }
+  }
+  int64_t line = (int64_t)lines->line + step;
+  if (gap >= UINT32_MAX - lines->after || line < 1 || line > ZX01_LINE_MAX ||
+      (!step && lines->after)) {
+    return -1;
+  }
+  lines->instruction = lines->after + gap;
+  lines->after = lines->instruction + 1;
+  lines->line = (uint32_t)line;
+  return 1;
+}
+
+/* Writes the step that skips GAP instructions and changes the line by STEP. It has
+ * at most 11 bytes. Returns its size, also when P is NULL. */
+static inline size_t zx01_write_line(unsigned char *p, uint32_t gap, int32_t step) {
+  int shorter = gap < 15 && step >= -3 && step <= 12;
+  if (p) {
+    *p = (unsigned char)(shorter ? gap | (uint32_t)(step + 3) << 4 : 15u);
+  }
+  if (shorter) {
+    return 1;
+  }
+  size_t n = 1 + zx01_write_u32(p ? p + 1 : NULL, gap);
+  uint32_t change = step < 0 ? 2u * (uint32_t)-(step + 1) + 1 : 2u * (uint32_t)step;
+  return n + zx01_write_u32(p ? p + n : NULL, change);
 }
 
 /* Instruction count code 3 has no spelling for counts zero through two. */

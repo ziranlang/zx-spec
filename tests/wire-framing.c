@@ -16,7 +16,8 @@ static ZxWireSignature *signature_views;
 
 typedef struct {
   uint32_t signature, captures;
-  int initializer, lazy_initializer;
+  int initializer, lazy_initializer, debug_info;
+  uint32_t instructions;
 } FunctionView;
 
 typedef struct {
@@ -487,6 +488,8 @@ static void scan(void) {
       }
       uint32_t operations = block.count;
       require(operations > 0);
+      function_views[i].debug_info |= !s.block && (data[at] & 127) == ZX01_DEBUG_INFO;
+      function_views[i].instructions += operations;
       for (uint32_t k = 0; k < operations; k++) {
         instruction(&s, k + 1 == operations);
       }
@@ -625,6 +628,27 @@ static void scan(void) {
         require(!j || name > last);
         last = name;
       }
+    }
+  }
+  if (zx_image_word(data + 12) & ZX01_FEATURE_LINES) {
+    uint32_t size = word(), first = 0;
+    require(size > functions && size <= length - at);
+    size_t end = at + size;
+    for (uint32_t i = 0; i < functions; i++) {
+      Zx01Lines lines;
+      size_t span = zx01_open_lines(data + at, end - at, &first, &lines);
+      require(span != 0);
+      int step;
+      while ((step = zx01_next_line(&lines)) > 0) {
+        require(lines.instruction < function_views[i].instructions &&
+                (lines.instruction || !function_views[i].debug_info));
+      }
+      require(!step);
+      at += span;
+    }
+    require(at == end);
+    while (at % 4) {
+      require(at < length && data[at++] == 0);
     }
   }
   require(at == length);

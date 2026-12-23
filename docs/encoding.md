@@ -42,6 +42,10 @@ and padding is zero.
 | Functions | The program's functions in the order of their modules, then functions the writer adds to read another module's slots, then those that write them |
 | Locations | Function, block, then instruction |
 
+- **lines.** Lines do not count as part of a program, so two writers may give
+  different ones, or none. `--same` ignores them. A step stops at an instruction
+  that can fail or act, never at one that [may go unused](#function-bodies).
+
 ## Function bodies
 
 - **branch.** The two edges of a `branch` differ in target or arguments. A branch

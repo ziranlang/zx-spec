@@ -200,6 +200,30 @@ def lazy_member_of_an_unused_function(p):
     return with_tables(p, [(p.index(owner), 0, p.index(member), 0)])
 
 
+def with_lines(image, *lists):
+    data = bytearray(image)
+    table = b''.join(bytes([len(steps)]) + steps for steps in lists)
+    data += struct.pack('<I', len(table)) + table + bytes(-len(table) % 4)
+    struct.pack_into('<II', data, 8, len(data), struct.unpack_from('<I', data, 12)[0] | 32)
+    return bytes(data)
+
+
+@case()
+def lines_of_effects(p):
+    p.main.say('x')
+    p.main.ret()
+    code = canonical.Image(p.image()).functions[0].blocks[0][1]
+    first = next(i for i, (op, _, _) in enumerate(code) if op not in canonical.PURE)
+    return with_lines(p.image(), bytes([20, first | 0x30]))
+
+
+@case('lines')
+def line_of_a_constant(p):
+    p.main.say('x')
+    p.main.ret()
+    return with_lines(p.image(), bytes([20, 0x30]))
+
+
 def pair(value, name):
     p = Program()
     p.texts[0] = name
@@ -230,6 +254,10 @@ def main():
         for other, expected in (('b', 0), ('c', 1)):
             result = subprocess.run([*tool, paths['a'], paths[other]], capture_output=True)
             assert result.returncode == expected, (other, result)
+        paths['lines'] = Path(temporary) / 'lines'
+        paths['lines'].write_bytes(with_lines(pair('x', 'a.ts'), bytes([20])))
+        result = subprocess.run([*tool, paths['a'], paths['lines']], capture_output=True)
+        assert result.returncode == 0, result
         made = Program()
         made.function([DYN], DYN).ret(0)
         made.main.ret()
@@ -240,7 +268,7 @@ def main():
         for others, expected in (('dd', 0), ('de', 1)):
             result = subprocess.run([*tool, *(paths[o] for o in others)], capture_output=True)
             assert result.returncode == expected, (others, result)
-    print(f'canonical form: {len(cases)} images, 4 comparisons')
+    print(f'canonical form: {len(cases)} images, 5 comparisons')
 
 
 if __name__ == '__main__':

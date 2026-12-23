@@ -115,7 +115,7 @@ the operation one of those in the second.
 | 286 | `STATE_NAME` | value | The class name its hidden state was given by `STATE_SET`; undefined without one |
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each or one text that lists several. Gives undefined |
 | 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
-| 289 | `INSTANCE` | kind, record | Makes a record that nothing changed yet an instance of the class with this [kind](execution.md#parents), and gives it |
+| 289 | `INSTANCE` | kind, record, optional number of fields | Makes a record that nothing changed yet an instance of the class with this [kind](execution.md#parents), and gives it. The number, 0 to 65535, is how many fields the record is going to have; it changes nothing but speed |
 
 ### Methods of plain values
 

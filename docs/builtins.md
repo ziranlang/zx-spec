@@ -528,8 +528,10 @@ undefined; an operand of the wrong type is an error. So is every operation but
 | 21 | tag, kind, string, index | `[start, end, word]` around the index: 0 characters, 1 words, 2 sentences. `word` is 1 for letters or digits. Undefined outside the string |
 | 22 | form, string | The normal form: 0 NFC, 1 NFD, 2 NFKC, 3 NFKD |
 
-Skeletons and patterns are those of Unicode's locale data. A number is a Number,
-or a string of decimal digits. A width is 0 (wide), 1 (short) or 2 (narrow).
+Skeletons and patterns are those of Unicode's locale data. Those that a host gives
+may begin with quoted text whose first character is U+0002. It is the host's own
+note, not part of the format, so pass it on with the rest. A number is a Number, or
+a string of decimal digits. A width is 0 (wide), 1 (short) or 2 (narrow).
 
 Formatted text is `[string, runs]`. Runs hold three numbers for each part of the
 string, in order: its end, its field and its side of a range (0 both, 1 start,

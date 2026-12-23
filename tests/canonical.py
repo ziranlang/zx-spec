@@ -200,7 +200,7 @@ class Function:
 class Image:
     def __init__(self, data):
         r = Reader(data)
-        _, self.revision, _, _ = r.words(4)
+        _, self.revision, _, features = r.words(4)
         self.texts = r.vector(r.text)
         self.bytes = r.vector(r.blob)
         self.signatures = r.vector(
@@ -213,6 +213,9 @@ class Image:
         self.root, self.entry, self.view = r.words(3)
         self.locations = r.vector(
             lambda: (tuple(r.words(6)), r.vector(lambda: tuple(r.words(2)))))
+        self.lazy = r.vector(lambda: tuple(r.words(4))) if features & 8 else []
+        self.parents = r.vector(
+            lambda: (*r.words(3), tuple(r.words(r.word())))) if features & 16 else []
         assert r.at == len(data), 'image length'
 
     @staticmethod
@@ -246,16 +249,19 @@ class Image:
         return INTERFACES.index(name), entry[1]
 
     def reached(self):
-        """Functions that an initializer reaches through calls and closures."""
-        pending = [m[1] for m in self.modules]
+        """Functions that an initializer reaches through calls, closures and the
+        lazy members of the functions it reaches."""
+        pending = [m[1] for m in self.modules] + [parent[1] for parent in self.parents]
         seen = set(pending)
+        lazy = {owner: initializer for owner, _, initializer, _ in self.lazy}
         while pending:
-            for _, code in self.functions[pending.pop()].blocks:
+            index = pending.pop()
+            found = [lazy[index]] if index in lazy else []
+            for _, code in self.functions[index].blocks:
                 for op, args, _ in code:
-                    for called in functions(op, args):
-                        if called not in seen:
-                            seen.add(called)
-                            pending.append(called)
+                    found += functions(op, args)
+            pending.extend(f for f in dict.fromkeys(found) if f not in seen)
+            seen.update(found)
         return seen
 
     def problems(self):
@@ -319,6 +325,10 @@ class Image:
                 for j, (op, args, result) in enumerate(code):
                     yield (f'function {i}, block {b}, instruction {j}',
                            (op, result, operands(op, args)))
+        for owner, key, initializer, flags in self.lazy:
+            yield f'lazy member of function {owner}', (texts[key], initializer, flags)
+        for kind, initializer, base, names in self.parents:
+            yield f'parent of kind {kind}', (initializer, base, sorted(texts[n] for n in names))
 
 
 def same(paths):

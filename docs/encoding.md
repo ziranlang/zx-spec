@@ -28,8 +28,8 @@ and padding is zero.
 - **repeat.** No two text, byte, signature or import records are equal.
 - **revision.** An image has revision 2 exactly when it has a type descriptor.
 - **unused.** Every signature belongs to a function or an import, every byte
-  record to a resource, and every function is reached from an initializer
-  through `call` and `closure`.
+  record to a resource, and every function is reached from the initializer of a
+  module or a parent through `call`, `closure` and lazy members.
 - **order.** Each table has one order:
 
 | Table | Order |

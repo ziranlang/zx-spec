@@ -128,8 +128,8 @@ enum {
       ZX_BUILTIN_IS_ERROR,
   ZX_BUILTIN_SYMBOL,
   ZX_BUILTIN_SYMBOL_FOR,
-  ZX_BUILTIN_SYMBOL_KEY_FOR,
-  ZX_BUILTIN_WELL_KNOWN_SYMBOL,
+  /* Retired slot 130 stays unassigned. */
+  ZX_BUILTIN_WELL_KNOWN_SYMBOL = 131,
   ZX_BUILTIN_OBJECT_SYMBOLS,
   ZX_BUILTIN_JSX_BINDING,
   ZX_BUILTIN_ITERATOR_OPEN,
@@ -450,7 +450,7 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 &&
          (id < 58 || id > 61) && (id < 94 || id > 102) && id != 111 && id != 113 &&
-         id != 135 && id != 186 && id != 187 && id != 190;
+         id != 130 && id != 135 && id != 186 && id != 187 && id != 190;
 }
 
 #endif

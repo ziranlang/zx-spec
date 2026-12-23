@@ -7,7 +7,7 @@ calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
 that is taken out of use is never given out again. There are 292 slots (0 to
-291): 229 are in use and [63 are retired](#retired-numbers). A reader rejects a
+291): 228 are in use and [64 are retired](#retired-numbers). A reader rejects a
 retired number and any number from 292 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
@@ -107,7 +107,12 @@ the operation one of those in the second.
 | 225 | `USERDATA_CLASS` | value | The name of a host object's kind; undefined for anything else |
 | 269 | `RESULT_TYPE` | value | The [declared result](image.md#typed-compatibility-intrinsics) of a closure; −1 for anything else |
 | 280 | `BOXED_VALUE` | object | The plain value the object wraps, read from the object itself; an error for one that wraps none |
+| 128 | `SYMBOL` | text? | A new unique key with that description |
+| 129 | `SYMBOL_FOR` | text | The unique key that every program and realm of this runner gets for the text |
 | 281 | `KEY_DESCRIPTION` | unique key | The description the key was made with; undefined for one made without |
+| 114 | `BIGINT` | whole number, Boolean, text or big integer | The big integer. A number that is not whole is a RangeError and a text that is no integer literal a SyntaxError |
+| 115 | `BIGINT_AS_INT_N` | whole number, big integer | The lowest bits of the integer, that many, read as a signed integer |
+| 116 | `BIGINT_AS_UINT_N` | whole number, big integer | The same bits as an unsigned integer |
 | 282 | `DIGITS` | big integer, radix 2–36 | The integer written in that radix, with lowercase letters and a leading `-` when negative |
 | 283 | `BIND` | function, receiver, array | A function that calls the function with that receiver and the array's items before its own arguments. Constructing it constructs the function with them, and an instance test asks the function. It has no own name or length |
 | 284 | `PATTERN_COMPILE` | text, option bits | A pattern in the default syntax of PCRE2 10.49 over code units, without `\C`; the reason as text when it does not compile or the runner cannot match it exactly. Bits: 1 ignores case, 2 matches code points (a lone surrogate reads as U+FFFD), 4 allows a group set only in an earlier repetition to be left unset |
@@ -560,9 +565,6 @@ operations.
 | 109 | `WEAK_REF` | `new WeakRef(…)` |
 | 110 | `FINALIZATION_REGISTRY` | `new FinalizationRegistry(…)` |
 | 112 | `ARRAY` | `Array(…)` |
-| 114 | `BIGINT` | `BigInt(…)` |
-| 115 | `BIGINT_AS_INT_N` | `BigInt.asIntN` |
-| 116 | `BIGINT_AS_UINT_N` | `BigInt.asUintN` |
 | 118 | `ERROR` | `Error(…)` |
 | 119 | `EVAL_ERROR` | `EvalError(…)` |
 | 120 | `RANGE_ERROR` | `RangeError(…)` |
@@ -572,9 +574,6 @@ operations.
 | 124 | `URI_ERROR` | `URIError(…)` |
 | 125 | `AGGREGATE_ERROR` | `AggregateError(…)` |
 | 126 | `SUPPRESSED_ERROR` | `SuppressedError(…)` |
-| 128 | `SYMBOL` | `Symbol(…)` |
-| 129 | `SYMBOL_FOR` | `Symbol.for` |
-| 130 | `SYMBOL_KEY_FOR` | `Symbol.keyFor` |
 | 132 | `OBJECT_SYMBOLS` | `Object.getOwnPropertySymbols` |
 | 136 | `OBJECT_VALUES` | `Object.values` |
 | 137 | `OBJECT_NAMES` | `Object.getOwnPropertyNames` |
@@ -628,6 +627,6 @@ them for a part of the language.
 
 ## Retired numbers
 
-These 63 slots once held functions that now live in language modules. A reader
-rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 135, 139 to 141,
+These 64 slots once held functions that now live in language modules. A reader
+rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 130, 135, 139 to 141,
 157 to 168, 170 to 173, 175, 176, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

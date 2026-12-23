@@ -106,11 +106,17 @@ that makes the parent of their whole kind:
 | 32 – 37 | Keyed tables, by the number of the function that makes them less 73: 105 (`MAP`) to 110 |
 | 49 – 63 | Buffers and numeric arrays, by their kind in `NUMERIC_ARRAY` plus 48 |
 | 64 – 72 | Errors that the runner throws itself, by the number of their class less 54: 118 (`ERROR`) to 126 |
+| 128 – 32767 | Instances of a class of the program, which numbers its classes itself |
 
 The runner gives no value the kinds 5, 6 and 13 to 17. They are parents that
 others share, and that compiled code gives its own values: of generator functions
 (5) and async generator functions (6), of iterators (13), async iterators (14),
 generators (15) and async generators (16), and of all numeric arrays (17).
+
+A class has a kind only when the program makes it once; its base is the kind of the
+class it extends, or of records, and its initializer gives the object that the
+class shares with its instances. Any other instance gets its parent with
+`PARENT_SET`. `INSTANCE` gives a record its class.
 
 A kind without a record in the image has no parent: a key that the value does
 not have is undefined when read and absent when checked, and a write adds it

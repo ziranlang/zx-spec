@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 289 slots (0 to
-288): 226 are in use and [63 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 289 up.
+that is taken out of use is never given out again. There are 290 slots (0 to
+289): 227 are in use and [63 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 290 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -115,6 +115,7 @@ the operation one of those in the second.
 | 286 | `STATE_NAME` | value | The class name its hidden state was given by `STATE_SET`; undefined without one |
 | 287 | `METHOD_DEFINE` | core, name, length, other, … | Registers [methods of plain values](#methods-of-plain-values), four operands each or one text that lists several. Gives undefined |
 | 288 | `LOCALE` | operation, array of operands | [Reads locale data](#locale-data) |
+| 289 | `INSTANCE` | kind, record | Makes a record that nothing changed yet an instance of the class with this [kind](execution.md#parents), and gives it |
 
 ### Methods of plain values
 

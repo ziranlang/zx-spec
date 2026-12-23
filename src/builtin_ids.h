@@ -405,6 +405,7 @@ enum {
      number, date and list text, plural forms, names, order, text boundaries
      and normal forms. builtins.md lists the operations. */
   ZX_BUILTIN_LOCALE,
+  ZX_BUILTIN_INSTANCE = 289,
   ZX_BUILTIN_COUNT
 };
 

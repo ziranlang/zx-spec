@@ -611,6 +611,7 @@ enum {
      number, date and list text, plural forms, names, order, text boundaries
      and normal forms. builtins.md lists the operations. */
   ZX_BUILTIN_LOCALE,
+  ZX_BUILTIN_INSTANCE = 289,
   ZX_BUILTIN_COUNT
 };
 
@@ -1796,7 +1797,8 @@ static inline int zx_ssa_use(const ZxSsaDominator *dom, uint32_t n,
 /* The kinds of values that can have a parent of their own. */
 static inline int zx_parent_kind_valid(uint32_t kind) {
   return (kind >= 1 && kind <= 17) || (kind >= 20 && kind <= 23) ||
-         (kind >= 32 && kind <= 37) || (kind >= 49 && kind <= 72);
+         (kind >= 32 && kind <= 37) || (kind >= 49 && kind <= 72) ||
+         (kind >= 128 && kind <= 32767);
 }
 
 /* ZX_IMAGE_REV_TYPES marks images that carry public type descriptors beside
@@ -3098,7 +3100,7 @@ static void scan(void) {
     uint32_t parents = vector(16);
     require(parents > 0);
     uint32_t previous = 0;
-    unsigned char recorded[73] = {0};
+    static unsigned char recorded[32768];
     for (uint32_t i = 0; i < parents; i++) {
       uint32_t kind = word();
       require(zx_parent_kind_valid(kind) && kind > previous);

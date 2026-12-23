@@ -108,7 +108,7 @@ def parent_fixtures():
     yield 'parent-after-lazy-members', True, parents([(2, 1, 0, [0])], feature=31, members=[(0, 0, 1, 1)])
     every = [*range(1, 18), *range(20, 24), *range(32, 38), *range(49, 73)]
     yield 'parent-every-kind', True, parents([(kind, 1, 0, [0]) for kind in every])
-    for kind in (0, 18, 19, 24, 31, 38, 48, 73, 0xffffffff):
+    for kind in (0, 18, 19, 24, 31, 38, 48, 73, 127, 32768, 0xffffffff):
         yield f'parent-unknown-kind-{kind}', False, parents([(kind, 1, 0, [0])])
     yield 'parent-empty-table', False, parents([])
     yield 'parent-missing-table', False, parents(None)
@@ -122,6 +122,8 @@ def parent_fixtures():
     yield 'parent-base-is-itself', False, parents([(1, 1, 1, [])])
     yield 'parent-base-comes-later', False, parents([(1, 1, 2, []), (2, 1, 0, [])])
     yield 'parent-base-unknown', False, parents([(1, 1, 0, []), (2, 1, 0xffffffff, [])])
+    yield 'parent-class', True, parents([(1, 1, 0, []), (128, 1, 1, [0]), (32767, 1, 128, [0])])
+    yield 'parent-class-base-comes-later', False, parents([(128, 1, 129, []), (129, 1, 0, [])])
     yield 'parent-same-name-twice', False, parents([(1, 1, 0, [0, 0])])
     yield 'parent-names-unsorted', False, parents([(1, 1, 0, [1, 0])], texts=2)
     yield 'parent-name-out-of-range', False, parents([(1, 1, 0, [9])])

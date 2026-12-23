@@ -609,7 +609,7 @@ static void scan(void) {
     uint32_t parents = vector(16);
     require(parents > 0);
     uint32_t previous = 0;
-    unsigned char recorded[73] = {0};
+    static unsigned char recorded[32768];
     for (uint32_t i = 0; i < parents; i++) {
       uint32_t kind = word();
       require(zx_parent_kind_valid(kind) && kind > previous);

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Argument mode `1` of `FUNCTION_WRAP` (185) gives a fresh array of all arguments instead of a JavaScript arguments object.
 - Eight functions of JavaScript's `Object` (132, 137, 142, 146, 149, 151, 154, 155) are retired; `ziran/javascript` has them.
 - Lines: an image may tell which source line its instructions came from, so that error traces name lines. Feature bit 5 marks images that have them.
 - `ERROR_TEXT` (291) adds a function with which a program describes an error that nothing catches.

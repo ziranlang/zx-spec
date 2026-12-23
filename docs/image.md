@@ -549,8 +549,8 @@ every advance. Exhaustion, abrupt completion and iterator close retain their
 ordinary behavior.
 
 For the function wrapper builtin, argument mode `2` supplies a fresh array
-of only the rest arguments as the last private parameter. Mode `1` keeps the
-strict arguments object. Mode `0` omits that private parameter.
+of only the rest arguments as the last private parameter. Mode `1` supplies a fresh
+array of all arguments. Mode `0` omits that private parameter.
 
 For `ARITH`, selectors `0..5` are add, subtract, multiply, divide, remainder
 and power. `6..11` are identical, not identical, less, less-or-equal, greater

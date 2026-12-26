@@ -40,11 +40,6 @@ EXAMPLES = SOURCE / 'examples'
 SOURCE_COLUMNS = 52
 
 
-def listing(names):
-    """Join names as prose: A, B and C."""
-    return ', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]
-
-
 def example_asset(path):
     """Downloads keep their place below examples/, so each example is one folder."""
     return 'assets/zx-spec/' + (path.relative_to(EXAMPLES).as_posix()
@@ -609,64 +604,34 @@ class Reader:
                 + ''.join(body for _, _, body in examples) + '</div>')
 
     def example_walk(self, key, manifest):
-        """One example: its source in every language, how the images compare, then each image."""
+        """Keep each source and its decoded image together in one tab panel."""
         variants = manifest['variants']
         route = f'explore/{key}'
-        rows, links, views, sources, tabs = [], [], [], [], []
+        panels, tabs = [], []
         for index, variant in enumerate(variants):
             data = (EXAMPLES / key / variant['file']).read_bytes()
             if len(data) != variant['bytes'] or digest(data) != variant['sha256']:
                 raise ValueError(f'{key}/{variant["file"]} differs from its manifest')
             at = f'{route}/{variant["key"]}'
-            differs = variant.get('differs')
-            tables = dict.fromkeys(t['table'] for t in [*variants[0]['tables'], *variant['tables']])
-            same = [table for table in tables if table not in (differs or [])]
-            if differs is None:
-                compared = '—'
-            elif not differs:
-                compared = 'Identical'
-            elif not same:
-                compared = 'Every table differs'
-            elif len(differs) <= len(same):
-                compared = 'Differs in ' + listing(differs)
-            else:
-                compared = 'Only ' + listing(same) + (' matches' if len(same) == 1 else ' match')
-            rows.append(f'<tr><th scope="row"><a href="#{at}">{escape(variant["language"])}</a></th>'
-                        f'<td><code>{escape(variant["source"]["name"])}</code></td>'
-                        f'<td>{variant["bytes"]:,}</td><td>{len(variant["modules"])}</td>'
-                        f'<td>{variant["functions"]}</td><td>{escape(compared)}</td></tr>')
-            links.append(f'<a href="#{at}">{escape(variant["language"])}</a>')
-            views.append(self.variant_walk(at, key, variant, data, index > 0))
             source = variant['source']
             tab = f'{route}/source-{variant["key"]}'
             tabs.append(f'<button type="button" role="tab" id="{tab}-tab" aria-controls="{tab}" '
                         f'aria-selected="{"true" if index == 0 else "false"}" '
                         f'tabindex="{0 if index == 0 else -1}" data-language="{escape(variant["key"])}">'
                         f'{escape(variant["language"])}</button>')
-            sources.append(f'<div role="tabpanel" id="{tab}" aria-labelledby="{tab}-tab" '
-                           f'class="zx-code"{"" if index == 0 else " hidden"}>'
+            panels.append(f'<div role="tabpanel" id="{tab}" aria-labelledby="{tab}-tab" '
+                           f'class="zx-language"{"" if index == 0 else " hidden"}><div class="zx-code">'
                            f'<p class="zx-code-file"><a href="{escape(source["url"])}">'
                            f'{escape(source["name"])}</a></p>'
-                           f'<pre tabindex="0"><code>{escape(source["text"])}</code></pre></div>')
-        summary = ''
-        if len(variants) > 1:
-            first = escape(variants[0]['language'])
-            summary = ('<div class="zx-scroll" tabindex="0"><table class="zx-languages-table">'
-                       '<thead><tr><th>Language</th><th>Source</th><th>Image bytes</th><th>Modules</th>'
-                       f'<th>Functions</th><th>Tables compared with {first}</th></tr></thead>'
-                       f'<tbody>{"".join(rows)}</tbody></table></div>'
-                       '<nav class="zx-languages zx-interactive" aria-label="Languages">'
-                       + ''.join(links) + '</nav>')
-        count = f'{len(variants)} languages' if len(variants) > 1 else f'{variants[0]["bytes"]} bytes'
+                           f'<pre tabindex="0"><code>{escape(source["text"])}</code></pre></div>'
+                          + self.variant_walk(at, key, variant, data, index > 0) + '</div>')
         return f'''<div id="{route}" data-example="{key}">
-          <div class="zx-file-title"><h2>{escape(manifest['title'])}</h2><span>{count}</span></div>
+          <div class="zx-file-title"><h2>{escape(manifest['title'])}</h2></div>
           <p>{escape(manifest['description'])}</p>
-          <div class="zx-sources"><div class="zx-code-tabs" role="tablist" aria-label="Language">{''.join(tabs)}</div>{''.join(sources)}</div>
-          <h3>Compiled {'images' if len(variants) > 1 else 'image'}</h3>{summary}{''.join(views)}</div>'''
+          <div class="zx-sources"><div class="zx-code-tabs" role="tablist" aria-label="Language">{''.join(tabs)}</div>{''.join(panels)}</div></div>'''
 
     def variant_walk(self, route, key, variant, data, secondary):
         """A language's image: its table map and, when small, every field."""
-        source = variant['source']
         name = escape(variant['file'])
         at = 0
         for table in variant['tables']:
@@ -681,8 +646,8 @@ class Reader:
                        + ', '.join(f'<code>{escape(module)}</code>' for module in variant['modules'])
                        + '</p>')
         head = f'''<section id="{route}" class="zx-variant" data-variant="{escape(variant['key'])}"
-          aria-label="{escape(variant['language'])}"><h3>{escape(variant['language'])} · <code>{escape(source['name'])}</code></h3>
-          <p><a href="assets/zx-spec/{escape(key)}/{name}">Download {name} · {len(data):,} bytes</a></p>{modules}'''
+          aria-label="{escape(variant['language'])}">
+          <p class="zx-download"><a download href="assets/zx-spec/{escape(key)}/{name}">Download {name} · {len(data):,} bytes</a></p>{modules}'''
         if 'fields' not in variant:
             bars = ''.join(f'<span style="--words:{max(1, table["bytes"] // 4)}"><span>{escape(table["table"])}</span>'
                            f'<span class="zx-stripes" aria-hidden="true"><i></i></span>'
@@ -717,7 +682,7 @@ class Reader:
                         f'<small>{fields[0][0]}–{fields[-1][1]-1}</small></a>')
         lab = 'zx-lab zx-secondary' if secondary else 'zx-lab'
         return head + f'''<nav class="zx-map zx-example-map" aria-label="File map in byte order">{''.join(bars)}</nav>
-          <p class="zx-map-note">{len(items)} fields. Each stripe is one decoded field. Use the left and right arrows to step through every field.</p>
+          <p class="zx-map-note">{len(items)} fields · Select a stripe or step with ← and →.</p>
           <div class="{lab}"><ol>{''.join(items)}</ol>
           <div class="zx-step" hidden><div aria-live="polite" aria-atomic="true"><small></small><h3></h3>
           <div class="zx-digits"></div><small class="zx-key"></small><p></p></div>

@@ -36,8 +36,9 @@ HEADER = '''<!doctype html>
   /></marker></defs></svg>
 <main id="main" class="zx01">
   <div class="zx01-intro">
-    <h1>{title}</h1>
-    <p>Explore a <code>.zx</code> file, compare machines or look up the rules.</p>
+    <div><h1>{title}</h1>
+    <p>Explore a <code>.zx</code> file, compare machines or look up the rules.</p></div>
+    <a class="zx-signature" href="#explore/library/byte-0" aria-label="Inspect the ZX01 header">{signature}</a>
   </div>
 '''
 
@@ -164,7 +165,7 @@ def publish(output, module, head='', header='', appendix=None):
             artifacts = render(directory, args.print_module, editions)
     dialog = print_dialog(editions, artifacts)
     body = body.replace('<!-- print-control -->', dialog)
-    page = HEADER.format(title=TITLE, head=head, header=header) + body + FOOTER.format(source=source)
+    page = HEADER.format(title=TITLE, head=head, header=header, signature=tiles) + body + FOOTER.format(source=source)
     ids = re.findall(r' id="([^"]+)"', page)
     missing = set(re.findall(r'href="#([^"]+)"', page)) - set(ids)
     if missing or len(ids) != len(set(ids)):

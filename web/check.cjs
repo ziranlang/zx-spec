@@ -382,8 +382,8 @@ const url = pathToFileURL(
           await menu.click();
         }
         const languages = {
-          "hello-world": ["ts", "tsx", "js", "lua", "py", "java", "c"],
-          "hello-window": ["tsx", "jsx", "lua", "c"]
+          "hello-world": ["main.ts", "main.tsx", "main.js", "main.lua", "main.py", "main.java", "main.c"],
+          "hello-window": ["main.tsx", "main.jsx", "main.lua", "main.py", "Main.java", "main.c"]
         };
         for (const [key, entries] of Object.entries(languages)) {
           await chooser.selectOption(`explore/${key}`);
@@ -400,8 +400,10 @@ const url = pathToFileURL(
           );
           assert.deepEqual(
             manifest.variants.map((variant) => variant.source.name),
-            entries.map((entry) => `main.${entry}`)
+            entries
           );
+          assert.equal(await view.locator(".zx-languages, .zx-languages-table").count(), 0);
+          assert.equal(await view.getByRole("tablist").count(), 1);
           const tabs = view.locator('.zx-code-tabs [role="tab"]');
           assert.deepEqual(
             await tabs.allTextContents(),
@@ -410,6 +412,9 @@ const url = pathToFileURL(
           for (const [index, variant] of manifest.variants.entries()) {
             await tabs.nth(index).click();
             assert.equal(await tabs.nth(index).getAttribute("aria-selected"), "true");
+            assert.deepEqual(await view.locator("[data-variant]:visible").evaluateAll(
+              nodes => nodes.map(node => node.dataset.variant)), [variant.key]);
+            assert.equal(new URL(page.url()).hash, "#" + routes[index]);
             assert.deepEqual(await view.locator(".zx-code:visible pre").allTextContents(), [
               variant.source.text,
             ]);
@@ -421,6 +426,8 @@ const url = pathToFileURL(
             await variant.waitFor({ state: "visible" });
             assert.equal(await view.locator("[data-variant]:visible").count(), 1);
             assert.equal(await chooser.inputValue(), `explore/${key}`);
+            assert.equal(await view.locator('[role="tab"][aria-selected="true"]').getAttribute("data-language"),
+              await variant.getAttribute("data-variant"));
             const download = variant.getByRole("link", { name: /^Download/ });
             const image = fs.readFileSync(new URL(await download.getAttribute("href"), url));
             assert.equal(image.subarray(0, 4).toString(), "ZX01");

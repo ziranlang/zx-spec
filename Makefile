@@ -1,5 +1,13 @@
 # Run from this checkout's root, or from the exported package root.
-CC = cc
+# Keep custom toolchains and instrumentation on the requested compiler.
+ifneq ($(filter default undefined,$(origin CC)),)
+CC := cc
+ifeq ($(strip $(CPPFLAGS) $(CFLAGS) $(LDFLAGS)),)
+ifneq ($(shell command -v ftlc 2>/dev/null),)
+CC := ftlc -j 1
+endif
+endif
+endif
 PYTHON = python3
 CPPFLAGS = -Isrc
 CFLAGS = -O2 -std=c99 -pedantic-errors -Wall -Wextra -Werror
@@ -9,19 +17,19 @@ HEADERS := src/wire.h src/descriptors.h src/ssa.h src/capabilities.h src/signatu
 .PHONY: all check clean reader check-reader
 all: build/zx01-check
 
-build/zx01-check: tests/wire-framing.c $(HEADERS)
+build/zx01-check: tests/wire-framing.c $(HEADERS) Makefile
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 
-build/zx01-ssa-oracle: tests/ssa.c src/ssa.h
+build/zx01-ssa-oracle: tests/ssa.c src/ssa.h Makefile
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 
-build/zx01-compact: tests/compact.c src/wire.h
+build/zx01-compact: tests/compact.c src/wire.h Makefile
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 
-build/zx01-metadata: tests/metadata.c src/wire.h
+build/zx01-metadata: tests/metadata.c src/wire.h Makefile
 	mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $< -o $@
 

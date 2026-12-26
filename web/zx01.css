@@ -136,7 +136,9 @@
   --tk: #dc2626;
   --tk-ink: #fff;
 }
-.t-locations {
+.t-parents,
+.t-locations,
+.t-lines {
   --tk: #4d7c0f;
   --tk-ink: #fff;
 }
@@ -180,7 +182,9 @@
   --tk: #fca5a5;
   --tk-ink: #360a0a;
 }
-:root[data-theme="dark"] .t-locations {
+:root[data-theme="dark"] .t-parents,
+:root[data-theme="dark"] .t-locations,
+:root[data-theme="dark"] .t-lines {
   --tk: #bef264;
   --tk-ink: #1d2603;
 }

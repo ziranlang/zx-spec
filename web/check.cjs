@@ -274,7 +274,8 @@ const url = pathToFileURL(
           );
           await page.locator("#zx-print").click();
           assert.equal(await editions.inputValue(), key);
-          assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), false);
+          const bookletPath = new URL(`assets/zx-spec/print/${key}/zx01-booklet-fronts.pdf`, url);
+          assert.equal(await dialog.locator("#zx-booklet-parts").isVisible(), fs.existsSync(bookletPath));
           await waitForPreview();
           assert.equal(
             await dialog.locator(".zx-controls a").getAttribute("href"),

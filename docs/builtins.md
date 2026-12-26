@@ -511,7 +511,7 @@ that its system knows, and 13 for patterns of the letters `y`, `M`, `d`, `H`, `m
 | 1 | text, language?, script?, region?, array of keys and types? | The canonical tag, with those parts replaced |
 | 2 | tag, part | A part of the tag: 0 the tag without keys, 1 language, 2 script, 3 region, or the type of a key such as `"nu"`. Undefined without one |
 | 3 | tag, 0 or 1 | The tag with its likely parts removed (0) or added (1) |
-| 4 | tag | The tag without keys, or the nearest parent of it, that has data; undefined without one |
+| 4 | tag, service? | The tag without keys or its nearest parent with data for general formatting (0, the default), collation (1) or plural rules (2). Undefined if none has data. |
 | 5 | tag? | `[tag, digits, calendar]`: the defaults of the locale, or of the host |
 | 6 | kind | Every code in code unit order: 0 calendars, 1 collations, 2 currencies, 3 time zones, 4 digits |
 | 7 | currency | The number of digits after its decimal separator |

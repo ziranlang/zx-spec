@@ -62,10 +62,10 @@ def print_documents(sections, contents, cover, header, source):
             # Use web deep links for citations whose targets belong to another chapter.
             ids = set(re.findall(r' id="([^"]+)"', html))
             html = re.sub(r'href="#([^"]+)"', lambda m: m[0] if m[1] in ids else
-                          f'href="https://ziran-lang.org/zx#{m[1]}"', html)
+                          f'href="https://ziran.run/zx#{m[1]}"', html)
             html = (f'<div class="zx-edition"><header>ZX01 · {escape(title)} · {source}</header>'
                     + html + '</div>')
-        html = html.replace('href="assets/', 'href="https://ziran-lang.org/assets/')
+        html = html.replace('href="assets/', 'href="https://ziran.run/assets/')
         yield key, (title, header + html + '</body></html>')
 
 

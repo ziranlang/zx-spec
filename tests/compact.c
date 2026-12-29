@@ -76,9 +76,12 @@ int main(int argc, char **argv) {
   for (size_t i = 0; i < sizeof values / sizeof *values; i++) {
     uint32_t v = values[i], width = v <= 255 ? 1 : v <= 65535 ? 2 : 4;
     roundtrip(ZX01_CONST, ZX01_I32, &v, 1, 0, width, 2);
+    roundtrip(ZX01_CALL, ZX01_F64, (uint32_t[]){1, v}, 2, 3, width, 2);
+    roundtrip(ZX01_CALL, ZX01_I32, (uint32_t[]){v, 2}, 2, 3, width, 2);
     for (uint32_t op = ZX01_ADD; op <= ZX01_ASHR; op++) {
       uint32_t pair[2] = {80000 - v, 80000};
       roundtrip(op, ZX01_I32, pair, 2, 80001, width, 2);
+      roundtrip(op, ZX01_I32, (uint32_t[]){80000, 80000 - v}, 2, 80001, width, 2);
     }
   }
   uint32_t forward[] = {4, 0};

@@ -303,8 +303,8 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 /* Operand count, operand types and result type of a memory operation. */
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
-  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1,
-                                         1, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2};
+  static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1,
+                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
@@ -720,9 +720,14 @@ static inline void zx01_operands(const Zx01Instruction *ins, uint32_t next,
                                  uint32_t *out) {
   const unsigned char *p = ins->data;
   uint32_t n = ins->count;
-  if (n == 2 && zx01_uses_distances(ins->op)) {
-    out[0] = zx01_operand(ins, 0, next);
-    out[1] = zx01_operand(ins, 1, next);
+  if (ins->width == 1 && n == 2) {
+    uint32_t x = p[0], y = p[1];
+    if (zx01_uses_distances(ins->op)) {
+      x = next - 1u - x;
+      y = next - 1u - y;
+    }
+    out[0] = x;
+    out[1] = y;
     return;
   }
   if (ins->width == 1) {
@@ -755,6 +760,38 @@ static inline size_t zx01_encode_instruction(unsigned char *dst, size_t capacity
   if (op >= 128 || type >= 32 || (relative && count != 2) || (count && !args) ||
       count > UINT32_MAX - 2u) {
     return 0;
+  }
+  /* The short header carries the entire count. Keep both operands in
+     registers from width selection through the final byte stores. */
+  if (count == 1 || count == 2) {
+    uint32_t x = args[0], y = count == 2 ? args[1] : 0;
+    if (relative) {
+      x = next - 1u - x;
+      y = next - 1u - y;
+    }
+    if ((x | y) <= UINT16_MAX) {
+      unsigned wide = (x | y) > UINT8_MAX;
+      size_t length = 2 + (count << wide);
+      if (!dst) {
+        return length;
+      }
+      if (capacity < length) {
+        return 0;
+      }
+      dst[0] = (unsigned char)(op | (type << 7));
+      dst[1] = (unsigned char)((type >> 1) | (wide << 4) | (count << 6));
+      dst[2] = (unsigned char)x;
+      if (wide) {
+        dst[3] = (unsigned char)(x >> 8);
+        if (count == 2) {
+          dst[4] = (unsigned char)y;
+          dst[5] = (unsigned char)(y >> 8);
+        }
+      } else if (count == 2) {
+        dst[3] = (unsigned char)y;
+      }
+      return length;
+    }
   }
   uint32_t bits = 0;
   if (relative) {

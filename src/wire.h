@@ -635,10 +635,17 @@ static inline size_t zx01_encode_text(unsigned char *dst, size_t capacity,
   for (unsigned i = 0; i < 4; i++) {
     dst[i] = (unsigned char)(tag >> (8 * i));
   }
-  for (uint32_t i = 0; i < length; i++) {
-    dst[4 + (size_t)i * width] = (unsigned char)units[i];
-    if (width == 2) {
-      dst[5 + (size_t)i * width] = (unsigned char)(units[i] >> 8);
+  const uint16_t one = 1;
+  if (width == 1) {
+    for (uint32_t j = 0; j < length; j++) {
+      dst[4 + j] = (unsigned char)units[j];
+    }
+  } else if (*(const unsigned char *)&one) {
+    memcpy(dst + 4, units, payload);
+  } else {
+    for (uint32_t j = 0; j < length; j++) {
+      dst[4 + (size_t)j * 2] = (unsigned char)units[j];
+      dst[5 + (size_t)j * 2] = (unsigned char)(units[j] >> 8);
     }
   }
   memset(dst + 4 + payload, 0, size - 4 - payload);

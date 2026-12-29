@@ -118,6 +118,18 @@ static void texts(void) {
         assert(!zx01_decode_text(bytes, size, &text));
         bytes[4 + k] &= 127;
       }
+      /* A wide first unit makes the rest of the payload arbitrary, even
+       * for an unaligned destination. Check the raw little-endian bytes. */
+      units[0] = 0x80ff;
+      memset(storage, 0xa5, sizeof storage);
+      size = zx01_encode_text(bytes, 72, units, n);
+      assert(size == ((2 * n + 7) & ~3u));
+      assert(bytes[4] == 0xff && bytes[5] == 0x80);
+      assert(bytes[size] == 0xa5 && (!offset || bytes[-1] == 0xa5));
+      for (uint32_t k = 1; k < n; k++) {
+        assert(bytes[4 + 2 * k] == k && !bytes[5 + 2 * k]);
+      }
+      units[0] = 0;
       units[n - 1] = 0x100;
       size = zx01_encode_text(bytes, 72, units, n);
       units[n - 1] = (uint16_t)(n - 1);

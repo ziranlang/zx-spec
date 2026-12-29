@@ -362,7 +362,7 @@ A ZX01 image contains the program’s typed instructions, declarations, constant
 | Hello | 456 |
 | Guest | 576 |
 
-The [measurement record](https://git.waozi.xyz/ziran/ziran/src/branch/master/tests/benchmarks/suites/zx01-production.json) identifies every measured image by SHA-256 and records compiler and repository revisions. The [library](../examples/library.zx) is the checked reference vector. Hello and Guest are the compiled examples on the [Ziran specification page](https://ziran-lang.org/zx). File size measures the portable image; it does not include the host runtime or predict execution speed.
+The [measurement record](https://git.waozi.xyz/ziran/ziran/src/branch/master/tests/benchmarks/suites/zx01-production.json) identifies every measured image by SHA-256 and records compiler and repository revisions. The [library](../examples/library.zx) is the checked reference vector. Hello and Guest are the compiled examples on the [Ziran specification page](https://ziran.run/zx). File size measures the portable image; it does not include the host runtime or predict execution speed.
 
 ### Where the bytes go
 

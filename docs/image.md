@@ -467,6 +467,7 @@ original error. Neither path repeats any already completed effect.
 | 17 | unit-data | address, `dyn` string, capacity | `i32` number of units in the string. Stores at most the capacity of them as 16-bit units |
 | 18 | tree-data | address, `dyn` value, capacity | `i32` size of the value's [tree](value-tree.md) in bytes, or −1 if it is not plain. Stores it if it is at most the capacity |
 | 19 | tree | address, bytes | `dyn` value of exactly those [tree](value-tree.md) bytes |
+| 20 | trim | unsigned top padding in bytes | `i32` 1 if the host released free pages, otherwise 0. Retain the requested prefix of the top free block. Live allocations and addresses are unchanged |
 
 ### Effects and code motion
 

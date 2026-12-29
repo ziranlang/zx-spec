@@ -281,6 +281,7 @@ enum {
   ZX_MEMORY_TREE_DATA,  /* address dyn capacity -> bytes of the value tree, or -1 if
                            the value is not plain; docs/value-tree.md */
   ZX_MEMORY_TREE,       /* address bytes -> dyn value of exactly those tree bytes */
+  ZX_MEMORY_TRIM,       /* top padding -> whether free pages were released */
   ZX_MEMORY_OPERATIONS
 };
 
@@ -304,7 +305,7 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
   static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1,
-                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2};
+                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }

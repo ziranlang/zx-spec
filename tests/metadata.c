@@ -33,20 +33,25 @@ static void blocks(void) {
   const uint32_t counts[] = {0, 1, 2, 127, 128, 255, 256};
   for (size_t i = 0; i < sizeof counts / sizeof *counts; i++) {
     uint32_t count = counts[i];
-    size_t n = zx01_encode_block(NULL, 0, types, count, 1);
-    memset(bytes, 0xa5, sizeof bytes);
-    assert(!zx01_encode_block(bytes, n - 1, types, count, 1));
-    assert(bytes[0] == 0xa5 && bytes[n - 1] == 0xa5);
-    assert(zx01_encode_block(bytes, sizeof bytes, types, count, 1) == n);
-    bytes[n] = 82;
-    bytes[n + 1] = 0;
-    Zx01Block block = {0};
-    assert(zx01_decode_block(bytes, n + 2, &block) == n);
-    assert(block.parameters == count && block.count == 1);
-    for (uint32_t j = 0; j < count; j++) {
-      assert(block.types[j] == j);
+    for (size_t k = 0; k < sizeof counts / sizeof *counts; k++) {
+      uint32_t ops = counts[k];
+      size_t n = zx01_encode_block(NULL, 0, types, count, ops);
+      assert(n == count + (count < 128 ? 1 : 2) + (ops < 128 ? 1 : 2));
+      memset(bytes, 0xa5, sizeof bytes);
+      assert(!zx01_encode_block(bytes, n - 1, types, count, ops));
+      for (size_t j = 0; j < n; j++) {
+        assert(bytes[j] == 0xa5);
+      }
+      assert(zx01_encode_block(bytes, n, types, count, ops) == n);
+      assert(bytes[n] == 0xa5);
+      Zx01Block block = {0};
+      assert(zx01_decode_block(bytes, n + 2 * ops, &block) == n);
+      assert(block.parameters == count && block.count == ops);
+      for (uint32_t j = 0; j < count; j++) {
+        assert(block.types[j] == j);
+      }
+      assert(!zx01_decode_block(bytes, n + 2 * ops - 1, &block));
     }
-    assert(!zx01_decode_block(bytes, n + 1, &block));
   }
   types[0] = 256;
   assert(!zx01_encode_block(bytes, sizeof bytes, types, 1, 1));

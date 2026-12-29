@@ -2286,6 +2286,22 @@ static inline size_t zx01_encode_block(unsigned char *dst, size_t capacity,
       return 0;
     }
   }
+  /* Single-byte counts need neither a sizing pass nor a LEB128 loop. */
+  if (parameters < 128 && count < 128) {
+    size_t size = parameters + 2;
+    if (!dst) {
+      return size;
+    }
+    if (capacity < size) {
+      return 0;
+    }
+    dst[0] = (unsigned char)parameters;
+    for (uint32_t i = 0; i < parameters; i++) {
+      dst[1 + i] = (unsigned char)types[i];
+    }
+    dst[1 + parameters] = (unsigned char)count;
+    return size;
+  }
   size_t first = zx01_write_u32(NULL, parameters);
   size_t last = zx01_write_u32(NULL, count);
   if (parameters > SIZE_MAX - first - last) {
@@ -2329,12 +2345,32 @@ static inline size_t zx01_decode_text(const unsigned char *p, size_t size,
     return 0;
   }
   Zx01Text text = {p + 4, length, width};
-  int nonascii = 0;
-  for (uint32_t i = 0; i < length; i++) {
-    nonascii |= zx01_text_unit(text, i) > 127;
-  }
-  if (nonascii != (width == 2)) {
-    return 0;
+  if (width == 1) {
+    /* The high-bit mask is independent of byte order. Never read padding
+     * or assume alignment of the record in the caller's buffer. */
+    uint64_t bits = 0;
+    uint32_t i = 0;
+    for (; length - i >= 8; i += 8) {
+      uint64_t chunk;
+      memcpy(&chunk, text.data + i, sizeof chunk);
+      bits |= chunk;
+    }
+    for (; i < length; i++) {
+      bits |= text.data[i];
+    }
+    if (bits & UINT64_C(0x8080808080808080)) {
+      return 0;
+    }
+  } else {
+    /* Every UTF-16 unit is valid, including an isolated surrogate. One
+     * non-ASCII unit suffices to establish the canonical wide encoding. */
+    uint32_t i = 0;
+    while (i < length && zx01_text_unit(text, i) <= 127) {
+      i++;
+    }
+    if (i == length) {
+      return 0;
+    }
   }
   size_t at = 4 + (size_t)length * width, padding = (0u - at) & 3u;
   if (padding > size - at) {

@@ -506,6 +506,22 @@ static inline size_t zx01_encode_block(unsigned char *dst, size_t capacity,
       return 0;
     }
   }
+  /* Single-byte counts need neither a sizing pass nor a LEB128 loop. */
+  if (parameters < 128 && count < 128) {
+    size_t size = parameters + 2;
+    if (!dst) {
+      return size;
+    }
+    if (capacity < size) {
+      return 0;
+    }
+    dst[0] = (unsigned char)parameters;
+    for (uint32_t i = 0; i < parameters; i++) {
+      dst[1 + i] = (unsigned char)types[i];
+    }
+    dst[1 + parameters] = (unsigned char)count;
+    return size;
+  }
   size_t first = zx01_write_u32(NULL, parameters);
   size_t last = zx01_write_u32(NULL, count);
   if (parameters > SIZE_MAX - first - last) {

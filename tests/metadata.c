@@ -100,6 +100,27 @@ static void texts(void) {
   for (size_t i = 0; i < sizeof invalid / sizeof *invalid; i++) {
     assert(!zx01_decode_text(invalid[i], sizeof invalid[i], &text));
   }
+  /* Exercise every byte lane, scalar tail and offset. Wide text must contain
+   * at least one non-ASCII unit, even when it occurs in the last position. */
+  unsigned char storage[80];
+  for (unsigned offset = 0; offset < 8; offset++) {
+    unsigned char *bytes = storage + offset;
+    for (uint32_t n = 1; n <= 32; n++) {
+      size_t size = zx01_encode_text(bytes, 72, units, n);
+      assert(size && zx01_decode_text(bytes, size, &text) == size);
+      for (uint32_t k = 0; k < n; k++) {
+        bytes[4 + k] |= 128;
+        assert(!zx01_decode_text(bytes, size, &text));
+        bytes[4 + k] &= 127;
+      }
+      units[n - 1] = 0x100;
+      size = zx01_encode_text(bytes, 72, units, n);
+      units[n - 1] = (uint16_t)(n - 1);
+      assert(size && zx01_decode_text(bytes, size, &text) == size);
+      bytes[4 + 2 * n - 1] = 0;
+      assert(!zx01_decode_text(bytes, size, &text));
+    }
+  }
   free(units);
 }
 

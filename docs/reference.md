@@ -359,9 +359,8 @@ enum {
   ZX_BUILTIN_DELETE = 169,
   ZX_BUILTIN_ATOMICS = 174,
   ZX_BUILTIN_BOOLEAN = 177,
-  ZX_BUILTIN_GLOBAL_NAN,
-  ZX_BUILTIN_GLOBAL_FINITE,
-  ZX_BUILTIN_ENCODE_URI,
+  /* Retired slots 178 and 179 stay unassigned. */
+  ZX_BUILTIN_ENCODE_URI = 180,
   ZX_BUILTIN_ENCODE_COMPONENT,
   ZX_BUILTIN_DECODE_URI,
   ZX_BUILTIN_DECODE_COMPONENT,
@@ -650,9 +649,10 @@ static inline int zx_wire_builtin_valid(uint32_t id) {
          (id < 139 || id > 142) && (id < 197 || id > 205) && (id < 207 || id > 210) &&
          id != 212 && id != 219 && id != 221 && id != 224 && id != 226 &&
          (id < 157 || id > 168) && (id < 170 || id > 173) && id != 175 && id != 176 &&
-         (id < 58 || id > 61) && (id < 94 || id > 102) && id != 111 && id != 113 &&
-         id != 130 && id != 135 && id != 186 && id != 187 && id != 190 && id != 132 &&
-         id != 137 && id != 146 && id != 149 && id != 151 && id != 154 && id != 155;
+         id != 178 && id != 179 && (id < 58 || id > 61) && (id < 94 || id > 102) &&
+         id != 111 && id != 113 && id != 130 && id != 135 && id != 186 && id != 187 &&
+         id != 190 && id != 132 && id != 137 && id != 146 && id != 149 && id != 151 &&
+         id != 154 && id != 155;
 }
 
 #endif

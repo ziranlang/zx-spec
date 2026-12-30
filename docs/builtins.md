@@ -593,8 +593,6 @@ operations.
 | 156 | `OBJECT_SET_PROTOTYPE` | `Object.setPrototypeOf` |
 | 174 | `ATOMICS` | Gives the `Atomics` object; takes no operands |
 | 177 | `BOOLEAN` | `Boolean(…)` |
-| 178 | `GLOBAL_NAN` | `isNaN`, which converts its operand |
-| 179 | `GLOBAL_FINITE` | `isFinite`, which converts its operand |
 | 180 | `ENCODE_URI` | `encodeURI` |
 | 181 | `ENCODE_COMPONENT` | `encodeURIComponent` |
 | 182 | `DECODE_URI` | `decodeURI` |
@@ -626,4 +624,4 @@ them for a part of the language.
 
 These 72 slots once held functions that now live in language modules. A reader
 rejects them: 15 to 17, 23, 24, 58 to 61, 94 to 102, 111, 113, 130, 132, 135, 137,
-139 to 142, 146, 149, 151, 154, 155, 157 to 168, 170 to 173, 175, 176, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.
+139 to 142, 146, 149, 151, 154, 155, 157 to 168, 170 to 173, 175, 176, 178, 179, 186, 187, 190, 197 to 205, 207 to 210, 212, 219, 221, 224 and 226.

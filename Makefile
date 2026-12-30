@@ -1,13 +1,5 @@
 # Run from this checkout's root, or from the exported package root.
-# Keep custom toolchains and instrumentation on the requested compiler.
-ifneq ($(filter default undefined,$(origin CC)),)
-CC := cc
-ifeq ($(strip $(CPPFLAGS) $(CFLAGS) $(LDFLAGS)),)
-ifneq ($(shell command -v ftlc 2>/dev/null),)
-CC := ftlc -j 1
-endif
-endif
-endif
+CC ?= cc
 PYTHON = python3
 CPPFLAGS = -Isrc
 CFLAGS = -O2 -std=c99 -pedantic-errors -Wall -Wextra -Werror

@@ -56,9 +56,7 @@ Neither requires Ziran, its compiler or engine, Node, npm, a provider, a generat
 reader, `libzx.a`, a network connection or a production build. `CC`, `CPPFLAGS`,
 `CFLAGS`, `LDFLAGS` and `PYTHON` can be set on the Make command line.
 
-The four standalone tools use [FTLC](https://github.com/rysana-os/ftlc) with
-one worker if installed, otherwise `cc`. An explicit `CC` takes precedence.
-Custom flags leave compiler selection with `cc` unless you set `CC` too.
+The four standalone tools use `cc` by default. Set `CC` to select another compiler.
 Use `make -B CC=gcc check` to rebuild with GCC. Linux sanitizer verification uses:
 
 ```sh

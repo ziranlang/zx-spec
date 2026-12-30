@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Read byte operand pairs and write short instructions directly. Write short block counts directly. Check ASCII in blocks and copy wide text directly on little-endian hosts.
-- The four C99 conformance tools build with FTLC when available. Explicit compiler choices and sanitizer builds are preserved.
+- The four C99 conformance tools use `cc` by default and honor `CC` regardless of other compilers on PATH.
 - The canonical form joins no block of a function with a `scope.exit` to its entry block, whose values outlive all others.
 - The import `html.document` called with `true` gives the document only if the program shows a page.
 - `LOCALE` without locale data still knows the time zones of the system and writes dates in digits.

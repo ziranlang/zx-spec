@@ -32,7 +32,7 @@ ZX01 is the sole magic. Revisions 1 and 2 are layouts within ZX01, not new magic
 
 Each explored example is one folder: `example.json` and one image per language,
 such as `hello-world/lua.zx`. The sources live in the SDK's `examples/` folder
-of the same name. The SDK's `python3 scripts/site_zx_examples.py --write-explore`
+of the same name. The SDK's `python3 website/scripts/site_zx_examples.py --write-explore`
 compiles every language with the SDK compiler, checks every field and boundary
 against `ziran-compile inspect --graph`, and rejects stale public bytes during
 site generation. It requires the example folder to be committed: each manifest

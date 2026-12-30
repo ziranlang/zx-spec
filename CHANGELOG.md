@@ -15,7 +15,7 @@
 - Up to 4,000 calls can be active in one execution, instead of 512.
 - `METHODS` (290) gives the methods that an image registered for a kind of value, and the functions that only the runner has for iterators and functions.
 - `INSTANCE` makes a record an instance of a class, whose parent the Parents table names.
-- The memory operations `tree-data` (18) and `tree` (19) turn a whole plain value into bytes and back.
+- The memory operations `tree-data` (18) and `tree` (19) turn a whole plain value into bytes and back. The memory operation `sha256` (21) hashes whole blocks, so a host can use the instructions of its processor.
 - `convert` mode 10 turns a float into an `i32` modulo 2³², with zero for NaN and infinities. It never throws.
 - Parents: an image may name the function that makes the parent of a kind of value, such as arrays, when it is first needed. Feature bit 4 marks images that have them.
 - `ARITH` (78) and `UNARY` (79) replace `BINARY` (13) and `UNARY` (14). They convert nothing: for other operands an image names a function.

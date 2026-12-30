@@ -2065,6 +2065,9 @@ enum {
   ZX_MEMORY_SHA256,     /* state blocks count: hash 64-byte blocks into 8 words */
   ZX_MEMORY_ROOTS,      /* bounds to capacity -> how many words in the range of
                            addresses the program holds outside of its blocks, or -1 */
+  ZX_MEMORY_FIBER,      /* zero -> a number for the running fiber, or 0 */
+  ZX_MEMORY_RESUME,     /* number -> whether that fiber waits again, 0 once it ended */
+  ZX_MEMORY_YIELD,      /* zero: suspend the running fiber */
   ZX_MEMORY_OPERATIONS
 };
 
@@ -2088,13 +2091,14 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
   static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1,
-                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3, 3};
+                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3, 3,
+                                         1, 1, 1};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }
   *result = op == ZX_MEMORY_FREE || op == ZX_MEMORY_COPY || op == ZX_MEMORY_FILL ||
                     op == ZX_MEMORY_LEAVE || op == ZX_MEMORY_DATA ||
-                    op == ZX_MEMORY_SHA256
+                    op == ZX_MEMORY_SHA256 || op == ZX_MEMORY_YIELD
                 ? ZX01_VOID
             : op == ZX_MEMORY_TEXT || op == ZX_MEMORY_TEXT_BYTES ||
                     op == ZX_MEMORY_ARRAY || op == ZX_MEMORY_BYTES ||

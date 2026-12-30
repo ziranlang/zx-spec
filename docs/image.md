@@ -441,7 +441,7 @@ original error. Neither path repeats any already completed effect.
 - Memory is one linear byte array per runtime, little-endian, with unaligned loads and stores, as in Wasm. An address is an unsigned `i32` byte offset. The first 16 bytes are reserved, so address zero is the C null pointer. An access that touches a byte outside the current size [traps](execution.md#traps), again as in Wasm. An access inside it is not checked further; a frontend that wants object bounds, lifetime or alias checks emits them explicitly. Memory grows on allocation, by whole 65,536-byte pages, and never moves an address. Zero-length bulk operations touch no memory and are valid at any address. The portable C data model uses 32-bit int, size_t and ptrdiff_t, and 64-bit long and long long. C pointers are 32-bit offsets stored in eight-byte slots. Frontend struct layout and language library semantics are outside the wire format; they must not be inferred from a host ABI.
 - Load kinds `0..9` are u8, s8, u16, s16, i32, i64, f32, f64, pointer and dyn. Narrow integers extend to `i32`. A pointer load reads the low four bytes of an eight-byte pointer slot. Store kinds `0..7` are i8, i16, i32, i64, f32, f64, pointer and dyn. A pointer store writes the address and four zero bytes.
 - A `dyn` value stored in memory occupies four bytes holding a marker derived from its address, and the value itself lives in a side table keyed by that address. A later byte write over the marker makes the entry stale. The collector drops stale entries and traces the rest. `copy` moves live entries with their bytes. A `dyn` load of memory without a live entry yields the Number zero.
-- The 22 memory operations are listed below. An address, a size and a count are unsigned `i32` values. `alloc`, `resize`, `zeroed` and `utf8` return zero when memory cannot grow far enough.
+- The 23 memory operations are listed below. An address, a size and a count are unsigned `i32` values. `alloc`, `resize`, `zeroed` and `utf8` return zero when memory cannot grow far enough.
 - For a live block returned by `alloc`, `zeroed` or `resize` at address `p`, an `i32` load at `p − 4` reads the requested byte length, including zero. For `zeroed` the length is the product of the count and element size. A successful `resize` updates the length even when the address stays the same. A failed `resize` leaves the original block and length intact. The allocator owns this word and may reuse it after `free`.
 - A module slot is `dyn`, `i32`, `i64`, `f32` or `f64`. A `dyn` slot starts as undefined and the others at zero. Only the owning module reads or writes a numeric slot; other modules reach it through a function.
 
@@ -469,6 +469,13 @@ original error. Neither path repeats any already completed effect.
 | 19 | tree | address, bytes | `dyn` value of exactly those [tree](value-tree.md) bytes |
 | 20 | trim | unsigned top padding in bytes | `i32` 1 if the host released free pages, otherwise 0. Retain the requested prefix of the top free block. Live allocations and addresses are unchanged |
 | 21 | sha256 | state, blocks, count | none. Runs the SHA-256 compression function of FIPS 180-4 over that many 64-byte blocks. The state is eight `i32` words, *a* to *h* |
+| 22 | roots | bounds, to, capacity | `i32` number of words, or −1. See [Live words](#live-words) |
+
+### Live words
+
+A program can collect objects that it keeps in linear memory. `roots` tells it which of them its running functions use. *bounds* is the address of two `i32` words, the first address of a range and the one after its last. The operation finds the words in this range that the program holds outside of its allocated blocks: in values of functions that have not returned, in their frames on the shadow stack, in functions of suspended fibers and in module slots. It stores as many as *capacity* allows at *to*, in no order and possibly more than once, and returns how many it found. A program with too little capacity asks again.
+
+A host may add numbers that only look like such an address, but never leaves out a value that the program still uses. A value can be the address of a place just outside of an object, when an optimizer kept that instead. Values inside texts, records and other `dyn` objects are not looked at. A host that cannot find the words returns −1, and the program then keeps its objects.
 
 ### Effects and code motion
 

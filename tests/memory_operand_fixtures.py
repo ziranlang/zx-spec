@@ -24,7 +24,7 @@ def fixtures():
                                   ([4, 7 if value == 4 else 4], False)):
             yield f'store-{kind}-{parameters}', valid, image([
                 block(parameters, op(48, 0, kind, 0, 1), op(82))], parameters, 0)
-    counts = (1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3)
+    counts = (1, 1, 2, 3, 3, 3, 2, 1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3, 3)
     for selector, count in enumerate(counts):
         parameters = [4] * count
         if selector in (11, 17, 18):  # data, unit data, tree data: address, dyn value

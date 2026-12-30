@@ -283,6 +283,8 @@ enum {
   ZX_MEMORY_TREE,       /* address bytes -> dyn value of exactly those tree bytes */
   ZX_MEMORY_TRIM,       /* top padding -> whether free pages were released */
   ZX_MEMORY_SHA256,     /* state blocks count: hash 64-byte blocks into 8 words */
+  ZX_MEMORY_ROOTS,      /* bounds to capacity -> how many words in the range of
+                           addresses the program holds outside of its blocks, or -1 */
   ZX_MEMORY_OPERATIONS
 };
 
@@ -306,7 +308,7 @@ static inline uint32_t zx01_store_type(uint32_t kind) {
 static inline uint32_t zx01_memory_shape(uint32_t op, uint32_t *operands,
                                          uint32_t *result) {
   static const unsigned char counts[] = {1, 1, 2, 3, 3, 3, 2, 1, 1, 1,
-                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3};
+                                         1, 2, 1, 2, 2, 2, 2, 3, 3, 2, 1, 3, 3};
   for (int i = 0; i < 3; i++) {
     operands[i] = ZX01_I32;
   }

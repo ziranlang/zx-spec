@@ -480,6 +480,14 @@ A program can collect objects that it keeps in linear memory. `roots` tells it w
 
 A host may add numbers that only look like such an address, but never leaves out a value that the program still uses. A value can be the address of a place just outside of an object, when an optimizer kept that instead. Values inside texts, records and other `dyn` objects are not looked at. A host that cannot find the words returns −1, and the program then keeps its objects.
 
+### Fiber stacks
+
+Builtin 292 `FIBER_STACK(undefined, 0)` returns the running linear stack's
+`[lowest usable address, usable bytes, reserved bytes below the limit]`.
+`FIBER_STACK(newFiber, bytes)` reserves a new fiber's stack once before first
+resume and returns the same triple. The positive unsigned 32-bit size rounds
+up to 16 bytes. Allocation failure returns three zeros. Other arguments trap.
+
 ### Fibers by number
 
 A program that keeps its own threads in linear memory switches fibers without `dyn` values. `fiber` gives the running fiber a number, which stays valid until the fiber ends and can then name another one. `resume` and `yield` do what the builtins `FIBER_RESUME` and `FIBER_YIELD` do, with undefined for the value that crosses. An error that ends the fiber goes on in the resumer. `resume` with a number that names no suspended fiber, and `yield` outside of a fiber, are errors. The number keeps nothing alive, so the program holds the fiber itself for as long as it uses the number.

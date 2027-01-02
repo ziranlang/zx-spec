@@ -614,6 +614,7 @@ enum {
      value; with none that does, the runner uses its own words. Adding the same
      function again changes nothing. Any other operand is an error. */
   ZX_BUILTIN_ERROR_TEXT = 291,
+  ZX_BUILTIN_FIBER_STACK = 292,
   ZX_BUILTIN_COUNT
 };
 

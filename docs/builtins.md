@@ -6,9 +6,9 @@ A builtin is a function every runner has. Code reaches it in two ways:
 calls it directly.
 
 The number is the identity. A number keeps its meaning for good, and a number
-that is taken out of use is never given out again. There are 292 slots (0 to
-291): 220 are in use and [72 are retired](#retired-numbers). A reader rejects a
-retired number and any number from 292 up.
+that is taken out of use is never given out again. There are 293 slots (0 to
+292): 221 are in use and [72 are retired](#retired-numbers). A reader rejects a
+retired number and any number from 293 up.
 
 **How to read the tables.** Operands are listed in order. `?` marks one that may
 be left out, and `…` any number of the one before it. "Integer" means a Number
@@ -331,6 +331,7 @@ A callout in a pattern fails the path being tried:
 | 274 | `JOB_ENQUEUE` | function, array | Calls the function with the array's items, as a queue item. Undefined |
 | 275 | `TASK_FINISH` | function | When the running async body ends without an error, the function gets the awaitable and the result, and the runner does not settle it. Undefined |
 | 291 | `ERROR_TEXT` | function | Adds a function that [describes errors](execution.md#errors-that-nothing-catches) that nothing catches. Undefined |
+| 292 | `FIBER_STACK` | fiber or undefined, bytes | [Reserves or inspects a linear stack](image.md#fiber-stacks) |
 | 196 | `DELAY` | integer 0–2147483647 | An awaitable that settles with undefined after that many milliseconds |
 | 62 | `AWAITABLE_INFO` | value | `[status, value]` of an awaitable, where the status is `"pending"`, `"fulfilled"` or `"rejected"`; undefined for anything else |
 | 63 | `TASK_AWAITABLE` | | The awaitable of the async body that is running; undefined outside one |
